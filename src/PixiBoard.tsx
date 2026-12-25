@@ -32,6 +32,11 @@ export function PixiBoard(props: Props) {
         let sprite = sprites.get(candy.id)
         if (!sprite) {
           sprite = new Graphics().roundRect(-24, -24, 48, 48, candy.color === 'green' ? 8 : 20).fill(palette[candy.color]).ellipse(-7, -13, 12, 5).fill({ color: 0xffffff, alpha: 0.4 })
+          if (candy.special === 'horizontal') for (const offset of [-12, 0, 12]) sprite.rect(-21, offset - 3, 42, 6).fill(0xffffff)
+          if (candy.special === 'vertical') for (const offset of [-12, 0, 12]) sprite.rect(offset - 3, -21, 6, 42).fill(0xffffff)
+          if (candy.special === 'wrapped') sprite.rect(-5, -24, 10, 48).fill(0xffffff).rect(-24, -5, 48, 10).fill(0xffffff)
+          if (candy.special === 'bomb') sprite.circle(0, 0, 23).fill(0x51311e).circle(-8, -8, 4).fill(0xffdd44).circle(9, 6, 4).fill(0x55ccff).circle(-5, 12, 4).fill(0xff5577)
+          if (candy.special === 'fish') sprite.ellipse(0, 0, 17, 10).fill(0xffffff).poly([-13, 0, -23, -10, -23, 10]).fill(0xffffff).circle(9, -2, 2).fill(0x333333)
           sprite.position.set(x, animate ? y - cellSize : y)
           app.stage.addChild(sprite)
           sprites.set(candy.id, sprite)
