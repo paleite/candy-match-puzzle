@@ -5,7 +5,7 @@ import { size, type Board, type Color } from './domain/core'
 const cellSize = 64
 const extent = size * cellSize
 const palette: Record<Color, number> = { red: 0xe83c53, blue: 0x3297ee, green: 0x45b953, yellow: 0xffd13b, purple: 0xa450d7, orange: 0xff922f }
-type Props = { board: Board; selected: number | null; frames: Board[]; revision: number; onPress: (index: number) => void; onPresented: (revision: number) => void }
+type Props = { board: Board; selected: number | null; frames: Board[]; revision: number; onPress: (index: number) => void; onSwap: (first: number, second: number) => void; onPresented: (revision: number) => void }
 export function PixiBoard(props: Props) {
   const host = useRef<HTMLDivElement>(null)
   const latest = useRef(props)
@@ -68,10 +68,12 @@ export function PixiBoard(props: Props) {
         timeline = gsap.timeline({ paused: true, onUpdate: render, onComplete: advance })
         timeline.to({}, { duration: 0.14 }, 0)
         draw(frame, true)
-        timeline.play()
+        if (!document.hidden) timeline.play()
       }
       advance()
     }
+    function visibilityChanged() { if (document.hidden) timeline?.pause(); else { timeline?.resume(); if (initialized) render() } }
+    document.addEventListener('visibilitychange', visibilityChanged)
     void app.init({ width: extent, height: extent, background: 0x79577e, antialias: true, autoStart: false, sharedTicker: false }).then(() => {
       initialized = true
       if (disposed) { app.destroy(true, { children: true }); return }
@@ -83,14 +85,28 @@ export function PixiBoard(props: Props) {
       app.stage.addChild(background, selection)
       app.stage.eventMode = 'static'
       app.stage.hitArea = new Rectangle(0, 0, extent, extent)
-      app.stage.on('pointertap', event => {
+      let origin: { x: number; y: number; index: number } | null = null
+      app.canvas.style.touchAction = 'none'
+      app.stage.on('pointerdown', event => {
         const { x, y } = event.global
-        if (x >= 0 && y >= 0 && x < extent && y < extent) latest.current.onPress(Math.floor(y / cellSize) * size + Math.floor(x / cellSize))
+        if (x >= 0 && y >= 0 && x < extent && y < extent) origin = { x, y, index: Math.floor(y / cellSize) * size + Math.floor(x / cellSize) }
       })
+      app.stage.on('pointerup', event => {
+        const start = origin
+        origin = null
+        if (!start) return
+        const dx = event.global.x - start.x, dy = event.global.y - start.y
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < cellSize / 3) { latest.current.onPress(start.index); return }
+        const horizontal = Math.abs(dx) >= Math.abs(dy)
+        const target = start.index + (horizontal ? Math.sign(dx) : Math.sign(dy) * size)
+        if (target >= 0 && target < size * size && (!horizontal || Math.floor(target / size) === Math.floor(start.index / size))) latest.current.onSwap(start.index, target)
+      })
+      app.stage.on('pointerupoutside', () => { origin = null })
+      app.stage.on('pointercancel', () => { origin = null })
       update.current = sync
       sync()
     }).catch(error => { if (!disposed) element.textContent = 'Renderer initialization failed: ' + String(error) })
-    return () => { disposed = true; update.current = null; timeline?.kill(); if (initialized) app.destroy(true, { children: true }) }
+    return () => { disposed = true; document.removeEventListener('visibilitychange', visibilityChanged); update.current = null; timeline?.kill(); if (initialized) app.destroy(true, { children: true }) }
   }, [])
   return <div ref={host} aria-label="Candy game board" />
 }
