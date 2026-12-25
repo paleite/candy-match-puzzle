@@ -1,3 +1,4 @@
+import type { DamagePresentationEvent } from './execute-effects'
 import { mergeCauses, type Causes } from './causality'
 import type { Game } from './core'
 import { advance, emptyQueue, schedule, type EventQueue } from './event-queue'
@@ -11,9 +12,10 @@ export type ResolutionEvent =
   | { kind: 'match' }
   | { kind: 'transport' }
   | { kind: 'terminal' }
-export type Resolution = Readonly<{ game: Game; moving: ReadonlySet<number>; queue: EventQueue<ResolutionEvent>; chocolateCommands: readonly (boolean | null)[]; cellCauses: ReadonlyMap<number, Causes>; activeCauses: Causes }>
+export type PresentationEvent = Readonly<{ kind: 'swap'; command: SwapCommand; accepted: boolean; board: Game['board'] }> | DamagePresentationEvent
+export type Resolution = Readonly<{ game: Game; moving: ReadonlySet<number>; queue: EventQueue<ResolutionEvent>; chocolateCommands: readonly (boolean | null)[]; cellCauses: ReadonlyMap<number, Causes>; activeCauses: Causes; presentation: readonly PresentationEvent[] }>
 export function createResolution(game: Game): Resolution {
-  return { game, moving: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [] }
+  return { game, moving: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], presentation: [] }
 }
 export function enqueueCommand(state: Resolution, command: SwapCommand): Resolution {
   return { ...state, queue: schedule(state.queue, state.queue.tick, 'input', { kind: 'input', command }) }
@@ -28,13 +30,17 @@ export type ResolutionRules = {
   terminal: (state: Resolution) => Resolution
 }
 export function advanceResolution(initial: Resolution, tick: number, rules: ResolutionRules): Resolution {
-  const result = advance(initial, initial.queue, tick, (previous, queue, event) => {
+  const initialState: Resolution = { ...initial, presentation: [] }
+  const result = advance(initialState, initial.queue, tick, (previous, queue, event) => {
     let state: Resolution = { ...previous, queue, activeCauses: [] }
     const payload = event.payload
     switch (payload.kind) {
-      case 'input':
-        if (validateCommand(state.game, state.moving, payload.command, 8)) state = rules.accept({ ...state, chocolateCommands: [...state.chocolateCommands, false], activeCauses: [state.chocolateCommands.length] }, payload.command)
+      case 'input': {
+        const accepted = validateCommand(state.game, state.moving, payload.command, 8)
+        if (state.game.status === 'playing' && payload.command.first.index !== payload.command.second.index && state.game.board[payload.command.first.index]?.id === payload.command.first.id && state.game.board[payload.command.second.index]?.id === payload.command.second.id) state = { ...state, presentation: [...state.presentation, { kind: 'swap', command: payload.command, accepted, board: state.game.board }] }
+        if (accepted) state = rules.accept({ ...state, chocolateCommands: [...state.chocolateCommands, false], activeCauses: [state.chocolateCommands.length] }, payload.command)
         break
+      }
       case 'arrival': {
         if (!state.moving.has(payload.occupantId)) break
         const moving = new Set(state.moving)

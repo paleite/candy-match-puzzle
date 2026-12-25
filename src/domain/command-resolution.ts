@@ -43,7 +43,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   state = { ...state, game, cellCauses }
   if (!effects.length) return resolveMatches(state, [second, first])
   const damage = executeEffects(game, effects)
-  let next: Resolution = { ...recordDamage(state, damage.game, state.activeCauses), moving: new Set([...state.moving].filter(id => !damage.removedIds.has(id))), queue: schedule(state.queue, state.queue.tick, 'match', { kind: 'match' }) }
+  let next: Resolution = { ...recordDamage(state, damage.game, state.activeCauses), presentation: [...state.presentation, ...damage.presentation], moving: new Set([...state.moving].filter(id => !damage.removedIds.has(id))), queue: schedule(state.queue, state.queue.tick, 'match', { kind: 'match' }) }
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
   for (const effect of [...delayed, ...damage.delayed]) if (!damage.removedIds.has(effect.occupantId)) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1)
   return next

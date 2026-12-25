@@ -22,7 +22,7 @@ export function resolveMatches(state: Resolution, preferredAnchors: readonly num
   for (const pattern of patterns) {
     const causes = mergeCauses(...pattern.cells.map(index => state.cellCauses.get(index) ?? []))
     const damage = executeEffects(next.game, [{ cells: matchDamageCells(next.game, pattern.cells) }])
-    next = { ...recordDamage(next, damage.game, causes), activeCauses: causes, moving: new Set([...next.moving].filter(id => !damage.removedIds.has(id))) }
+    next = { ...recordDamage(next, damage.game, causes), activeCauses: causes, presentation: [...next.presentation, ...damage.presentation], moving: new Set([...next.moving].filter(id => !damage.removedIds.has(id))) }
     for (const effect of damage.delayed) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1)
   }
   const board = next.game.board.map((occupant, index) => occupant ?? creations.get(index) ?? null)

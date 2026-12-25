@@ -12,7 +12,8 @@ export function Overworld() {
     setProgress(next)
     setStorageFailed(!saveProgress(next))
   }, [progress])
-  if (selected) return <GameScreen key={selected.id} level={selected} onWin={onWin} onExit={() => setSelected(null)} />
+  const nextLevel = selected ? levels[levels.findIndex(level => level.id === selected.id) + 1] : undefined
+  if (selected) return <GameScreen key={selected.id} level={selected} onWin={onWin} onExit={() => setSelected(null)} onNext={nextLevel ? () => setSelected(nextLevel) : undefined} />
   return <main className="game">
     <h1>Candy Match</h1>
     <p>Reward points: {progress.rewardPoints}</p>

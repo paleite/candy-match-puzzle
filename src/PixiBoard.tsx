@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react'
 import { Application, Graphics, Rectangle } from 'pixi.js'
 import { gsap } from 'gsap'
 import { size, type Game, type Color } from './domain/core'
+import type { PresentationEvent } from './domain/resolution'
 import type { OccupantReference, SwapCommand } from './domain/interaction'
 const cellSize = 64, extent = size * cellSize
 const palette: Record<Color, number> = { red: 0xe83c53, blue: 0x3297ee, green: 0x45b953, yellow: 0xffd13b, purple: 0xa450d7, orange: 0xff922f }
-type Props = { game: Game; moving: ReadonlySet<number>; selected: OccupantReference | null; onPress: (reference: OccupantReference) => void; onSwap: (command: SwapCommand) => void }
+type Props = { presentation: readonly PresentationEvent[]; game: Game; moving: ReadonlySet<number>; selected: OccupantReference | null; onPress: (reference: OccupantReference) => void; onSwap: (command: SwapCommand) => void }
 export function PixiBoard(props: Props) {
   const host = useRef<HTMLDivElement>(null), latest = useRef(props), update = useRef<(() => void) | null>(null)
   useEffect(() => { latest.current = props; update.current?.() }, [props])
@@ -15,9 +16,61 @@ export function PixiBoard(props: Props) {
     const app = new Application(), background = new Graphics(), blockers = new Graphics()
     const sprites = new Map<number, { graphic: Graphics; appearance: string; destination: number; tween?: gsap.core.Tween }>()
     let disposed = false, initialized = false
+    let lastPresentation: readonly PresentationEvent[] | undefined
+    const pendingPresentation: PresentationEvent[] = []
+    const effects = new Map<Graphics, gsap.core.Tween>()
+    let swapTimeline: gsap.core.Timeline | undefined
     const render = () => { if (!disposed && !document.hidden) app.render() }
+    function showEffect(event: Exclude<PresentationEvent, { kind: 'swap' }>) {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      const graphic = new Graphics()
+      const center = (index: number) => ({ x: index % size * cellSize + 32, y: Math.floor(index / size) * cellSize + 32 })
+      let duration = 0.22
+      let destination: { x: number; y: number } | undefined
+      if (event.kind === 'damage') {
+        for (const index of event.cells) { const { x, y } = center(index); graphic.circle(x, y, 22).fill({ color: 0xffffff, alpha: 0.65 }) }
+        duration = 0.1
+      } else {
+        const { x, y } = center(event.anchor)
+        if (event.special === 'horizontal') graphic.rect(0, y - 9, extent, 18).fill(0xffffff)
+        else if (event.special === 'vertical') graphic.rect(x - 9, 0, 18, extent).fill(0xffffff)
+        else if (event.special === 'fish') {
+          graphic.position.set(x, y)
+          graphic.ellipse(0, 0, 17, 10).fill(0xffffff).poly([-13, 0, -23, -10, -23, 10]).fill(0xffffff)
+          destination = center(event.target ?? event.anchor)
+          duration = 0.45
+        } else {
+          graphic.circle(x, y, event.special === 'bomb' ? 100 : 86).fill({ color: 0xffdc70, alpha: 0.5 }).stroke({ color: 0xffffff, width: 5 })
+          duration = 0.25
+        }
+      }
+      app.stage.addChild(graphic)
+      const tween = gsap.to(graphic, { ...destination, alpha: 0, duration, paused: document.hidden, onUpdate: render, onComplete: () => { effects.delete(graphic); graphic.destroy(); render() } })
+      effects.set(graphic, tween)
+    }
     function sync() {
-      const { game, selected, moving } = latest.current
+      const { game, selected, moving, presentation } = latest.current
+      if (presentation !== lastPresentation) {
+        lastPresentation = presentation
+        pendingPresentation.push(...presentation)
+      }
+      if (swapTimeline) return
+      while (pendingPresentation.length) {
+        const event = pendingPresentation.shift()!
+        if (event.kind !== 'swap') { showEffect(event); continue }
+        const swap = event
+        if (swap && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const first = sprites.get(swap.command.first.id), second = sprites.get(swap.command.second.id)
+          if (first && second) {
+            first.tween?.kill(); second.tween?.kill()
+            const firstPosition = { x: first.graphic.x, y: first.graphic.y }, secondPosition = { x: second.graphic.x, y: second.graphic.y }
+            swapTimeline = gsap.timeline({ paused: document.hidden, onUpdate: render, onComplete: () => { swapTimeline = undefined; sync() } })
+            swapTimeline.to(first.graphic, { ...secondPosition, duration: 0.12 }, 0).to(second.graphic, { ...firstPosition, duration: 0.12 }, 0)
+            if (!swap.accepted) swapTimeline.to(first.graphic, { ...firstPosition, duration: 0.12 }, 0.12).to(second.graphic, { ...secondPosition, duration: 0.12 }, 0.12)
+            return
+          }
+        }
+      }
       background.clear(); blockers.clear()
       const ids = new Set(game.board.flatMap(candy => candy ? [candy.id] : []))
       for (const [id, sprite] of sprites) if (!ids.has(id)) { sprite.tween?.kill(); sprite.graphic.destroy(); sprites.delete(id) }
@@ -55,16 +108,18 @@ export function PixiBoard(props: Props) {
           sprite.tween = gsap.to(graphic, { x, y, duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 0.14, paused: document.hidden, onUpdate: render, onComplete: render })
         }
       })
-      app.stage.setChildIndex(blockers, app.stage.children.length - 1); render()
+      app.stage.setChildIndex(blockers, app.stage.children.length - 1)
+      for (const graphic of effects.keys()) app.stage.setChildIndex(graphic, app.stage.children.length - 1)
+      render()
     }
     function referenceAt(index: number): OccupantReference | null {
       const { game, moving } = latest.current, candy = game.board[index]
-      if (!candy || candy.armed || moving.has(candy.id)) return null
+      if (game.status !== 'playing' || swapTimeline || !candy || candy.armed || moving.has(candy.id)) return null
       const sprite = sprites.get(candy.id)
       if (!sprite || Math.abs(sprite.graphic.x - (index % size * cellSize + 32)) > 2 || Math.abs(sprite.graphic.y - (Math.floor(index / size) * cellSize + 32)) > 2) return null
       return { index, id: candy.id }
     }
-    function visibilityChanged() { for (const sprite of sprites.values()) if (document.hidden) sprite.tween?.pause(); else sprite.tween?.resume(); render() }
+    function visibilityChanged() { if (document.hidden) swapTimeline?.pause(); else swapTimeline?.resume(); for (const tween of effects.values()) if (document.hidden) tween.pause(); else tween.resume(); for (const sprite of sprites.values()) if (document.hidden) sprite.tween?.pause(); else sprite.tween?.resume(); render() }
     document.addEventListener('visibilitychange', visibilityChanged)
     void app.init({ width: extent, height: extent, background: 0x79577e, antialias: true, autoStart: false, sharedTicker: false }).then(() => {
       initialized = true
@@ -91,7 +146,7 @@ export function PixiBoard(props: Props) {
       app.stage.on('pointerupoutside', () => { origin = null }); app.stage.on('pointercancel', () => { origin = null })
       update.current = sync; sync()
     }).catch(error => { if (!disposed) element.textContent = 'Renderer initialization failed: ' + String(error) })
-    return () => { disposed = true; document.removeEventListener('visibilitychange', visibilityChanged); update.current = null; for (const sprite of sprites.values()) sprite.tween?.kill(); if (initialized) app.destroy(true, { children: true }) }
+    return () => { disposed = true; swapTimeline?.kill(); for (const tween of effects.values()) tween.kill(); effects.clear(); document.removeEventListener('visibilitychange', visibilityChanged); update.current = null; for (const sprite of sprites.values()) sprite.tween?.kill(); if (initialized) app.destroy(true, { children: true }) }
   }, [])
   return <div ref={host} aria-label="Candy game board" />
 }
