@@ -12,6 +12,7 @@ export const gameMachine = setup({
     ready: {
       on: { PRESS: [
         { guard: ({ context }) => context.game.status !== 'playing' },
+        { guard: ({ context, event }) => context.selected === null && !!context.game.board[event.index]?.special, target: 'resolve', actions: assign(({ context, event }) => { const result = move(context.game, event.index, event.index); return { game: result.game, frames: result.frames, revision: context.revision + 1 } }) },
         { guard: ({ context }) => context.selected === null, actions: assign({ selected: ({ event }) => event.index }) },
         { guard: ({ context, event }) => context.selected === event.index, actions: assign({ selected: null }) },
         { target: 'resolve', actions: assign(({ context, event }) => {
