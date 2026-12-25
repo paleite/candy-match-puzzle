@@ -86,6 +86,7 @@ export function move(game: Game, first: number, second: number): MoveResult {
   if (!matches(board).size && !activation.length) return { game, frames: [board, game.board] }
   let current: Game = { ...game, board, moves: game.moves - 1 }
   const frames: Board[] = [board]
+  let delayed: { id: number; radius: number }[] = []
   for (let wave = 0; wave < 100; wave++) {
     const patterns = groups(current.board, size)
     const cleared = new Set(patterns.flatMap(group => group.cells))
@@ -99,12 +100,60 @@ export function move(game: Game, first: number, second: number): MoveResult {
     }
     if (wave === 0) for (const index of activation) cleared.add(index)
     const activated = new Set<number>()
+    const nextDelayed: typeof delayed = []
+    const working = [...current.board]
+    let seed = current.seed
+    const area = (anchor: number, radius: number, cross = false) => working.forEach((candy, index) => {
+      if (!candy) return
+      const row = Math.abs(Math.floor(index / size) - Math.floor(anchor / size))
+      const column = Math.abs(index % size - anchor % size)
+      if (cross ? row <= radius || column <= radius : row <= radius && column <= radius) cleared.add(index)
+    })
+    const fish = (anchor: number, effect?: Special) => {
+      const available = working.flatMap((candy, index) => candy && index !== anchor && !cleared.has(index) ? [index] : [])
+      const objectives = current.remaining > 0 ? available.filter(index => working[index]?.color === 'red') : []
+      const candidates = objectives.length ? objectives : available
+      if (!candidates.length) return
+      const [value, next] = random(seed)
+      seed = next
+      const target = candidates[Math.floor(value * candidates.length)]!
+      cleared.add(target)
+      if (effect === 'wrapped') area(target, 1)
+      else if (effect) for (const hit of footprint(working, size, target, effect)) cleared.add(hit)
+    }
+    for (const pending of delayed) {
+      const anchor = working.findIndex(candy => candy?.id === pending.id)
+      if (anchor >= 0) { activated.add(anchor); area(anchor, pending.radius) }
+    }
+    if (wave === 0 && activation.length === 2) {
+      const left = working[first]!, right = working[second]!
+      const stripe = (special: Special | undefined) => special === 'horizontal' || special === 'vertical'
+      activated.add(first); activated.add(second)
+      if (left.special === 'bomb' && right.special === 'bomb') working.forEach((candy, index) => { if (candy) cleared.add(index) })
+      else if (left.special === 'bomb' || right.special === 'bomb') {
+        const partner = left.special === 'bomb' ? right : left
+        let count = 0
+        working.forEach((candy, index) => {
+          if (!candy || candy.color !== partner.color || activated.has(index)) return
+          working[index] = { ...candy, special: stripe(partner.special) ? (count++ % 2 ? 'vertical' : 'horizontal') : partner.special }
+          cleared.add(index)
+        })
+      } else if (left.special === 'fish' || right.special === 'fish') {
+        const partner = left.special === 'fish' ? right.special : left.special
+        for (let count = 0; count < 3; count++) fish(second, partner === 'fish' ? undefined : partner)
+      } else if (left.special === 'wrapped' && right.special === 'wrapped') {
+        area(second, 2)
+        nextDelayed.push({ id: right.id, radius: 2 })
+      } else area(second, left.special === 'wrapped' || right.special === 'wrapped' ? 1 : 0, true)
+    }
     for (const index of cleared) {
-      const candy = current.board[index]
+      const candy = working[index]
       if (!candy?.special || activated.has(index)) continue
       activated.add(index)
       const targetColor = wave === 0 && !direct && activation.includes(index) ? current.board[index === first ? second : first]?.color : colors.reduce((best, color) => current.board.filter(item => item?.color === color).length > current.board.filter(item => item?.color === best).length ? color : best, colors[0] as Color)
-      for (const hit of footprint(current.board, size, index, candy.special, targetColor)) cleared.add(hit)
+      if (candy.special === 'fish') fish(index)
+      else for (const hit of footprint(working, size, index, candy.special, targetColor)) cleared.add(hit)
+      if (candy.special === 'wrapped') nextDelayed.push({ id: candy.id, radius: 1 })
     }
     if (!cleared.size) {
       current = { ...current, status: current.remaining === 0 ? 'won' : current.moves === 0 ? 'lost' : 'playing' }
@@ -114,8 +163,10 @@ export function move(game: Game, first: number, second: number): MoveResult {
       }
       return { game: current, frames }
     }
-    const remaining = Math.max(0, current.remaining - [...cleared].filter(index => current.board[index]?.color === 'red').length)
-    current = { ...current, nextId, remaining, board: current.board.map((candy, index) => created.get(index) ?? (cleared.has(index) ? null : candy)) }
+    const retained = new Set(nextDelayed.map(effect => effect.id))
+    const remaining = Math.max(0, current.remaining - [...cleared].filter(index => working[index]?.color === 'red' && !retained.has(working[index]!.id)).length)
+    delayed = nextDelayed
+    current = { ...current, seed, nextId, remaining, board: working.map((candy, index) => created.get(index) ?? (candy && retained.has(candy.id) ? { ...candy, special: undefined } : cleared.has(index) ? null : candy)) }
     frames.push(current.board)
     current = refill(current)
     frames.push(current.board)
