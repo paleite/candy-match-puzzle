@@ -17,7 +17,7 @@ export const gameMachine = setup({ types: { context: {} as Context, events: {} a
       const { resolution, selected } = context
       const reference = event.reference
       const occupant = resolution.game.board[reference.index]
-      if (!occupant || occupant.id !== reference.id || resolution.moving.has(reference.id) || resolution.game.overlay[reference.index]) return {}
+      if (!occupant || occupant.armed || occupant.id !== reference.id || resolution.moving.has(reference.id) || resolution.game.overlay[reference.index]) return {}
       if (!selected && occupant.special) return { resolution: submit(resolution, { first: reference, second: reference }), selected: null }
       if (!selected) return { selected: reference }
       if (selected.id === reference.id) return { selected: null }
