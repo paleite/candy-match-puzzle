@@ -79,9 +79,10 @@ export function createGame(seed: number): Game {
   return hasMove(board) ? game : shuffle(game)
 }
 export function move(game: Game, first: number, second: number): MoveResult {
-  if (game.status !== 'playing' || !adjacent(first, second) || !game.board[first] || !game.board[second]) return { game, frames: [] }
+  const direct = first === second && !!game.board[first]?.special
+  if (game.status !== 'playing' || (!direct && !adjacent(first, second)) || !game.board[first] || !game.board[second]) return { game, frames: [] }
   const board = swap(game.board, first, second)
-  const activation = [first, second].filter(index => board[index]?.special)
+  const activation = [...new Set([first, second])].filter(index => board[index]?.special)
   if (!matches(board).size && !activation.length) return { game, frames: [board, game.board] }
   let current: Game = { ...game, board, moves: game.moves - 1 }
   const frames: Board[] = [board]
@@ -102,7 +103,7 @@ export function move(game: Game, first: number, second: number): MoveResult {
       const candy = current.board[index]
       if (!candy?.special || activated.has(index)) continue
       activated.add(index)
-      const targetColor = wave === 0 && activation.includes(index) ? current.board[index === first ? second : first]?.color : colors.reduce((best, color) => current.board.filter(item => item?.color === color).length > current.board.filter(item => item?.color === best).length ? color : best, colors[0] as Color)
+      const targetColor = wave === 0 && !direct && activation.includes(index) ? current.board[index === first ? second : first]?.color : colors.reduce((best, color) => current.board.filter(item => item?.color === color).length > current.board.filter(item => item?.color === best).length ? color : best, colors[0] as Color)
       for (const hit of footprint(current.board, size, index, candy.special, targetColor)) cleared.add(hit)
     }
     if (!cleared.size) {
