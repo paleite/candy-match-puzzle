@@ -64,7 +64,7 @@ export function PixiBoard(props: Props) {
           if (first && second) {
             first.tween?.kill(); second.tween?.kill()
             const firstPosition = { x: first.graphic.x, y: first.graphic.y }, secondPosition = { x: second.graphic.x, y: second.graphic.y }
-            swapTimeline = gsap.timeline({ paused: document.hidden, onUpdate: render, onComplete: () => { swapTimeline = undefined; sync() } })
+            swapTimeline = gsap.timeline({ paused: document.hidden, onUpdate: render, onComplete: () => { first.destination = -1; second.destination = -1; swapTimeline = undefined; sync() } })
             swapTimeline.to(first.graphic, { ...secondPosition, duration: 0.12 }, 0).to(second.graphic, { ...firstPosition, duration: 0.12 }, 0)
             if (!swap.accepted) swapTimeline.to(first.graphic, { ...firstPosition, duration: 0.12 }, 0.12).to(second.graphic, { ...secondPosition, duration: 0.12 }, 0.12)
             return
