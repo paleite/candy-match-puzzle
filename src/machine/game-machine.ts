@@ -1,7 +1,7 @@
 import { assign, setup } from 'xstate'
 import { createGame, move, type Game, type Board } from '../domain/core'
 type Context = { game: Game; frames: Board[]; selected: number | null; revision: number }
-type Event = { type: 'PRESS'; index: number } | { type: 'PRESENTED'; revision: number } | { type: 'RESTART'; seed: number }
+type Event = { type: 'SWAP'; first: number; second: number } | { type: 'PRESS'; index: number } | { type: 'PRESENTED'; revision: number } | { type: 'RESTART'; seed: number }
 export const gameMachine = setup({
   types: { context: {} as Context, events: {} as Event },
 }).createMachine({
@@ -10,7 +10,7 @@ export const gameMachine = setup({
   on: { RESTART: { target: '.ready', actions: assign(({ context, event }) => ({ game: createGame(event.seed), frames: [], selected: null, revision: context.revision + 1 })) } },
   states: {
     ready: {
-      on: { PRESS: [
+      on: { SWAP: { target: 'resolve', actions: assign(({ context, event }) => { const result = move(context.game, event.first, event.second); return { game: result.game, frames: result.frames, selected: null, revision: context.revision + 1 } }) }, PRESS: [
         { guard: ({ context }) => context.game.status !== 'playing' },
         { guard: ({ context, event }) => context.selected === null && !!context.game.board[event.index]?.special, target: 'resolve', actions: assign(({ context, event }) => { const result = move(context.game, event.index, event.index); return { game: result.game, frames: result.frames, revision: context.revision + 1 } }) },
         { guard: ({ context }) => context.selected === null, actions: assign({ selected: ({ event }) => event.index }) },
