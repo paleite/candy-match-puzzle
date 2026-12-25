@@ -1,0 +1,9 @@
+body { margin: 0; background: #fff3fa; color: #482344; font-family: system-ui, sans-serif; }
+.game { max-width: 520px; margin: auto; padding: 16px; text-align: center; }
+.hud { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; font-weight: 700; }
+.board { display: grid; gap: 4px; background: #79577e; padding: 8px; border-radius: 12px; }
+.cell { aspect-ratio: 1; min-width: 0; padding: 5px; border: 2px solid transparent; border-radius: 8px; background: #ffffff25; cursor: pointer; }
+.cell.selected { border-color: white; background: #ffffff66; }
+.cell:disabled { cursor: default; }
+.candy { display: block; width: 100%; height: 100%; border-radius: 40%; box-shadow: inset 0 4px 5px #ffffff80, inset 0 -4px 5px #00000030; }
+.red { background: #e83c53; } .blue { background: #3297ee; border-radius: 50%; } .green { background: #45b953; border-radius: 20%; } .yellow { background: #ffd13b; border-radius: 50% 20%; } .purple { background: #a450d7; border-radius: 20% 50%; } .orange { background: #ff922f; border-radius: 50% 50% 20% 20%; }
