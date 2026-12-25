@@ -5,7 +5,7 @@ import { size, type Board, type Color } from './domain/core'
 const cellSize = 64
 const extent = size * cellSize
 const palette: Record<Color, number> = { red: 0xe83c53, blue: 0x3297ee, green: 0x45b953, yellow: 0xffd13b, purple: 0xa450d7, orange: 0xff922f }
-type Props = { playable: readonly boolean[]; jelly: readonly number[]; frosting: readonly number[]; overlay: readonly number[]; board: Board; selected: number | null; frames: Board[]; revision: number; onPress: (index: number) => void; onSwap: (first: number, second: number) => void; onPresented: (revision: number) => void }
+type Props = { playable: readonly boolean[]; jelly: readonly number[]; frosting: readonly number[]; chocolate: readonly boolean[]; overlay: readonly number[]; board: Board; selected: number | null; frames: Board[]; revision: number; onPress: (index: number) => void; onSwap: (first: number, second: number) => void; onPresented: (revision: number) => void }
 export function PixiBoard(props: Props) {
   const host = useRef<HTMLDivElement>(null)
   const latest = useRef(props)
@@ -31,6 +31,10 @@ export function PixiBoard(props: Props) {
         if (!playable) return
         const x = index % size * cellSize, y = Math.floor(index / size) * cellSize
         background.roundRect(x + 3, y + 3, 58, 58, 8).fill({ color: current.jelly[index] ? 0x7be6ef : 0xffffff, alpha: current.jelly[index] ? 0.35 + current.jelly[index]! * 0.2 : 0.15 })
+        if (current.chocolate[index]) {
+          blockers.roundRect(x + 6, y + 6, 52, 52, 6).fill(0x653a24)
+          for (const dx of [10, 34]) for (const dy of [10, 34]) blockers.roundRect(x + dx, y + dy, 20, 20, 3).fill(0x98603c)
+        }
         if (current.frosting[index]) blockers.roundRect(x + 6, y + 6, 52, 52, 9).fill(0xffefd9).roundRect(x + 10, y + 10, 44, 44, 6).stroke({ color: 0xb88b72, width: current.frosting[index]! * 2 })
         if (current.overlay[index]) blockers.roundRect(x + 5, y + 5, 54, 54, 8).stroke({ color: 0x9deaff, width: current.overlay[index]! * 3 })
       })
