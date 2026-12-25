@@ -1,0 +1,23 @@
+import { useCallback, useState } from 'react'
+import { GameScreen } from '../GameScreen'
+import { levels, type Level } from '../levels/schema'
+import { completeLevel, loadProgress, saveProgress } from './progress'
+export function Overworld() {
+  const [progress, setProgress] = useState(loadProgress)
+  const [selected, setSelected] = useState<Level | null>(null)
+  const [storageFailed, setStorageFailed] = useState(false)
+  const onWin = useCallback((id: string) => {
+    const next = completeLevel(progress, id)
+    if (next === progress) return
+    setProgress(next)
+    setStorageFailed(!saveProgress(next))
+  }, [progress])
+  if (selected) return <GameScreen key={selected.id} level={selected} onWin={onWin} onExit={() => setSelected(null)} />
+  return <main className="game">
+    <h1>Candy Match</h1>
+    <p>Reward points: {progress.rewardPoints}</p>
+    {storageFailed && <p role="alert">Progress could not be saved.</p>}
+    {levels.map((level, index) => <p key={level.id}><button disabled={index > 0 && !progress.completed.includes(levels[index - 1]!.id)} onClick={() => setSelected(level)}>{level.title}{progress.completed.includes(level.id) ? ' — Completed' : ''}</button></p>)}
+    <a href="?evidence">Mechanical evidence workbench</a>
+  </main>
+}
