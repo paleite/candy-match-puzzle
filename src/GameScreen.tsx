@@ -12,7 +12,7 @@ export function GameScreen({ level, onWin, onExit }: { level: Level; onWin: (id:
   return <main className="game">
     <h1>{level.title}</h1>
     <button onClick={onExit}>Campaign</button>
-    <div className="hud"><span>Moves: {game.moves}</span><span>{level.targetColor} candies left: {game.remaining}</span></div>
+    <div className="hud"><span>Moves: {game.moves}</span><span>{level.targetColor} candies left: {game.remaining}</span>{level.jelly.some(Boolean) && <span>Jelly layers: {game.jelly.reduce((sum, layers) => sum + layers, 0)}</span>}</div>
     <PixiBoard board={game.board} frames={frames} selected={selected} revision={revision} onSwap={(first, second) => send({ type: 'SWAP', first, second })} onPress={index => send({ type: 'PRESS', index })} onPresented={completedRevision => send({ type: 'PRESENTED', revision: completedRevision })} />
     <p role="status">{busy ? 'Resolving…' : game.status === 'won' ? 'Level complete' : game.status === 'lost' ? 'Out of moves' : game.status === 'failed' ? 'Board generation failed. Restart to retry.' : 'Select two adjacent candies to swap.'}</p>
     <button onClick={() => send({ type: 'RESTART', seed: Date.now() })}>Restart</button>
