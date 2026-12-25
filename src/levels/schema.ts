@@ -8,10 +8,14 @@ export const LevelSchema = z.object({
   title: z.string().min(1),
   moves: z.number().int().positive().max(100),
   targetColor: ColorSchema,
-  targetCount: z.number().int().positive().max(500),
+  targetCount: z.number().int().nonnegative().max(500),
+  jelly: z.array(z.number().int().min(0).max(2)).length(64).default(() => Array<number>(64).fill(0)),
   weights: z.tuple([z.number().positive(), z.number().positive(), z.number().positive(), z.number().positive(), z.number().positive(), z.number().positive()]),
   seed: z.number().int().min(0).max(4294967295),
-}).strict()
+}).strict().superRefine((level, context) => {
+  if (!level.targetCount && !level.jelly.some(Boolean)) context.addIssue({ code: 'custom', message: 'Level requires an objective' })
+  if (level.jelly.some((layers, index) => layers > 0 && !level.topology.playable[index])) context.addIssue({ code: 'custom', message: 'Jelly requires playable terrain' })
+})
 export type Level = z.infer<typeof LevelSchema>
 export const levels: readonly Level[] = Array.from({ length: 10 }, (_, index) => LevelSchema.parse({
   id: 'level-' + (index + 1), version: 1, title: 'Level ' + (index + 1),
