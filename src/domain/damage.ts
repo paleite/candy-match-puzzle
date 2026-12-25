@@ -10,7 +10,7 @@ export function applyDamage(game: Game, effects: readonly (readonly number[])[])
   let remaining = game.remaining
   let chocolateRemoved = false
   const board = game.board.map((occupant, index) => {
-    if (!occupant || hits[index]! <= game.overlay[index]!) return occupant
+    if (!occupant || occupant.armed || hits[index]! <= game.overlay[index]!) return occupant
     removedIds.add(occupant.id)
     if (!occupant.licorice && occupant.special !== 'bomb' && occupant.color === game.level.targetColor) remaining = Math.max(0, remaining - 1)
     return null
