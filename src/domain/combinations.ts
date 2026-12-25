@@ -13,7 +13,7 @@ export type CombinationPlan = Readonly<{
 export function planCombination(game: Game, source: number, destination: number): CombinationPlan {
   const left = game.board[source], right = game.board[destination]
   if (!left?.special || !right?.special) throw new Error('Combination requires two specials')
-  const footprints: number[][] = [[source, destination]]
+  const footprints: number[][] = []
   const conversions: { occupantId: number; special: Special }[] = []
   const fish: (Special | undefined)[] = []
   const delayed: { occupantId: number; radius: number }[] = []
@@ -24,7 +24,7 @@ export function planCombination(game: Game, source: number, destination: number)
     const partner = left.special === 'bomb' ? right : left
     const special = partner.special!
     for (const occupant of game.board) {
-      if (!occupant || occupant.licorice || occupant.special === 'bomb' || occupant.color !== partner.color || occupant.id === left.id || occupant.id === right.id) continue
+      if (!occupant || occupant.armed || occupant.licorice || occupant.special === 'bomb' || occupant.color !== partner.color || occupant.id === left.id || occupant.id === right.id) continue
       conversions.push({ occupantId: occupant.id, special: isStripe(special) ? (conversions.length % 2 ? 'vertical' : 'horizontal') : special })
     }
   } else if (left.special === 'fish' || right.special === 'fish') {
@@ -42,5 +42,8 @@ export function planCombination(game: Game, source: number, destination: number)
       if (column >= 0 && column < 8) footprints.push(stripeCells(game.board, 8, Math.floor(destination / 8) * 8 + column, 'vertical'))
     }
   }
+  const covered = new Set(footprints.flat())
+  const uncoveredPartners = [source, destination].filter(index => !covered.has(index))
+  if (uncoveredPartners.length) footprints.unshift(uncoveredPartners)
   return { footprints: footprints.map(cells => cells.filter(index => game.level.topology.playable[index])), conversions, fish, delayed }
 }

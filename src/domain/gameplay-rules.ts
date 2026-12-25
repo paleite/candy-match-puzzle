@@ -37,7 +37,7 @@ function completeCommands(state: Resolution): Resolution {
     if (removed === null || pendingCauses.has(commandId)) continue
     completed.add(commandId)
     if (removed) continue
-    const candidates = game.board.flatMap((candy, index) => candy && !state.moving.has(candy.id) && !candy.special && !candy.licorice && !game.overlay[index] && [index - 1, index + 1, index - 8, index + 8].some(neighbor => neighbor >= 0 && neighbor < 64 && Math.abs(neighbor % 8 - index % 8) + Math.abs(Math.floor(neighbor / 8) - Math.floor(index / 8)) === 1 && game.chocolate[neighbor]) ? [index] : [])
+    const candidates = game.board.flatMap((candy, index) => candy && !state.moving.has(candy.id) && !candy.armed && !candy.special && !candy.licorice && !game.overlay[index] && [index - 1, index + 1, index - 8, index + 8].some(neighbor => neighbor >= 0 && neighbor < 64 && Math.abs(neighbor % 8 - index % 8) + Math.abs(Math.floor(neighbor / 8) - Math.floor(index / 8)) === 1 && game.chocolate[neighbor]) ? [index] : [])
     if (!candidates.length) continue
     const [value, seed] = nextRandom(game.seed)
     const target = candidates[Math.floor(value * candidates.length)]!
@@ -54,7 +54,7 @@ function evaluateTerminal(state: Resolution): Resolution {
   if (game.remaining === 0 && !game.jelly.some(Boolean) && !game.frosting.some(Boolean)) return { ...state, game: { ...game, status: 'won' } }
   if (game.moves <= 0) return { ...state, game: { ...game, status: 'lost' } }
   if (hasLegalCommand(game)) return state
-  const eligible = game.board.flatMap((occupant, index) => occupant && !occupant.special && !occupant.licorice && !game.overlay[index] ? [index] : [])
+  const eligible = game.board.flatMap((occupant, index) => occupant && !occupant.armed && !occupant.special && !occupant.licorice && !game.overlay[index] ? [index] : [])
   let seed = game.seed
   for (let attempt = 0; attempt < 100; attempt++) {
     const board = [...game.board]

@@ -9,7 +9,7 @@ export function validateCommand(game: Game, movingIds: ReadonlySet<number>, comm
   if (game.status !== 'playing' || game.moves <= 0 || (game.remaining === 0 && !game.jelly.some(Boolean) && !game.frosting.some(Boolean))) return false
   const { first, second } = command
   for (const reference of [first, second]) {
-    if (!Number.isInteger(reference.index) || reference.index < 0 || reference.index >= game.board.length || game.overlay[reference.index] || movingIds.has(reference.id) || game.board[reference.index]?.id !== reference.id) return false
+    if (!Number.isInteger(reference.index) || reference.index < 0 || reference.index >= game.board.length || game.overlay[reference.index] || game.board[reference.index]?.armed || movingIds.has(reference.id) || game.board[reference.index]?.id !== reference.id) return false
   }
   const left = game.board[first.index]!
   const right = game.board[second.index]!

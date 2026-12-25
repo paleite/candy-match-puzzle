@@ -8,7 +8,11 @@ import { drainResolution } from './drain-resolution'
 export const size = 8
 export const colors = ['red', 'blue', 'green', 'yellow', 'purple', 'orange'] as const
 export type Color = typeof colors[number]
-export type Candy = { id: number; color: Color; special?: Special; licorice?: true }
+export type Candy = { id: number; color: Color } & (
+  | { special?: Special; licorice?: undefined; armed?: undefined }
+  | { special?: undefined; licorice: true; armed?: undefined }
+  | { special?: undefined; licorice?: undefined; armed: true }
+)
 export type Board = readonly (Candy | null)[]
 export type Game = { board: Board; level: Level; jelly: readonly number[]; frosting: readonly number[]; chocolate: readonly boolean[]; overlay: readonly number[]; seed: number; nextId: number; moves: number; remaining: number; status: 'playing' | 'won' | 'lost' | 'failed' }
 export type MoveResult = { game: Game; frames: Board[] }
@@ -24,7 +28,7 @@ export function createGame(seed: number, level: Level = levels[0]!): Game {
       game = spawned
       if (!changed) break
     }
-    game = { ...game, board: game.board.map((candy, index) => candy && level.licorice[index] ? { ...candy, licorice: true } : candy) }
+    game = { ...game, board: game.board.map((candy, index) => candy && level.licorice[index] ? { id: candy.id, color: candy.color, licorice: true } : candy) }
     if (!matches(game.board).size && hasLegalCommand(game) && level.licorice.every((required, index) => !required || game.board[index]?.licorice)) return game
   }
   return { ...game, status: 'failed' }

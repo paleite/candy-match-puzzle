@@ -3,7 +3,7 @@ export type Special = 'horizontal' | 'vertical' | 'wrapped' | 'bomb' | 'fish'
 type Pattern = { cells: number[]; kind: 'horizontal' | 'vertical' | 'square' }
 export function groups(board: Board, size: number) {
   const patterns: Pattern[] = []
-  const colorAt = (index: number) => board[index]?.licorice || board[index]?.special === 'bomb' ? undefined : board[index]?.color
+  const colorAt = (index: number) => board[index]?.armed || board[index]?.licorice || board[index]?.special === 'bomb' ? undefined : board[index]?.color
   for (let index = 0; index < board.length; index++) {
     const color = colorAt(index)
     if (!color) continue
