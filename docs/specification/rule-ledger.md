@@ -40,7 +40,7 @@ All combinations use swap destination as anchor. Stripe orientation does not cha
 | Bomb + fish | Convert partner color to fish |
 | Fish + fish | Three targeted hits |
 
-Fish combinations and wrapped timing are project decisions, not verified King rules. Bomb tapped without a partner targets the most common eligible color, ties in configured color order.
+Fish combinations and wrapped timing are project decisions, not verified King rules. Fish select targets at execution against the current board. Combination fish reserve distinct target cells and skip an impact if no eligible unreserved target remains. Stripe-fish uses the partner orientation. Wrapped-fish converts an eligible ordinary unoverlaid candy into a wrapped candy and uses its normal two-stage lifecycle; other targets receive an immediate 3x3 blast. These fallback semantics are provisional. Bomb tapped without a partner targets the most common eligible color, ties in configured color order.
 
 ## Scheduling
 

@@ -3,8 +3,7 @@ import type { Resolution } from './resolution'
 import type { SwapCommand } from './interaction'
 import { planCombination } from './combinations'
 import { executeEffects, type Effect } from './execute-effects'
-import { fishCandidates, specialCells } from './special-effects'
-import { nextRandom } from './random'
+import { specialCells } from './special-effects'
 import { scheduleWrappedEffect } from './delayed-effects'
 import { resolveMatches } from './match-resolution'
 import { schedule } from './event-queue'
@@ -28,16 +27,8 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     const retainedCells = new Set(game.board.flatMap((occupant, index) => occupant && retained.has(occupant.id) ? [index] : []))
     for (const cells of plan.footprints) effects.push({ cells: cells.filter(index => !retainedCells.has(index)), suppressActivation: suppressed })
     for (const [index, occupant] of game.board.entries()) if (occupant && conversions.has(occupant.id)) effects.push({ cells: [index] })
-    const excluded = new Set([first, second])
-    for (const special of plan.fish) {
-      const candidates = fishCandidates(game, excluded)
-      if (!candidates.length) break
-      const [value, seed] = nextRandom(game.seed)
-      game = { ...game, seed }
-      const target = candidates[Math.floor(value * candidates.length)]!
-      excluded.add(target)
-      effects.push({ cells: special && special !== 'fish' ? specialCells(game, target, special) : [target], suppressActivation: suppressed })
-    }
+    const reservations = new Set<number>()
+    for (const special of plan.fish) effects.push({ fish: true, special, excluded: new Set([first, second]), reservations })
     delayed.push(...plan.delayed)
   } else if (left.special || right.special) {
     const anchor = left.special ? second : first
