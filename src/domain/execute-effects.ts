@@ -32,7 +32,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[])
         const color = special === 'bomb' ? game.level.weights.map((_, colorIndex) => (['red', 'blue', 'green', 'yellow', 'purple', 'orange'] as const)[colorIndex]!).reduce((best, candidate) => game.board.filter(item => item && !item.licorice && item.special !== 'bomb' && item.color === candidate).length > game.board.filter(item => item && !item.licorice && item.special !== 'bomb' && item.color === best).length ? candidate : best) : undefined
         pending.push({ cells: specialCells(game, index, special, color).filter(cell => cell !== index) })
         if (special === 'wrapped') {
-          retained.set(index, { ...occupant, special: undefined, armed: true })
+          retained.set(index, { id: occupant.id, color: occupant.color, armed: true })
           delayed.push({ occupantId: occupant.id, radius: 1 })
         }
       }
