@@ -10,7 +10,7 @@ export function scheduleWrappedEffect(state: Resolution, occupantId: number, rad
 
 export function resolveWrappedEffect(state: Resolution, occupantId: number, radius: number): Resolution {
   const anchor = state.game.board.findIndex(occupant => occupant?.id === occupantId)
-  if (anchor < 0) return state
+  if (anchor < 0 || !state.game.board[anchor]?.armed) return state
   if (state.moving.has(occupantId)) return scheduleWrappedEffect(state, occupantId, radius, 1)
   const game = { ...state.game, board: state.game.board.map(occupant => occupant?.id === occupantId ? { id: occupant.id, color: occupant.color } : occupant) }
   const damage = executeEffects(game, [{ cells: areaCells(8, anchor, radius).filter(index => state.game.level.topology.playable[index]) }])
