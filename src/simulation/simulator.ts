@@ -1,22 +1,17 @@
 import { createGame, matches, move, size, type Game } from '../domain/core'
+import { validateCommand } from '../domain/interaction'
 import type { Level } from '../levels/schema'
 function chooseMove(game: Game): [number, number] | undefined {
   let best: [number, number] | undefined
   let bestScore = -1
-  for (let first = 0; first < game.board.length; first++) {
-    const candy = game.board[first]
+  for (const [first, candy] of game.board.entries()) {
     if (!candy) continue
-    if (candy.special) return [first, first]
-    for (const second of [first + 1, first + size]) {
-      if (second >= game.board.length || (second === first + 1 && second % size === 0)) continue
+    for (const second of [first, first + 1, first + size]) {
       const partner = game.board[second]
-      if (!partner) continue
-      const board = [...game.board]
-      board[first] = partner
-      board[second] = candy
+      if (!partner || !validateCommand(game, new Set(), { first: { index: first, id: candy.id }, second: { index: second, id: partner.id } }, size)) continue
+      const board = [...game.board]; board[first] = partner; board[second] = candy
       const cleared = matches(board)
-      if (!cleared.size && !partner.special) continue
-      const score = cleared.size + [...cleared].filter(index => board[index]?.color === game.level.targetColor).length * 3 + (partner.special ? 10 : 0)
+      const score = cleared.size + [...cleared].filter(index => board[index]?.color === game.level.targetColor).length * 3 + (candy.special || partner.special ? 10 : 0)
       if (score > bestScore) { bestScore = score; best = [first, second] }
     }
   }
@@ -30,13 +25,10 @@ export function simulate(level: Level, runs: number) {
     for (let turn = 0; turn < level.moves && game.status === 'playing'; turn++) {
       const command = chooseMove(game)
       if (!command) break
-      const next = move(game, ...command).game
-      if (next === game) break
-      game = next
+      game = move(game, ...command).game
     }
     if (game.status === 'won') wins++
-    movesUsed += level.moves - game.moves
-    shortfall += game.remaining
+    movesUsed += level.moves - game.moves; shortfall += game.remaining
   }
   return { runs: count, wins, winRate: wins / count, meanMoves: movesUsed / count, meanShortfall: shortfall / count }
 }
