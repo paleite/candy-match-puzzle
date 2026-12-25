@@ -1,5 +1,10 @@
 # Mechanical evidence and observation protocol
 
+## Current implementation authorization
+
+User decision (2026-12-25): published descriptions and existing repository implementations are sufficient for the initial implementation. Controlled observations are deferred. Historical evidence gates below describe parity uncertainty, not implementation blockers. Record each rule as documented, adopted from prior art, or a provisional design decision. Never label prior art as observed King behavior. Resolve conflicts explicitly before coding the affected rule. Strict observable fidelity remains the target, not a verified claim.
+
+
 Status: strict fidelity gate remains open. Target: observable Candy Crush Saga behavior in a recorded modern client variant, not proprietary implementation parity.
 
 ## Prior art
