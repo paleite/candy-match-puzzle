@@ -1,3 +1,4 @@
+import type { DamagePresentationEvent } from './execute-effects'
 import { mergeCauses, type Causes } from './causality'
 import type { Game } from './core'
 import { advance, emptyQueue, schedule, type EventQueue } from './event-queue'
@@ -11,7 +12,7 @@ export type ResolutionEvent =
   | { kind: 'match' }
   | { kind: 'transport' }
   | { kind: 'terminal' }
-export type PresentationEvent = Readonly<{ kind: 'swap'; command: SwapCommand; accepted: boolean; board: Game['board'] }>
+export type PresentationEvent = Readonly<{ kind: 'swap'; command: SwapCommand; accepted: boolean; board: Game['board'] }> | DamagePresentationEvent
 export type Resolution = Readonly<{ game: Game; moving: ReadonlySet<number>; queue: EventQueue<ResolutionEvent>; chocolateCommands: readonly (boolean | null)[]; cellCauses: ReadonlyMap<number, Causes>; activeCauses: Causes; presentation: readonly PresentationEvent[] }>
 export function createResolution(game: Game): Resolution {
   return { game, moving: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], presentation: [] }
