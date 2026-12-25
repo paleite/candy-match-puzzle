@@ -8,7 +8,7 @@ import { drainResolution } from './drain-resolution'
 export const size = 8
 export const colors = ['red', 'blue', 'green', 'yellow', 'purple', 'orange'] as const
 export type Color = typeof colors[number]
-export type Candy = { id: number; color: Color; special?: Special; licorice?: true }
+export type Candy = { id: number; color: Color; special?: Special; licorice?: true; armed?: true }
 export type Board = readonly (Candy | null)[]
 export type Game = { board: Board; level: Level; jelly: readonly number[]; frosting: readonly number[]; chocolate: readonly boolean[]; overlay: readonly number[]; seed: number; nextId: number; moves: number; remaining: number; status: 'playing' | 'won' | 'lost' | 'failed' }
 export type MoveResult = { game: Game; frames: Board[] }
