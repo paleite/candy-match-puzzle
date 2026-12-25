@@ -1,0 +1,29 @@
+import { useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { EvidenceListSchema, missingRules, type Evidence } from './evidence'
+function App() {
+  const [evidence, setEvidence] = useState<Evidence[]>([])
+  const [variant, setVariant] = useState('')
+  const [error, setError] = useState('')
+  const missing = missingRules(evidence, variant)
+  return <main style={{maxWidth: 760, margin: '2rem auto', fontFamily: 'system-ui', padding: 16}}>
+    <h1>Mechanical evidence workbench</h1>
+    <label>Client variant <input value={variant} onChange={event => setVariant(event.target.value)} /></label>
+    <p><label>Import evidence JSON <input type="file" accept="application/json,.json" onChange={async event => {
+      const file = event.target.files?.[0]
+      if (!file) return
+      try {
+        const parsed = EvidenceListSchema.parse(JSON.parse(await file.text()))
+        setEvidence(parsed)
+        setError('')
+      } catch (failure) { setError(String(failure)) }
+    }} /></label></p>
+    {error && <p role="alert">{error}</p>}
+    <p>{missing.length} rule groups lack approved evidence for this variant.</p>
+    <ul>{missing.map(ruleId => <li key={ruleId}>{ruleId}</li>)}</ul>
+    <p>Evidence coverage is not proof of parity. Review all discriminating cases before enabling gameplay.</p>
+  </main>
+}
+const root = document.getElementById('root')
+if (!root) throw new Error('Missing root element')
+createRoot(root).render(<App />)
