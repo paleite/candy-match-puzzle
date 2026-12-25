@@ -1,28 +1,27 @@
 import type { Level } from '../levels/schema'
 import { assign, setup } from 'xstate'
-import { createGame, move, type Game, type Board } from '../domain/core'
-type Context = { game: Game; frames: Board[]; selected: number | null; revision: number }
-type Event = { type: 'SWAP'; first: number; second: number } | { type: 'PRESS'; index: number } | { type: 'PRESENTED'; revision: number } | { type: 'RESTART'; seed: number }
-export const gameMachine = setup({
-  types: { context: {} as Context, events: {} as Event, input: {} as Level },
-}).createMachine({
-  context: ({ input }) => ({ game: createGame(Date.now(), input), frames: [], selected: null, revision: 0 }),
-  initial: 'ready',
-  on: { RESTART: { target: '.ready', actions: assign(({ context, event }) => ({ game: createGame(event.seed, context.game.level), frames: [], selected: null, revision: context.revision + 1 })) } },
-  states: {
-    ready: {
-      on: { SWAP: { target: 'resolve', actions: assign(({ context, event }) => { const result = move(context.game, event.first, event.second); return { game: result.game, frames: result.frames, selected: null, revision: context.revision + 1 } }) }, PRESS: [
-        { guard: ({ context }) => context.game.status !== 'playing' },
-        { guard: ({ context, event }) => context.selected === null && !!context.game.board[event.index]?.special, target: 'resolve', actions: assign(({ context, event }) => { const result = move(context.game, event.index, event.index); return { game: result.game, frames: result.frames, revision: context.revision + 1 } }) },
-        { guard: ({ context }) => context.selected === null, actions: assign({ selected: ({ event }) => event.index }) },
-        { guard: ({ context, event }) => context.selected === event.index, actions: assign({ selected: null }) },
-        { target: 'resolve', actions: assign(({ context, event }) => {
-          const result = move(context.game, context.selected!, event.index)
-          return { game: result.game, frames: result.frames, selected: result.frames.length ? null : event.index, revision: context.revision + 1 }
-        }) },
-      ] },
-    },
-    resolve: { always: [{ guard: ({ context }) => context.frames.length > 0, target: 'presenting' }, { target: 'ready' }] },
-    presenting: { on: { PRESENTED: { guard: ({ context, event }) => context.revision === event.revision, target: 'ready', actions: assign({ frames: [] }) } } },
+import { createGame } from '../domain/core'
+import { createResolution, enqueueCommand, advanceResolution, type Resolution } from '../domain/resolution'
+import { gameplayRules } from '../domain/gameplay-rules'
+import type { OccupantReference, SwapCommand } from '../domain/interaction'
+type Context = { resolution: Resolution; selected: OccupantReference | null; generation: number }
+type Event = { type: 'SWAP'; command: SwapCommand } | { type: 'PRESS'; reference: OccupantReference } | { type: 'TICK' } | { type: 'RESTART'; seed: number }
+function submit(resolution: Resolution, command: SwapCommand) { return advanceResolution(enqueueCommand(resolution, command), resolution.queue.tick, gameplayRules) }
+export const gameMachine = setup({ types: { context: {} as Context, events: {} as Event, input: {} as Level } }).createMachine({
+  context: ({ input }) => ({ resolution: createResolution(createGame(Date.now(), input)), selected: null, generation: 0 }),
+  on: {
+    RESTART: { actions: assign(({ context, event }) => ({ resolution: createResolution(createGame(event.seed, context.resolution.game.level)), selected: null, generation: context.generation + 1 })) },
+    TICK: { actions: assign(({ context }) => ({ resolution: advanceResolution(context.resolution, context.resolution.queue.tick + 1, gameplayRules) })) },
+    SWAP: { actions: assign(({ context, event }) => ({ resolution: submit(context.resolution, event.command), selected: null })) },
+    PRESS: { actions: assign(({ context, event }) => {
+      const { resolution, selected } = context
+      const reference = event.reference
+      const occupant = resolution.game.board[reference.index]
+      if (!occupant || occupant.id !== reference.id || resolution.moving.has(reference.id) || resolution.game.overlay[reference.index]) return {}
+      if (!selected && occupant.special) return { resolution: submit(resolution, { first: reference, second: reference }), selected: null }
+      if (!selected) return { selected: reference }
+      if (selected.id === reference.id) return { selected: null }
+      return { resolution: submit(resolution, { first: selected, second: reference }), selected: null }
+    }) },
   },
 })

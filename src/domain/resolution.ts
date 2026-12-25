@@ -1,0 +1,78 @@
+import { mergeCauses, type Causes } from './causality'
+import type { Game } from './core'
+import { advance, emptyQueue, schedule, type EventQueue } from './event-queue'
+import { validateCommand, type SwapCommand } from './interaction'
+import { applyTransport, planTransport } from './transport'
+
+export type ResolutionEvent =
+  | { kind: 'input'; command: SwapCommand }
+  | { kind: 'arrival'; occupantId: number; destination: number }
+  | { kind: 'effect'; occupantId: number; radius: number; causes: Causes }
+  | { kind: 'match' }
+  | { kind: 'transport' }
+  | { kind: 'terminal' }
+export type Resolution = Readonly<{ game: Game; moving: ReadonlySet<number>; queue: EventQueue<ResolutionEvent>; chocolateCommands: readonly (boolean | null)[]; cellCauses: ReadonlyMap<number, Causes>; activeCauses: Causes }>
+export function createResolution(game: Game): Resolution {
+  return { game, moving: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [] }
+}
+export function enqueueCommand(state: Resolution, command: SwapCommand): Resolution {
+  return { ...state, queue: schedule(state.queue, state.queue.tick, 'input', { kind: 'input', command }) }
+}
+/** Hooks must resolve only the current phase, never a complete turn. */
+export type ResolutionRules = {
+  accept: (state: Resolution, command: SwapCommand) => Resolution
+  effect: (state: Resolution, occupantId: number, radius: number) => Resolution
+  match: (state: Resolution) => Resolution
+  spawn: (state: Resolution) => Resolution
+  complete: (state: Resolution) => Resolution
+  terminal: (state: Resolution) => Resolution
+}
+export function advanceResolution(initial: Resolution, tick: number, rules: ResolutionRules): Resolution {
+  const result = advance(initial, initial.queue, tick, (previous, queue, event) => {
+    let state: Resolution = { ...previous, queue, activeCauses: [] }
+    const payload = event.payload
+    switch (payload.kind) {
+      case 'input':
+        if (validateCommand(state.game, state.moving, payload.command, 8)) state = rules.accept({ ...state, chocolateCommands: [...state.chocolateCommands, false], activeCauses: [state.chocolateCommands.length] }, payload.command)
+        break
+      case 'arrival': {
+        if (!state.moving.has(payload.occupantId)) break
+        const moving = new Set(state.moving)
+        moving.delete(payload.occupantId)
+        state = { ...state, moving }
+        if (state.game.board[payload.destination]?.id === payload.occupantId) state = { ...state, queue: schedule(state.queue, event.tick, 'match', { kind: 'match' }) }
+        state = { ...state, queue: schedule(state.queue, event.tick, 'transport', { kind: 'transport' }) }
+        break
+      }
+      case 'effect':
+        if (state.game.board.some(occupant => occupant?.id === payload.occupantId)) state = rules.effect({ ...state, activeCauses: payload.causes }, payload.occupantId, payload.radius)
+        break
+      case 'match': state = rules.match(state); break
+      case 'transport': {
+        const transfers = planTransport(state.game, state.moving)
+        const moving = new Set(state.moving)
+        let pending = state.queue
+        const cellCauses = new Map(state.cellCauses)
+        for (const transfer of transfers) {
+          moving.add(transfer.occupantId)
+          const vacancyCauses = cellCauses.get(transfer.destination) ?? []
+          const occupantCauses = cellCauses.get(transfer.source) ?? []
+          cellCauses.set(transfer.source, vacancyCauses)
+          cellCauses.set(transfer.destination, mergeCauses(occupantCauses, vacancyCauses))
+          pending = schedule(pending, event.tick + 1, 'arrival', { kind: 'arrival', occupantId: transfer.occupantId, destination: transfer.destination })
+        }
+        state = rules.spawn({ ...state, cellCauses, moving, queue: pending, game: { ...state.game, board: applyTransport(state.game.board, transfers) } })
+        break
+      }
+      case 'terminal':
+        if (!state.moving.size && !state.queue.pending.length) state = rules.terminal(state)
+        break
+    }
+    if (payload.kind !== 'terminal' && !state.queue.pending.some(item => item.tick === event.tick && item.phase !== 'input' && item.phase !== 'terminal')) state = rules.complete(state)
+    if (payload.kind !== 'terminal' && !state.moving.size && !state.queue.pending.length) {
+      state = { ...state, queue: schedule(state.queue, event.tick, 'terminal', { kind: 'terminal' }) }
+    }
+    return { state, queue: state.queue }
+  })
+  return { ...result.state, queue: result.queue, game: result.exhausted ? { ...result.state.game, status: 'failed' } : result.state.game }
+}
