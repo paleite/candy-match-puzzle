@@ -1,5 +1,10 @@
 # Canonical target contract: candy-match-puzzle
 
+## Current implementation authorization
+
+User decision (2026-12-25): published descriptions and existing repository implementations are sufficient for the initial implementation. Controlled observations are deferred. Historical evidence gates below describe parity uncertainty, not implementation blockers. Record each rule as documented, adopted from prior art, or a provisional design decision. Never label prior art as observed King behavior. Resolve conflicts explicitly before coding the affected rule. Strict observable fidelity remains the target, not a verified claim.
+
+
 ## Purpose and scope
 
 Target, not implemented. Original candy art and handcrafted levels. Modern local interaction, logical-time resolution, unlimited retries, earned boosters, no ads or purchases. Strict fidelity applies to observable gameplay rules. Unverified mechanics remain gated.
