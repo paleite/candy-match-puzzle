@@ -33,7 +33,7 @@ export function PixiBoard(props: Props) {
       game.board.forEach((candy, index) => {
         if (!candy) return
         const x = index % size * cellSize + 32, y = Math.floor(index / size) * cellSize + 32
-        const appearance = `${candy.color}:${candy.special}:${candy.licorice}`
+        const appearance = `${candy.color}:${candy.special}:${candy.licorice}:${candy.armed}`
         let sprite = sprites.get(candy.id)
         if (!sprite) {
           const graphic = new Graphics(); graphic.position.set(x, moving.has(candy.id) ? y - cellSize : y)
@@ -44,7 +44,8 @@ export function PixiBoard(props: Props) {
           graphic.clear().roundRect(-24, -24, 48, 48, 14).fill(candy.licorice ? 0x24202b : palette[candy.color])
           if (candy.licorice) graphic.circle(0, 0, 15).stroke({ color: 0x777777, width: 5 })
           if (candy.special === 'horizontal' || candy.special === 'vertical') for (const offset of [-12, 0, 12]) { if (candy.special === 'horizontal') graphic.rect(-21, offset - 3, 42, 6).fill(0xffffff); else graphic.rect(offset - 3, -21, 6, 42).fill(0xffffff) }
-          if (candy.special === 'wrapped') graphic.rect(-5, -24, 10, 48).fill(0xffffff).rect(-24, -5, 48, 10).fill(0xffffff)
+          if (candy.armed) graphic.circle(0, 0, 20).stroke({ color: 0xffdd44, width: 4 })
+          if (candy.special === 'wrapped' || candy.armed) graphic.rect(-5, -24, 10, 48).fill(0xffffff).rect(-24, -5, 48, 10).fill(0xffffff)
           if (candy.special === 'bomb') graphic.circle(0, 0, 23).fill(0x51311e).circle(-8, -8, 4).fill(0xffdd44).circle(9, 6, 4).fill(0x55ccff)
           if (candy.special === 'fish') graphic.ellipse(0, 0, 17, 10).fill(0xffffff).poly([-13, 0, -23, -10, -23, 10]).fill(0xffffff)
           sprite.appearance = appearance
@@ -58,7 +59,7 @@ export function PixiBoard(props: Props) {
     }
     function referenceAt(index: number): OccupantReference | null {
       const { game, moving } = latest.current, candy = game.board[index]
-      if (!candy || moving.has(candy.id)) return null
+      if (!candy || candy.armed || moving.has(candy.id)) return null
       const sprite = sprites.get(candy.id)
       if (!sprite || Math.abs(sprite.graphic.x - (index % size * cellSize + 32)) > 2 || Math.abs(sprite.graphic.y - (Math.floor(index / size) * cellSize + 32)) > 2) return null
       return { index, id: candy.id }
