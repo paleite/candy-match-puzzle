@@ -5,7 +5,7 @@ export const colors = ['red', 'blue', 'green', 'yellow', 'purple', 'orange'] as 
 export type Color = typeof colors[number]
 export type Candy = { id: number; color: Color; special?: Special }
 export type Board = readonly (Candy | null)[]
-export type Game = { board: Board; level: Level; jelly: readonly number[]; seed: number; nextId: number; moves: number; remaining: number; status: 'playing' | 'won' | 'lost' | 'failed' }
+export type Game = { board: Board; level: Level; jelly: readonly number[]; frosting: readonly number[]; overlay: readonly number[]; seed: number; nextId: number; moves: number; remaining: number; status: 'playing' | 'won' | 'lost' | 'failed' }
 export type MoveResult = { game: Game; frames: Board[] }
 function random(seed: number): [number, number] {
   const next = (seed + 0x6D2B79F5) >>> 0
@@ -41,17 +41,17 @@ function refill(game: Game): Game {
   const priority = { vertical: 0, diagonal: 1, portal: 2 }
   const edges = [...topology.edges].sort((a, b) => priority[a.kind] - priority[b.kind] || b.destination - a.destination || a.source - b.source)
   for (let pass = 0; pass < 4096; pass++) {
-    if (topology.playable.every((playable, index) => !playable || !!board[index])) return { ...game, board, seed, nextId }
+    if (topology.playable.every((playable, index) => !playable || game.frosting[index]! > 0 || !!board[index])) return { ...game, board, seed, nextId }
     const reserved = new Set<number>()
     const transfers = edges.filter(edge => {
-      if (!board[edge.source] || board[edge.destination] || reserved.has(edge.source) || reserved.has(edge.destination)) return false
+      if (game.overlay[edge.source]! > 0 || game.frosting[edge.destination]! > 0 || !board[edge.source] || board[edge.destination] || reserved.has(edge.source) || reserved.has(edge.destination)) return false
       reserved.add(edge.source); reserved.add(edge.destination)
       return true
     })
     for (const edge of transfers) { board[edge.destination] = board[edge.source] ?? null; board[edge.source] = null }
     let spawned = false
     for (const index of topology.dispensers) {
-      if (board[index]) continue
+      if (board[index] || game.frosting[index]! > 0) continue
       const [value, next] = random(seed)
       seed = next
       board[index] = { id: nextId++, color: weightedColor(value, game.level.weights) }
@@ -80,7 +80,7 @@ function shuffle(game: Game): Game {
   return { ...game, seed, status: 'failed' }
 }
 export function createGame(seed: number, level: Level = levels[0]!): Game {
-  let game: Game = { board: Array<Candy | null>(size * size).fill(null), level, jelly: [...level.jelly], seed: seed >>> 0, nextId: 1, moves: level.moves, remaining: level.targetCount, status: 'playing' }
+  let game: Game = { board: Array<Candy | null>(size * size).fill(null), level, jelly: [...level.jelly], frosting: [...level.frosting], overlay: [...level.overlay], seed: seed >>> 0, nextId: 1, moves: level.moves, remaining: level.targetCount, status: 'playing' }
   for (let attempt = 0; attempt < 100; attempt++) {
     game = refill({ ...game, board: Array<Candy | null>(size * size).fill(null) })
     if (!matches(game.board).size && hasMove(game.board)) return game
@@ -88,7 +88,7 @@ export function createGame(seed: number, level: Level = levels[0]!): Game {
   // Construct a match-free board directly if random generation is exhausted.
   const board: (Candy | null)[] = []
   for (let index = 0; index < size * size; index++) {
-    if (!level.topology.playable[index]) { board.push(null); continue }
+    if (!level.topology.playable[index] || level.frosting[index]! > 0) { board.push(null); continue }
     const candidates = colors.filter(color => !(index % size >= 2 && board[index - 1]?.color === color && board[index - 2]?.color === color) && !(index >= size * 2 && board[index - size]?.color === color && board[index - size * 2]?.color === color))
     const [value, next] = random(game.seed)
     game = { ...game, seed: next, nextId: game.nextId + 1 }
@@ -99,7 +99,7 @@ export function createGame(seed: number, level: Level = levels[0]!): Game {
 }
 export function move(game: Game, first: number, second: number): MoveResult {
   const direct = first === second && !!game.board[first]?.special
-  if (game.status !== 'playing' || (!direct && !adjacent(first, second)) || !game.board[first] || !game.board[second]) return { game, frames: [] }
+  if (game.overlay[first]! > 0 || game.overlay[second]! > 0 || game.status !== 'playing' || (!direct && !adjacent(first, second)) || !game.board[first] || !game.board[second]) return { game, frames: [] }
   const board = swap(game.board, first, second)
   const activation = [...new Set([first, second])].filter(index => board[index]?.special)
   if (!matches(board).size && !activation.length) return { game, frames: [board, game.board] }
@@ -175,18 +175,28 @@ export function move(game: Game, first: number, second: number): MoveResult {
       if (candy.special === 'wrapped') nextDelayed.push({ id: candy.id, radius: 1 })
     }
     if (!cleared.size) {
-      current = { ...current, status: current.remaining === 0 && !current.jelly.some(Boolean) ? 'won' : current.moves === 0 ? 'lost' : 'playing' }
+      current = { ...current, status: current.remaining === 0 && !current.jelly.some(Boolean) && !current.frosting.some(Boolean) ? 'won' : current.moves === 0 ? 'lost' : 'playing' }
       if (current.status === 'playing' && !hasMove(current.board)) {
         current = shuffle(current)
         frames.push(current.board)
       }
       return { game: current, frames }
     }
+    const frostingHits = new Set<number>()
+    for (const index of cleared) {
+      if (current.frosting[index]! > 0) frostingHits.add(index)
+      for (const neighbor of [index - 1, index + 1, index - size, index + size]) {
+        if (adjacent(index, neighbor) && current.frosting[neighbor]! > 0) frostingHits.add(neighbor)
+      }
+    }
+    const frosting = current.frosting.map((layers, index) => frostingHits.has(index) ? Math.max(0, layers - 1) : layers)
+    const overlay = current.overlay.map((layers, index) => cleared.has(index) ? Math.max(0, layers - 1) : layers)
+    for (const index of cleared) if (current.overlay[index]! > 0) { cleared.delete(index); created.delete(index) }
     const retained = new Set(nextDelayed.map(effect => effect.id))
     const remaining = Math.max(0, current.remaining - [...cleared].filter(index => working[index]?.color === current.level.targetColor && !retained.has(working[index]!.id)).length)
     delayed = nextDelayed
     const jelly = current.jelly.map((layers, index) => cleared.has(index) ? Math.max(0, layers - 1) : layers)
-    current = { ...current, seed, nextId, remaining, jelly, board: working.map((candy, index) => created.get(index) ?? (candy && retained.has(candy.id) ? { ...candy, special: undefined } : cleared.has(index) ? null : candy)) }
+    current = { ...current, seed, nextId, remaining, jelly, frosting, overlay, board: working.map((candy, index) => created.get(index) ?? (candy && retained.has(candy.id) ? { ...candy, special: undefined } : cleared.has(index) ? null : candy)) }
     frames.push(current.board)
     current = refill(current)
     frames.push(current.board)
