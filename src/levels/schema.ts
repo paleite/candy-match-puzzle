@@ -9,6 +9,7 @@ export const LevelSchema = z.object({
   moves: z.number().int().positive().max(100),
   targetColor: ColorSchema,
   targetCount: z.number().int().nonnegative().max(500),
+  licorice: z.array(z.boolean()).length(64).default(() => Array<boolean>(64).fill(false)),
   chocolate: z.array(z.boolean()).length(64).default(() => Array<boolean>(64).fill(false)),
   frosting: z.array(z.number().int().min(0).max(5)).length(64).default(() => Array<number>(64).fill(0)),
   overlay: z.array(z.number().int().min(0).max(2)).length(64).default(() => Array<number>(64).fill(0)),
@@ -17,6 +18,7 @@ export const LevelSchema = z.object({
   seed: z.number().int().min(0).max(4294967295),
 }).strict().superRefine((level, context) => {
   if (level.chocolate.some((present, index) => present && (!level.topology.playable[index] || level.frosting[index] || level.overlay[index]))) context.addIssue({ code: 'custom', message: 'Chocolate requires unobstructed playable terrain' })
+  if (level.licorice.some((present, index) => present && (!level.topology.playable[index] || level.frosting[index] || level.chocolate[index] || level.overlay[index]))) context.addIssue({ code: 'custom', message: 'Licorice requires unobstructed playable terrain' })
   if (!level.targetCount && !level.jelly.some(Boolean) && !level.frosting.some(Boolean)) context.addIssue({ code: 'custom', message: 'Level requires an objective' })
   if ([level.jelly, level.frosting, level.overlay].some(layer => layer.some((layers, index) => layers > 0 && !level.topology.playable[index]))) context.addIssue({ code: 'custom', message: 'Jelly requires playable terrain' })
 })
