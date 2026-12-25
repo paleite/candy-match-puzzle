@@ -3,7 +3,7 @@ import { groups, footprint, type Special } from './specials'
 export const size = 8
 export const colors = ['red', 'blue', 'green', 'yellow', 'purple', 'orange'] as const
 export type Color = typeof colors[number]
-export type Candy = { id: number; color: Color; special?: Special }
+export type Candy = { id: number; color: Color; special?: Special; licorice?: true }
 export type Board = readonly (Candy | null)[]
 export type Game = { board: Board; level: Level; jelly: readonly number[]; frosting: readonly number[]; chocolate: readonly boolean[]; overlay: readonly number[]; seed: number; nextId: number; moves: number; remaining: number; status: 'playing' | 'won' | 'lost' | 'failed' }
 export type MoveResult = { game: Game; frames: Board[] }
@@ -65,7 +65,7 @@ function shuffle(game: Game): Game {
   let seed = game.seed
   for (let attempt = 0; attempt < 100; attempt++) {
     const board = [...game.board]
-    const eligible = board.flatMap((candy, index) => candy && !candy.special ? [index] : [])
+    const eligible = board.flatMap((candy, index) => candy && !candy.special && !candy.licorice && !game.overlay[index] ? [index] : [])
     for (let position = eligible.length - 1; position > 0; position--) {
       const index = eligible[position]!
       const [value, next] = random(seed)
@@ -83,7 +83,8 @@ export function createGame(seed: number, level: Level = levels[0]!): Game {
   let game: Game = { board: Array<Candy | null>(size * size).fill(null), level, jelly: [...level.jelly], frosting: [...level.frosting], chocolate: [...level.chocolate], overlay: [...level.overlay], seed: seed >>> 0, nextId: 1, moves: level.moves, remaining: level.targetCount, status: 'playing' }
   for (let attempt = 0; attempt < 100; attempt++) {
     game = refill({ ...game, board: Array<Candy | null>(size * size).fill(null) })
-    if (game.status !== 'failed' && !matches(game.board).size && hasMove(game.board)) return game
+    const board = game.board.map((candy, index) => candy && level.licorice[index] ? { ...candy, licorice: true as const } : candy)
+    if (game.status !== 'failed' && !matches(board).size && hasMove(board)) return { ...game, board }
   }
   // Construct a match-free board directly if random generation is exhausted.
   const board: (Candy | null)[] = []
@@ -92,7 +93,7 @@ export function createGame(seed: number, level: Level = levels[0]!): Game {
     const candidates = colors.filter(color => !(index % size >= 2 && board[index - 1]?.color === color && board[index - 2]?.color === color) && !(index >= size * 2 && board[index - size]?.color === color && board[index - size * 2]?.color === color) && !(index >= size && index % size > 0 && [index - 1, index - size, index - size - 1].every(cell => board[cell]?.color === color)))
     const [value, next] = random(game.seed)
     game = { ...game, seed: next, nextId: game.nextId + 1 }
-    board.push({ id: game.nextId - 1, color: candidates[Math.floor(value * candidates.length)]! })
+    board.push({ id: game.nextId - 1, color: candidates[Math.floor(value * candidates.length)]!, ...(level.licorice[index] ? { licorice: true as const } : {}) })
   }
   game = { ...game, board }
   return hasMove(board) ? game : shuffle(game)
@@ -211,7 +212,7 @@ export function move(game: Game, first: number, second: number): MoveResult {
     const overlay = current.overlay.map((layers, index) => cleared.has(index) ? Math.max(0, layers - 1) : layers)
     for (const index of cleared) if (current.overlay[index]! > 0) { cleared.delete(index); created.delete(index) }
     const retained = new Set(nextDelayed.map(effect => effect.id))
-    const remaining = Math.max(0, current.remaining - [...cleared].filter(index => working[index]?.color === current.level.targetColor && !retained.has(working[index]!.id)).length)
+    const remaining = Math.max(0, current.remaining - [...cleared].filter(index => !working[index]?.licorice && working[index]?.color === current.level.targetColor && !retained.has(working[index]!.id)).length)
     delayed = nextDelayed
     const jelly = current.jelly.map((layers, index) => cleared.has(index) ? Math.max(0, layers - 1) : layers)
     current = { ...current, seed, nextId, remaining, jelly, frosting, overlay, chocolate, board: working.map((candy, index) => created.get(index) ?? (candy && retained.has(candy.id) ? { ...candy, special: undefined } : cleared.has(index) ? null : candy)) }
