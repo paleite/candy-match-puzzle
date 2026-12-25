@@ -5,7 +5,7 @@ export const colors = ['red', 'blue', 'green', 'yellow', 'purple', 'orange'] as 
 export type Color = typeof colors[number]
 export type Candy = { id: number; color: Color; special?: Special }
 export type Board = readonly (Candy | null)[]
-export type Game = { board: Board; level: Level; seed: number; nextId: number; moves: number; remaining: number; status: 'playing' | 'won' | 'lost' | 'failed' }
+export type Game = { board: Board; level: Level; jelly: readonly number[]; seed: number; nextId: number; moves: number; remaining: number; status: 'playing' | 'won' | 'lost' | 'failed' }
 export type MoveResult = { game: Game; frames: Board[] }
 function random(seed: number): [number, number] {
   const next = (seed + 0x6D2B79F5) >>> 0
@@ -80,7 +80,7 @@ function shuffle(game: Game): Game {
   return { ...game, seed, status: 'failed' }
 }
 export function createGame(seed: number, level: Level = levels[0]!): Game {
-  let game: Game = { board: Array<Candy | null>(size * size).fill(null), level, seed: seed >>> 0, nextId: 1, moves: level.moves, remaining: level.targetCount, status: 'playing' }
+  let game: Game = { board: Array<Candy | null>(size * size).fill(null), level, jelly: [...level.jelly], seed: seed >>> 0, nextId: 1, moves: level.moves, remaining: level.targetCount, status: 'playing' }
   for (let attempt = 0; attempt < 100; attempt++) {
     game = refill({ ...game, board: Array<Candy | null>(size * size).fill(null) })
     if (!matches(game.board).size && hasMove(game.board)) return game
@@ -130,7 +130,7 @@ export function move(game: Game, first: number, second: number): MoveResult {
     })
     const fish = (anchor: number, effect?: Special) => {
       const available = working.flatMap((candy, index) => candy && index !== anchor && !cleared.has(index) ? [index] : [])
-      const objectives = current.remaining > 0 ? available.filter(index => working[index]?.color === current.level.targetColor) : []
+      const objectives = available.filter(index => current.jelly[index]! > 0 || (current.remaining > 0 && working[index]?.color === current.level.targetColor))
       const candidates = objectives.length ? objectives : available
       if (!candidates.length) return
       const [value, next] = random(seed)
@@ -175,7 +175,7 @@ export function move(game: Game, first: number, second: number): MoveResult {
       if (candy.special === 'wrapped') nextDelayed.push({ id: candy.id, radius: 1 })
     }
     if (!cleared.size) {
-      current = { ...current, status: current.remaining === 0 ? 'won' : current.moves === 0 ? 'lost' : 'playing' }
+      current = { ...current, status: current.remaining === 0 && !current.jelly.some(Boolean) ? 'won' : current.moves === 0 ? 'lost' : 'playing' }
       if (current.status === 'playing' && !hasMove(current.board)) {
         current = shuffle(current)
         frames.push(current.board)
@@ -185,7 +185,8 @@ export function move(game: Game, first: number, second: number): MoveResult {
     const retained = new Set(nextDelayed.map(effect => effect.id))
     const remaining = Math.max(0, current.remaining - [...cleared].filter(index => working[index]?.color === current.level.targetColor && !retained.has(working[index]!.id)).length)
     delayed = nextDelayed
-    current = { ...current, seed, nextId, remaining, board: working.map((candy, index) => created.get(index) ?? (candy && retained.has(candy.id) ? { ...candy, special: undefined } : cleared.has(index) ? null : candy)) }
+    const jelly = current.jelly.map((layers, index) => cleared.has(index) ? Math.max(0, layers - 1) : layers)
+    current = { ...current, seed, nextId, remaining, jelly, board: working.map((candy, index) => created.get(index) ?? (candy && retained.has(candy.id) ? { ...candy, special: undefined } : cleared.has(index) ? null : candy)) }
     frames.push(current.board)
     current = refill(current)
     frames.push(current.board)
