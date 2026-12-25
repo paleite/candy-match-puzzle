@@ -29,7 +29,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[])
           pending.push({ cells: [candidates[Math.floor(random * candidates.length)]!] })
         }
       } else {
-        const color = game.level.weights.map((_, colorIndex) => (['red', 'blue', 'green', 'yellow', 'purple', 'orange'] as const)[colorIndex]!).reduce((best, candidate) => game.board.filter(item => item && !item.licorice && item.special !== 'bomb' && item.color === candidate).length > game.board.filter(item => item && !item.licorice && item.special !== 'bomb' && item.color === best).length ? candidate : best)
+        const color = special === 'bomb' ? game.level.weights.map((_, colorIndex) => (['red', 'blue', 'green', 'yellow', 'purple', 'orange'] as const)[colorIndex]!).reduce((best, candidate) => game.board.filter(item => item && !item.licorice && item.special !== 'bomb' && item.color === candidate).length > game.board.filter(item => item && !item.licorice && item.special !== 'bomb' && item.color === best).length ? candidate : best) : undefined
         pending.push({ cells: specialCells(game, index, special, color).filter(cell => cell !== index) })
         if (special === 'wrapped') {
           retained.set(index, { ...occupant, special: undefined })
