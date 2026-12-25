@@ -4,7 +4,7 @@ import { applyDamage } from './damage'
 import { fishCandidates, specialCells } from './special-effects'
 import type { Special } from './specials'
 
-export type Effect = { cells: readonly number[]; suppressActivation?: ReadonlySet<number> }
+export type Effect = { cells: readonly number[]; suppressActivation?: ReadonlySet<number> } | { fish: true; special?: Special; excluded: ReadonlySet<number> }
 export function executeEffects(initial: Game, initialEffects: readonly Effect[]) {
   let game = initial
   const pending = [...initialEffects]
@@ -14,7 +14,16 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[])
   const delayed: { occupantId: number; radius: number }[] = []
   for (let cursor = 0; cursor < pending.length; cursor++) {
     if (cursor >= 4096) return { game: { ...game, status: 'failed' as const }, removedIds, chocolateRemoved, delayed }
-    const effect = pending[cursor]!
+    const queued = pending[cursor]!
+    let effect: Extract<Effect, { cells: readonly number[] }>
+    if ('fish' in queued) {
+      const candidates = fishCandidates(game, queued.excluded)
+      if (!candidates.length) continue
+      const [random, seed] = nextRandom(game.seed)
+      game = { ...game, seed }
+      const target = candidates[Math.floor(random * candidates.length)]!
+      effect = { cells: queued.special && queued.special !== 'fish' ? specialCells(game, target, queued.special) : [target] }
+    } else effect = queued
     const retained = new Map<number, NonNullable<Game['board'][number]>>()
     for (const index of new Set(effect.cells)) {
       const occupant = game.board[index]
@@ -22,12 +31,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[])
       activated.add(occupant.id)
       const special: Special = occupant.special
       if (special === 'fish') {
-        const candidates = fishCandidates(game, new Set(effect.cells))
-        if (candidates.length) {
-          const [random, seed] = nextRandom(game.seed)
-          game = { ...game, seed }
-          pending.push({ cells: [candidates[Math.floor(random * candidates.length)]!] })
-        }
+        pending.push({ fish: true, excluded: new Set(effect.cells) })
       } else {
         const color = special === 'bomb' ? game.level.weights.map((_, colorIndex) => (['red', 'blue', 'green', 'yellow', 'purple', 'orange'] as const)[colorIndex]!).reduce((best, candidate) => game.board.filter(item => item && !item.licorice && item.special !== 'bomb' && item.color === candidate).length > game.board.filter(item => item && !item.licorice && item.special !== 'bomb' && item.color === best).length ? candidate : best) : undefined
         pending.push({ cells: specialCells(game, index, special, color).filter(cell => cell !== index) })
