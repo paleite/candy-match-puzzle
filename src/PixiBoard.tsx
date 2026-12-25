@@ -5,7 +5,7 @@ import { size, type Board, type Color } from './domain/core'
 const cellSize = 64
 const extent = size * cellSize
 const palette: Record<Color, number> = { red: 0xe83c53, blue: 0x3297ee, green: 0x45b953, yellow: 0xffd13b, purple: 0xa450d7, orange: 0xff922f }
-type Props = { board: Board; selected: number | null; frames: Board[]; revision: number; onPress: (index: number) => void; onSwap: (first: number, second: number) => void; onPresented: (revision: number) => void }
+type Props = { playable: readonly boolean[]; jelly: readonly number[]; frosting: readonly number[]; overlay: readonly number[]; board: Board; selected: number | null; frames: Board[]; revision: number; onPress: (index: number) => void; onSwap: (first: number, second: number) => void; onPresented: (revision: number) => void }
 export function PixiBoard(props: Props) {
   const host = useRef<HTMLDivElement>(null)
   const latest = useRef(props)
@@ -22,6 +22,20 @@ export function PixiBoard(props: Props) {
     const sprites = new Map<number, Graphics>()
     const appearances = new Map<number, string>()
     const selection = new Graphics()
+    const background = new Graphics()
+    const blockers = new Graphics()
+    function drawLayers() {
+      background.clear(); blockers.clear()
+      const current = latest.current
+      current.playable.forEach((playable, index) => {
+        if (!playable) return
+        const x = index % size * cellSize, y = Math.floor(index / size) * cellSize
+        background.roundRect(x + 3, y + 3, 58, 58, 8).fill({ color: current.jelly[index] ? 0x7be6ef : 0xffffff, alpha: current.jelly[index] ? 0.35 + current.jelly[index]! * 0.2 : 0.15 })
+        if (current.frosting[index]) blockers.roundRect(x + 6, y + 6, 52, 52, 9).fill(0xffefd9).roundRect(x + 10, y + 10, 44, 44, 6).stroke({ color: 0xb88b72, width: current.frosting[index]! * 2 })
+        if (current.overlay[index]) blockers.roundRect(x + 5, y + 5, 54, 54, 8).stroke({ color: 0x9deaff, width: current.overlay[index]! * 3 })
+      })
+      app.stage.setChildIndex(blockers, app.stage.children.length - 1)
+    }
     function render() { if (!disposed) app.render() }
     function draw(board: Board, animate: boolean) {
       const ids = new Set(board.flatMap(candy => candy ? [candy.id] : []))
@@ -59,12 +73,12 @@ export function PixiBoard(props: Props) {
       activeRevision = current.revision
       timeline?.kill()
       const frames = current.frames
-      if (!frames.length) { draw(current.board, false); return }
+      if (!frames.length) { draw(current.board, false); drawLayers(); render(); return }
       let index = 0
       function advance() {
         if (disposed || activeRevision !== current.revision) return
         const frame = frames[index++]
-        if (!frame) { timeline = null; draw(current.board, false); current.onPresented(current.revision); return }
+        if (!frame) { timeline = null; draw(current.board, false); drawLayers(); render(); current.onPresented(current.revision); return }
         timeline = gsap.timeline({ paused: true, onUpdate: render, onComplete: advance })
         timeline.to({}, { duration: 0.14 }, 0)
         draw(frame, true)
@@ -80,9 +94,8 @@ export function PixiBoard(props: Props) {
       element.appendChild(app.canvas)
       app.canvas.style.width = '100%'
       app.canvas.style.display = 'block'
-      const background = new Graphics()
-      for (let index = 0; index < size * size; index++) background.roundRect(index % size * cellSize + 3, Math.floor(index / size) * cellSize + 3, 58, 58, 8).fill({ color: 0xffffff, alpha: 0.15 })
-      app.stage.addChild(background, selection)
+      app.stage.addChild(background, selection, blockers)
+      drawLayers()
       app.stage.eventMode = 'static'
       app.stage.hitArea = new Rectangle(0, 0, extent, extent)
       let origin: { x: number; y: number; index: number } | null = null
