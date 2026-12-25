@@ -6,37 +6,10 @@ on:
 permissions:
   contents: read
 jobs:
-  bootstrap-lockfile:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'bootstrap/project-foundation'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: bootstrap/project-foundation
-      - uses: actions/download-artifact@v4
-        with:
-          name: dependency-lockfile
-          run-id: 51836100101
-          github-token: ${{ github.token }}
-      - name: Commit verified lockfile
-        run: |
-          git add pnpm-lock.yaml
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit --message "Commit validated dependency lockfile"
-          git push origin HEAD:bootstrap/project-foundation
   verify:
     runs-on: ubuntu-latest
-    needs: bootstrap-lockfile
-    if: always() && (needs.bootstrap-lockfile.result == 'success' || needs.bootstrap-lockfile.result == 'skipped')
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
