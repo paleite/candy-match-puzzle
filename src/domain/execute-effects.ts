@@ -4,7 +4,7 @@ import { applyDamage } from './damage'
 import { fishCandidates, specialCells } from './special-effects'
 import type { Special } from './specials'
 
-export type Effect = { cells: readonly number[]; suppressActivation?: ReadonlySet<number> } | { fish: true; special?: Special; excluded: ReadonlySet<number> }
+export type Effect = { cells: readonly number[]; suppressActivation?: ReadonlySet<number> } | { fish: true; special?: Special; excluded: ReadonlySet<number>; reservations?: Set<number> }
 export function executeEffects(initial: Game, initialEffects: readonly Effect[]) {
   let game = initial
   const pending = [...initialEffects]
@@ -17,11 +17,12 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[])
     const queued = pending[cursor]!
     let effect: Extract<Effect, { cells: readonly number[] }>
     if ('fish' in queued) {
-      const candidates = fishCandidates(game, queued.excluded)
+      const candidates = fishCandidates(game, new Set([...queued.excluded, ...(queued.reservations ?? [])]))
       if (!candidates.length) continue
       const [random, seed] = nextRandom(game.seed)
       game = { ...game, seed }
       const target = candidates[Math.floor(random * candidates.length)]!
+      queued.reservations?.add(target)
       effect = { cells: queued.special && queued.special !== 'fish' ? specialCells(game, target, queued.special) : [target] }
     } else effect = queued
     const retained = new Map<number, NonNullable<Game['board'][number]>>()
