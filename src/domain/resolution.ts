@@ -30,7 +30,8 @@ export type ResolutionRules = {
   terminal: (state: Resolution) => Resolution
 }
 export function advanceResolution(initial: Resolution, tick: number, rules: ResolutionRules): Resolution {
-  const result = advance({ ...initial, presentation: [] }, initial.queue, tick, (previous, queue, event) => {
+  const initialState: Resolution = { ...initial, presentation: [] }
+  const result = advance(initialState, initial.queue, tick, (previous, queue, event) => {
     let state: Resolution = { ...previous, queue, activeCauses: [] }
     const payload = event.payload
     switch (payload.kind) {
