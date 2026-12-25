@@ -24,7 +24,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     const suppressed = new Set([left.id, right.id])
     const retained = new Set(plan.delayed.map(effect => effect.occupantId))
     const conversions = new Map(plan.conversions.map(conversion => [conversion.occupantId, conversion.special]))
-    game = { ...game, board: board.map(occupant => occupant && retained.has(occupant.id) ? { ...occupant, special: undefined, armed: true as const } : occupant && conversions.has(occupant.id) ? { ...occupant, special: conversions.get(occupant.id) } : occupant) }
+    game = { ...game, board: board.map(occupant => occupant && retained.has(occupant.id) ? { id: occupant.id, color: occupant.color, armed: true as const } : occupant && conversions.has(occupant.id) ? { id: occupant.id, color: occupant.color, special: conversions.get(occupant.id) } : occupant) }
     const retainedCells = new Set(game.board.flatMap((occupant, index) => occupant && retained.has(occupant.id) ? [index] : []))
     for (const cells of plan.footprints) effects.push({ cells: cells.filter(index => !retainedCells.has(index)), suppressActivation: suppressed })
     for (const [index, occupant] of game.board.entries()) if (occupant && conversions.has(occupant.id)) effects.push({ cells: [index] })
