@@ -13,8 +13,8 @@ export function specialCells(game: Game, anchor: number, special: Exclude<Specia
 
 /** Ordered candidate tiers; caller owns seeded selection and reservations. */
 export function fishCandidates(game: Game, excluded: ReadonlySet<number>): number[] {
-  const available = game.board.flatMap((occupant, index) => !excluded.has(index) && game.level.topology.playable[index] && (occupant || game.frosting[index] || game.chocolate[index] || game.jelly[index]) ? [index] : [])
-  const objectives = available.filter(index => game.jelly[index] || game.frosting[index] || (game.remaining > 0 && !game.board[index]?.licorice && game.board[index]?.special !== 'bomb' && game.board[index]?.color === game.level.targetColor))
+  const available = game.board.flatMap((occupant, index) => !excluded.has(index) && game.level.topology.playable[index] && ((occupant && !occupant.armed) || game.frosting[index] || game.chocolate[index] || game.jelly[index] || game.overlay[index]) ? [index] : [])
+  const objectives = available.filter(index => game.jelly[index] || game.frosting[index] || (game.remaining > 0 && !game.board[index]?.armed && !game.board[index]?.licorice && game.board[index]?.special !== 'bomb' && game.board[index]?.color === game.level.targetColor))
   const blockers = available.filter(index => game.chocolate[index] || game.overlay[index] || game.board[index]?.licorice)
   return objectives.length ? objectives : blockers.length ? blockers : available
 }
