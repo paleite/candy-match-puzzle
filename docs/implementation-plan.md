@@ -1,12 +1,17 @@
 # Implementation Plan: strict-fidelity match-three campaign
 
+## Current implementation authorization
+
+User decision (2026-12-25): published descriptions and existing repository implementations are sufficient for the initial implementation. Controlled observations are deferred. Historical evidence gates below describe parity uncertainty, not implementation blockers. Record each rule as documented, adopted from prior art, or a provisional design decision. Never label prior art as observed King behavior. Resolve conflicts explicitly before coding the affected rule. Strict observable fidelity remains the target, not a verified claim.
+
+
 ## Goal
 
-Create a runnable evidence workbench first. Implement the game only after the mechanical rules are approved for a selected client variant.
+Extend the deployed evidence workbench into a playable game using the provisional rule ledger.
 
 ## Current state
 
-No target repository has been inspected or created. Assume greenfield. Earlier selected source inspection established the following reference patterns:
+The repository foundation is merged and deployed through GitHub Pages. Gameplay is not implemented. Earlier selected source inspection established the following reference patterns:
 
 - Water Sort: `src/lib/water-sort/machine/game-machine.ts`, `animation/presentation-scheduler.ts` and `animation/timelines.ts` under the same directory tree separate XState orchestration and GSAP presentation dependencies.
 - Cake Slice: `src/game/random.ts` uses explicit seeded randomness. `src/store/placement-queue.ts` separates queued commands and visible state. `src/lib/page-lifecycle.ts` handles page visibility. `src/lib/persistence.ts` validates versioned storage. `vite.config.ts` configures GitHub Pages and prompt-based PWA updates.
@@ -48,19 +53,19 @@ Use the canonical target contract in `docs/specification/target-contract.md`. Al
 
 **Validation:** Import `[]` and confirm all 18 rule groups are missing. Import malformed JSON and confirm an error appears. Confirm an approved observation for a different variant does not reduce missing coverage.
 
-### 3. Resolve the mechanical gate (blocked)
+### 3. Establish provisional mechanical rules
 
 **Files:** Proposed `docs/specification/{matching,special-candies,blockers,gravity,interaction-contract,resolution-contract,randomness}.md`.
 
-**Changes:** Translate reviewed evidence into complete rule tables. Specify equal-time event priority, command acceptance, effect footprints, transport reservations, cancellation, terminal ordering and randomness limitations. Resolve contradictory observations by variant. Do not implement from hypotheses.
+**Changes:** Translate reviewed evidence into complete rule tables. Specify equal-time event priority, command acceptance, effect footprints, transport reservations, cancellation, terminal ordering and randomness limitations. Resolve contradictory observations by variant. Implement explicit provisional decisions from the rule ledger.
 
 **Validation:** Each rule references evidence and has an explicit outcome for each discriminating case. Human reviewer approves the selected variant and all unresolved limitations.
 
-### 4. Domain and scheduler (blocked by step 3)
+### 4. Domain and scheduler
 
 **Files:** Proposed `src/domain/{board,topology,random,resolution,scheduler}.ts`, `src/machine/game-machine.ts`.
 
-**Changes:** Implement the verified rule tables using stable identities, explicit RNG and a logical event queue. Define event priority from evidence before writing resolution code. Keep the engine independent of DOM, PixiJS and GSAP.
+**Changes:** Implement the provisional rule tables using stable identities, explicit RNG and a logical event queue. Use the event priority in the rule ledger. Keep the engine independent of DOM, PixiJS and GSAP.
 
 **Validation:** Replay the same recorded commands and seed at different presentation speeds. Confirm identical authoritative outcomes. Verify every approved mechanical observation manually.
 
@@ -84,13 +89,13 @@ Use the canonical target contract in `docs/specification/target-contract.md`. Al
 
 - Invalid evidence imports preserve the previous evidence list.
 - Unapproved and inconclusive evidence cannot satisfy coverage.
-- Contradictory evidence blocks the relevant rule.
-- Missing gameplay evidence blocks engine implementation, not workbench development.
+- Document conflicting evidence and the selected provisional rule.
+- Missing controlled observations limit parity claims, not implementation.
 - Do not invent exact King RNG behavior.
 
 ## Acceptance criteria
 
-The unblocked milestone is complete when the workbench builds, validates evidence imports and reports variant-specific coverage. No gameplay is enabled. The full game milestone remains blocked until step 3 is complete. No automated tests are added.
+The unblocked milestone is complete when the workbench builds, validates evidence imports and reports variant-specific coverage. No gameplay is enabled. The full game milestone proceeds using the provisional rule ledger. No automated tests are added.
 
 ## Open questions
 
