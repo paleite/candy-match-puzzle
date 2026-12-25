@@ -35,30 +35,42 @@ function weightedColor(value: number, weights: Level['weights']): Color {
 }
 function refill(game: Game): Game {
   const board = [...game.board]
+  const { topology } = game.level
   let seed = game.seed
   let nextId = game.nextId
-  for (let column = 0; column < size; column++) {
-    let destination = size - 1
-    for (let row = size - 1; row >= 0; row--) {
-      const candy = board[row * size + column]
-      if (candy) board[destination-- * size + column] = candy
-    }
-    while (destination >= 0) {
+  const priority = { vertical: 0, diagonal: 1, portal: 2 }
+  const edges = [...topology.edges].sort((a, b) => priority[a.kind] - priority[b.kind] || b.destination - a.destination || a.source - b.source)
+  for (let pass = 0; pass < 4096; pass++) {
+    if (topology.playable.every((playable, index) => !playable || !!board[index])) return { ...game, board, seed, nextId }
+    const reserved = new Set<number>()
+    const transfers = edges.filter(edge => {
+      if (!board[edge.source] || board[edge.destination] || reserved.has(edge.source) || reserved.has(edge.destination)) return false
+      reserved.add(edge.source); reserved.add(edge.destination)
+      return true
+    })
+    for (const edge of transfers) { board[edge.destination] = board[edge.source] ?? null; board[edge.source] = null }
+    let spawned = false
+    for (const index of topology.dispensers) {
+      if (board[index]) continue
       const [value, next] = random(seed)
       seed = next
-      board[destination-- * size + column] = { id: nextId++, color: weightedColor(value, game.level.weights) }
+      board[index] = { id: nextId++, color: weightedColor(value, game.level.weights) }
+      spawned = true
     }
+    if (!transfers.length && !spawned) break
   }
-  return { ...game, board, seed, nextId }
+  return { ...game, board, seed, nextId, status: 'failed' }
 }
 function shuffle(game: Game): Game {
   let seed = game.seed
   for (let attempt = 0; attempt < 100; attempt++) {
     const board = [...game.board]
-    for (let index = board.length - 1; index > 0; index--) {
+    const eligible = board.flatMap((candy, index) => candy && !candy.special ? [index] : [])
+    for (let position = eligible.length - 1; position > 0; position--) {
+      const index = eligible[position]!
       const [value, next] = random(seed)
       seed = next
-      const target = Math.floor(value * (index + 1))
+      const target = eligible[Math.floor(value * (position + 1))]!
       const candy = board[index] ?? null
       board[index] = board[target] ?? null
       board[target] = candy
@@ -74,8 +86,9 @@ export function createGame(seed: number, level: Level = levels[0]!): Game {
     if (!matches(game.board).size && hasMove(game.board)) return game
   }
   // Construct a match-free board directly if random generation is exhausted.
-  const board: Candy[] = []
+  const board: (Candy | null)[] = []
   for (let index = 0; index < size * size; index++) {
+    if (!level.topology.playable[index]) { board.push(null); continue }
     const candidates = colors.filter(color => !(index % size >= 2 && board[index - 1]?.color === color && board[index - 2]?.color === color) && !(index >= size * 2 && board[index - size]?.color === color && board[index - size * 2]?.color === color))
     const [value, next] = random(game.seed)
     game = { ...game, seed: next, nextId: game.nextId + 1 }
@@ -176,6 +189,7 @@ export function move(game: Game, first: number, second: number): MoveResult {
     frames.push(current.board)
     current = refill(current)
     frames.push(current.board)
+    if (current.status === 'failed') return { game: current, frames }
   }
   return { game: { ...current, status: 'failed' }, frames }
 }
