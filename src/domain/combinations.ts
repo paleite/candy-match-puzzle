@@ -24,7 +24,7 @@ export function planCombination(game: Game, source: number, destination: number)
     const partner = left.special === 'bomb' ? right : left
     const special = partner.special!
     for (const occupant of game.board) {
-      if (!occupant || occupant.licorice || occupant.special === 'bomb' || occupant.color !== partner.color || occupant.id === left.id || occupant.id === right.id) continue
+      if (!occupant || occupant.armed || occupant.licorice || occupant.special === 'bomb' || occupant.color !== partner.color || occupant.id === left.id || occupant.id === right.id) continue
       conversions.push({ occupantId: occupant.id, special: isStripe(special) ? (conversions.length % 2 ? 'vertical' : 'horizontal') : special })
     }
   } else if (left.special === 'fish' || right.special === 'fish') {
