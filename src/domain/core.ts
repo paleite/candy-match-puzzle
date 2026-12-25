@@ -57,7 +57,7 @@ function refill(game: Game): Game {
       board[index] = { id: nextId++, color: weightedColor(value, game.level.weights) }
       spawned = true
     }
-    if (!transfers.length && !spawned) break
+    if (!transfers.length && !spawned) return { ...game, board, seed, nextId }
   }
   return { ...game, board, seed, nextId, status: 'failed' }
 }
@@ -83,13 +83,13 @@ export function createGame(seed: number, level: Level = levels[0]!): Game {
   let game: Game = { board: Array<Candy | null>(size * size).fill(null), level, jelly: [...level.jelly], frosting: [...level.frosting], overlay: [...level.overlay], seed: seed >>> 0, nextId: 1, moves: level.moves, remaining: level.targetCount, status: 'playing' }
   for (let attempt = 0; attempt < 100; attempt++) {
     game = refill({ ...game, board: Array<Candy | null>(size * size).fill(null) })
-    if (!matches(game.board).size && hasMove(game.board)) return game
+    if (game.status !== 'failed' && !matches(game.board).size && hasMove(game.board)) return game
   }
   // Construct a match-free board directly if random generation is exhausted.
   const board: (Candy | null)[] = []
   for (let index = 0; index < size * size; index++) {
     if (!level.topology.playable[index] || level.frosting[index]! > 0) { board.push(null); continue }
-    const candidates = colors.filter(color => !(index % size >= 2 && board[index - 1]?.color === color && board[index - 2]?.color === color) && !(index >= size * 2 && board[index - size]?.color === color && board[index - size * 2]?.color === color))
+    const candidates = colors.filter(color => !(index % size >= 2 && board[index - 1]?.color === color && board[index - 2]?.color === color) && !(index >= size * 2 && board[index - size]?.color === color && board[index - size * 2]?.color === color) && !(index >= size && index % size > 0 && [index - 1, index - size, index - size - 1].every(cell => board[cell]?.color === color)))
     const [value, next] = random(game.seed)
     game = { ...game, seed: next, nextId: game.nextId + 1 }
     board.push({ id: game.nextId - 1, color: candidates[Math.floor(value * candidates.length)]! })
@@ -123,7 +123,7 @@ export function move(game: Game, first: number, second: number): MoveResult {
     const working = [...current.board]
     let seed = current.seed
     const area = (anchor: number, radius: number, cross = false) => working.forEach((candy, index) => {
-      if (!candy) return
+      if (!candy && !current.frosting[index]) return
       const row = Math.abs(Math.floor(index / size) - Math.floor(anchor / size))
       const column = Math.abs(index % size - anchor % size)
       if (cross ? row <= radius || column <= radius : row <= radius && column <= radius) cleared.add(index)
@@ -167,11 +167,14 @@ export function move(game: Game, first: number, second: number): MoveResult {
     }
     for (const index of cleared) {
       const candy = working[index]
-      if (!candy?.special || activated.has(index)) continue
+      if (!candy?.special || activated.has(index) || current.overlay[index]! > 0) continue
       activated.add(index)
       const targetColor = wave === 0 && !direct && activation.includes(index) ? current.board[index === first ? second : first]?.color : colors.reduce((best, color) => current.board.filter(item => item?.color === color).length > current.board.filter(item => item?.color === best).length ? color : best, colors[0] as Color)
       if (candy.special === 'fish') fish(index)
-      else for (const hit of footprint(working, size, index, candy.special, targetColor)) cleared.add(hit)
+      else if (candy.special === 'wrapped') area(index, 1)
+      else if (candy.special === 'horizontal' || candy.special === 'vertical') {
+        for (let target = 0; target < working.length; target++) if (current.level.topology.playable[target] && (candy.special === 'horizontal' ? Math.floor(target / size) === Math.floor(index / size) : target % size === index % size)) cleared.add(target)
+      } else for (const hit of footprint(working, size, index, candy.special, targetColor)) cleared.add(hit)
       if (candy.special === 'wrapped') nextDelayed.push({ id: candy.id, radius: 1 })
     }
     if (!cleared.size) {
