@@ -63,6 +63,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     const release = audioManager.attach()
     void audioManager.preload()
     audioManager.playMusic('music-gameplay')
+    audioManager.playAmbient('ambient-loop')
     return release
   }, [])
 
@@ -106,6 +107,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     if (lastTerminalRef.current === key) return
     lastTerminalRef.current = key
     audioManager.playMusic(null)
+    audioManager.playAmbient(null)
     audioManager.playEffect(game.status === 'won' ? 'sfx-win' : 'sfx-lose')
   }, [terminalPresented, game.status, generation])
 
@@ -127,6 +129,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const restart = () => {
     setTargeting(null)
     audioManager.restartMusic('music-gameplay')
+    audioManager.playAmbient('ambient-loop')
     send({ type: 'RESTART', seed: Date.now() })
   }
   const toggleMute = () => {
@@ -183,8 +186,8 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
         <div><button onClick={restart}>Replay</button> <button onClick={onExit}>Campaign</button></div>
       </section>}
     </div>
-    <p role="status">{status}</p>
-    <button onClick={restart}>Restart</button>
+    <p className="game-status" role="status">{status}</p>
+    <button className="restart-button" onClick={restart}>Restart</button>
     <p><a href="?evidence">Mechanical evidence workbench</a></p>
   </main>
 }

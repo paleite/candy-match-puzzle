@@ -4,7 +4,8 @@ import { imageUrl } from '../assets/manifest'
 import type { BoosterId } from '../domain/boosters'
 import type { AttemptResult } from '../domain/scoring'
 import { GameScreen } from '../GameScreen'
-import { type Level, levels } from '../levels/schema'
+import { levels } from '../levels/campaign'
+import type { Level } from '../levels/schema'
 import { consumeBooster, loadProgress, type Progress, recordAttempt, saveProgress } from './progress'
 
 export function Overworld() {
@@ -49,16 +50,22 @@ export function Overworld() {
   }
   return <main className="game">
     <h1>Candy Match</h1>
-    <p>Reward points: {progress.rewardPoints}</p>
-    <p>Boosters: hammer {progress.boosters.hammer} | shuffle {progress.boosters.shuffle} | extra moves {progress.boosters.extraMoves}</p>
+    <p className="menu-reward">Reward points: <strong>{progress.rewardPoints}</strong></p>
+    <div className="menu-boosters" aria-label="Booster inventory">
+      <span><img className="booster-icon" src={imageUrl('booster-hammer')} alt="" />Hammer {progress.boosters.hammer}</span>
+      <span><img className="booster-icon" src={imageUrl('booster-free-switch')} alt="" />Shuffle {progress.boosters.shuffle}</span>
+      <span><img className="booster-icon" src={imageUrl('booster-extra-moves')} alt="" />+3 Moves {progress.boosters.extraMoves}</span>
+    </div>
     {storageFailed && <p role="alert">Progress could not be stored. This session keeps progress in memory.</p>}
-    {levels.map((level, index) => {
-      const entry = progress.levels[level.id]
-      const previous = levels[index - 1]
-      const unlocked = index === 0 || (previous !== undefined && progress.levels[previous.id]?.completed === true)
-      const marker = entry?.completed ? 'ui-level-completed' : unlocked ? 'ui-level-available' : 'ui-level-locked'
-      return <p key={level.id}><button className="level-button" disabled={!unlocked} onClick={() => setSelected(level)}><img className="level-marker" src={imageUrl(marker)} alt="" />{level.title}{entry?.completed ? ` — Completed | Best ${entry.bestScore} | Stars ${entry.bestStars}/3` : ''}</button></p>
-    })}
+    <div className="level-list">
+      {levels.map((level, index) => {
+        const entry = progress.levels[level.id]
+        const previous = levels[index - 1]
+        const unlocked = index === 0 || (previous !== undefined && progress.levels[previous.id]?.completed === true)
+        const marker = entry?.completed ? 'ui-level-completed' : unlocked ? 'ui-level-available' : 'ui-level-locked'
+        return <p key={level.id}><button className="level-button" disabled={!unlocked} onClick={() => setSelected(level)}><img className="level-marker" src={imageUrl(marker)} alt="" />{level.title}{entry?.completed ? ` — Completed | Best ${entry.bestScore} | Stars ${entry.bestStars}/3` : ''}</button></p>
+      })}
+    </div>
     <a href="?evidence">Mechanical evidence workbench</a>
   </main>
 }

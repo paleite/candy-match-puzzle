@@ -75,7 +75,8 @@ The [implemented architecture schematic](diagrams/implemented-architecture.svg) 
 | src/pwa/register.ts, src/pwa/UpdatePrompt.tsx | Service worker registration, safe update state, attempt-aware queueing and update prompt |
 | src/campaign/progress.ts, src/campaign/Overworld.tsx | Progress v2 schema/migration, rewards, booster consumption, storage and sequential campaign UI |
 | src/editor/editor-state.ts, src/editor/LevelGrid.tsx, src/editor/LevelEditor.tsx | Typed editor state, undo/redo, 8x8 grid, JSON validation/import/export, playtest and calibration UI |
-| src/levels/schema.ts | Zod `LevelSchema` boundary and built-in campaign levels |
+| src/levels/schema.ts | Zod `LevelSchema` boundary and level types |
+| src/levels/campaign.ts | 20 original 8×8 campaign levels with shaped boards, jelly, frosting and target objectives |
 | src/simulation/simulator.ts | Seeded calibration/evaluation splits, move selection and `runCalibration` |
 | src/evidence.ts | `EvidenceSchema`, `EvidenceListSchema` and coverage-indicator `missingRules` |
 | src/main.tsx | Entry routing, lifecycle installation, service worker registration and `UpdatePrompt` mount |

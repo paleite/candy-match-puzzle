@@ -36,6 +36,7 @@ function Root() {
   const params = new URLSearchParams(location.search)
   return (
     <>
+      <div className="ambient-backdrop" aria-hidden="true" />
       {params.has('evidence') ? <App /> : params.has('editor') ? <LevelEditor /> : <Overworld />}
       <UpdatePrompt />
     </>

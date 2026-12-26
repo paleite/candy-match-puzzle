@@ -2,7 +2,8 @@ import { useCallback, useReducer, useState } from 'react'
 
 import type { Color } from '../domain/core'
 import { GameScreen } from '../GameScreen'
-import { ColorSchema, type Level, levels } from '../levels/schema'
+import { levels } from '../levels/campaign'
+import { ColorSchema, type Level } from '../levels/schema'
 import { type CalibrationReport, runCalibration, seedForRun } from '../simulation/simulator'
 import {
   BOARD_CELLS,
@@ -197,7 +198,7 @@ export function LevelEditor() {
           label={`Weight ${color}`}
           value={state.level.weights[index]}
           revision={state.inputRevision}
-          min={0.000001}
+          min={0}
           step={0.1}
           onCommit={value => dispatch({ type: 'SET_WEIGHT', index, value })}
         />)}

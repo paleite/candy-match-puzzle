@@ -21,7 +21,7 @@ export const LevelSchema = z.object({
   frosting: z.array(z.number().int().min(0).max(5)).length(64).default(() => Array<number>(64).fill(0)),
   overlay: z.array(z.number().int().min(0).max(2)).length(64).default(() => Array<number>(64).fill(0)),
   jelly: z.array(z.number().int().min(0).max(2)).length(64).default(() => Array<number>(64).fill(0)),
-  weights: z.tuple([z.number().positive(), z.number().positive(), z.number().positive(), z.number().positive(), z.number().positive(), z.number().positive()]),
+  weights: z.tuple([z.number().nonnegative(), z.number().nonnegative(), z.number().nonnegative(), z.number().nonnegative(), z.number().nonnegative(), z.number().nonnegative()]),
   seed: z.number().int().min(0).max(4294967295),
 }).strict().superRefine((level, context) => {
   if (level.chocolate.some((present, index) => present && (!level.topology.playable[index] || level.frosting[index] || level.overlay[index]))) context.addIssue({ code: 'custom', path: ['chocolate'], message: 'Chocolate requires unobstructed playable terrain' })
@@ -30,14 +30,6 @@ export const LevelSchema = z.object({
   if (level.jelly.some((layers, index) => layers > 0 && !level.topology.playable[index])) context.addIssue({ code: 'custom', path: ['jelly'], message: 'Jelly requires playable terrain' })
   if (level.frosting.some((layers, index) => layers > 0 && !level.topology.playable[index])) context.addIssue({ code: 'custom', path: ['frosting'], message: 'Frosting requires playable terrain' })
   if (level.overlay.some((layers, index) => layers > 0 && !level.topology.playable[index])) context.addIssue({ code: 'custom', path: ['overlay'], message: 'Overlay requires playable terrain' })
+  if (level.weights.filter(weight => weight > 0).length < 2) context.addIssue({ code: 'custom', path: ['weights'], message: 'At least two colors require positive weights' })
 })
 export type Level = z.infer<typeof LevelSchema>
-export const levels: readonly Level[] = Array.from({ length: 10 }, (_, index) => {
-  const targetCount = 20 + index * 3
-  return LevelSchema.parse({
-    id: 'level-' + (index + 1), version: 1, title: 'Level ' + (index + 1),
-    moves: 30 - index, targetColor: ColorSchema.options[index % 6], targetCount,
-    starThresholds: [targetCount * 40 + 300, targetCount * 65 + 500],
-    weights: [1, 1, 1, 1, 1, 1], seed: index + 1,
-  })
-})

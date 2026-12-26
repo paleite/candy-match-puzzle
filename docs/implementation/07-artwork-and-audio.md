@@ -1717,3 +1717,10 @@ Do not add automated tests. Use these manual scenarios with `pnpm dev` and the d
 - Package 06 owns boosters, progress v2, and rewards. This plan keeps those modules and interfaces unchanged and adds audio and UI artwork around the cumulative package 06 `GameScreen`.
 - Package 08 owns manifest, service worker, and page-lifecycle files. It consumes `audioManager.pause()` and `audioManager.resume()` and the three agreed icon paths. Package 08 adds `setAttemptActive` and `isPageSuspended` to `GameScreen` after package 07 lands. This package does not create `manifest.webmanifest` or a service worker.
 - Package 06's published `GameScreen` snippet references package 04 score and star additions while showing pre-package 03 terminal gating and pre-package 04 HUD fields. The cumulative component in step 8 resolves that merge by preserving all three package contracts. If package 03, 04, or 06 exact symbols differ at implementation time, keep their public behavior and apply only the audio, mute, terminal-gated sound, and image URL additions from step 8.
+
+## Addendum: ambient background loop and UI polish (2026-12-26)
+
+- Added original `public/assets/audio/ambient-loop.mp3` (12 s, stereo 44.1 kHz MP3, seamless synthesized pad) and registered `ambient-loop` under the new `ambient` audio category with gain `0.24`.
+- `AudioManager` now supports a separate looping ambient source through `playAmbient(id)` and `activeAmbient`. It shares gesture unlock, preload/decode, mute, visibility pause/resume, and teardown with music; `GameScreen` starts it with `music-gameplay`, stops it on terminal presentation, and restarts it on Replay.
+- Added a CSS-only ambient backdrop drift behind the app shell plus polished pills, buttons, booster icons, level markers, board frame, result panels, and focus states. Background motion and hover transitions are disabled under `prefers-reduced-motion`.
+- Verification: `pnpm typecheck`, `pnpm lint`, and `pnpm build` pass; browser verification confirmed both music and ambient loops start after gesture unlock, desktop/mobile layout, and no console errors.

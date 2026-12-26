@@ -81,7 +81,7 @@ export const IMAGE_ASSETS = {
 
 export type ImageId = keyof typeof IMAGE_ASSETS
 
-export type AudioCategory = 'music' | 'effects' | 'ui'
+export type AudioCategory = 'music' | 'ambient' | 'effects' | 'ui'
 
 export type AudioAssetSpec = {
   readonly file: string
@@ -93,6 +93,7 @@ export type AudioAssetSpec = {
 
 export const AUDIO_ASSETS = {
   'music-gameplay': { file: 'audio/music-gameplay.mp3', category: 'music', loop: true, durationSeconds: 75, purpose: 'Gameplay music loop' },
+  'ambient-loop': { file: 'audio/ambient-loop.mp3', category: 'ambient', loop: true, durationSeconds: 12, purpose: 'Ambient background pad loop' },
   'sfx-swap': { file: 'audio/sfx-swap.mp3', category: 'effects', loop: false, durationSeconds: 0.15, purpose: 'Accepted swap' },
   'sfx-invalid-swap': { file: 'audio/sfx-invalid-swap.mp3', category: 'effects', loop: false, durationSeconds: 0.2, purpose: 'Rejected swap' },
   'sfx-match': { file: 'audio/sfx-match.mp3', category: 'effects', loop: false, durationSeconds: 0.3, purpose: 'Damage or match resolution' },
@@ -107,7 +108,8 @@ export const AUDIO_ASSETS = {
 
 export type SoundId = keyof typeof AUDIO_ASSETS
 export type MusicId = { [K in SoundId]: (typeof AUDIO_ASSETS)[K]['category'] extends 'music' ? K : never }[SoundId]
-export type EffectId = Exclude<SoundId, MusicId>
+export type AmbientId = { [K in SoundId]: (typeof AUDIO_ASSETS)[K]['category'] extends 'ambient' ? K : never }[SoundId]
+export type EffectId = Exclude<SoundId, MusicId | AmbientId>
 
 export function assetUrl(file: string): string {
   const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`

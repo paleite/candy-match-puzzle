@@ -1,4 +1,5 @@
-import { type Level,levels } from '../levels/schema'
+import { levels } from '../levels/campaign'
+import type { Level } from '../levels/schema'
 import { drainResolution } from './drain-resolution'
 import { gameplayRules, hasLegalCommand } from './gameplay-rules'
 import { createResolution, enqueueCommand } from './resolution'
@@ -20,7 +21,8 @@ export type MoveResult = { game: Game; frames: Board[] }
 export function matches(board: Board): Set<number> { return new Set(groups(board, size).flatMap(group => group.cells)) }
 export function createGame(seed: number, level: Level = levels[0]!): Game {
   let game: Game = { board: Array<Candy | null>(64).fill(null), level, jelly: [...level.jelly], frosting: [...level.frosting], chocolate: [...level.chocolate], overlay: [...level.overlay], seed: seed >>> 0, nextId: 1, moves: level.moves, remaining: level.targetCount, score: 0, result: null, shuffles: 0, status: 'playing' }
-  for (let attempt = 0; attempt < 100; attempt++) {
+  // Four-color levels need more deterministic attempts to find a match-free opening.
+  for (let attempt = 0; attempt < 4096; attempt++) {
     game = { ...game, board: Array<Candy | null>(64).fill(null) }
     for (let pass = 0; pass < 4096; pass++) {
       const transfers = planTransport(game, new Set())

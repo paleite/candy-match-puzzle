@@ -1,0 +1,665 @@
+import { type Topology,TopologySchema } from '../domain/topology'
+import { type Level,LevelSchema } from './schema'
+
+const BOARD_SIZE = 8
+const FULL_SHAPE: readonly string[] = Array.from({ length: BOARD_SIZE }, () => '########')
+
+type Color = Level['targetColor']
+
+type CampaignSpec = Readonly<{
+  moves: number
+  colors: 4 | 5
+  targetColor?: Color
+  targetCount?: number
+  shape?: readonly string[]
+  jelly?: readonly string[]
+  frosting?: readonly string[]
+}>
+
+const ACTIVE_COLORS: Readonly<Record<4 | 5, readonly Color[]>> = {
+  4: ['red', 'blue', 'green', 'yellow'],
+  5: ['red', 'blue', 'green', 'yellow', 'purple'],
+}
+
+function buildTopology(rows: readonly string[] | undefined): Topology {
+  const shape = rows ?? FULL_SHAPE
+  if (shape.length !== BOARD_SIZE || shape.some(row => row.length !== BOARD_SIZE)) throw new Error('Campaign shape must be 8x8')
+  const playable = shape.flatMap(row => [...row].map(cell => {
+    if (cell !== '#' && cell !== '.') throw new Error('Invalid campaign shape cell: ' + cell)
+    return cell === '#'
+  }))
+  const dispensers: number[] = []
+  const edges: Topology['edges'] = []
+  for (let row = 0; row < BOARD_SIZE; row++) {
+    for (let column = 0; column < BOARD_SIZE; column++) {
+      const index = row * BOARD_SIZE + column
+      if (!playable[index]) continue
+      const above = row > 0 && playable[index - BOARD_SIZE]
+      if (!above) dispensers.push(index)
+      else edges.push({ source: index - BOARD_SIZE, destination: index, kind: 'vertical' })
+    }
+  }
+  return TopologySchema.parse({ playable, dispensers, edges })
+}
+
+function buildLayers(rows: readonly string[] | undefined, max: number, label: string): readonly number[] {
+  if (!rows) return Array<number>(BOARD_SIZE * BOARD_SIZE).fill(0)
+  if (rows.length !== BOARD_SIZE || rows.some(row => row.length !== BOARD_SIZE)) throw new Error(`Campaign ${label} grid must be 8x8`)
+  return rows.flatMap(row => [...row].map(cell => {
+    const value = Number(cell)
+    if (!Number.isInteger(value) || value < 0 || value > max) throw new Error(`Invalid ${label} cell: ${cell}`)
+    return value
+  }))
+}
+
+function makeLevel(index: number, spec: CampaignSpec): Level {
+  const topology = buildTopology(spec.shape)
+  const jelly = buildLayers(spec.jelly, 2, 'jelly')
+  const frosting = buildLayers(spec.frosting, 5, 'frosting')
+  for (let cell = 0; cell < BOARD_SIZE * BOARD_SIZE; cell++) {
+    if (!topology.playable[cell] && (jelly[cell] || frosting[cell])) throw new Error(`Campaign level ${index} has a layer on void cell ${cell}`)
+  }
+  const activeColors = ACTIVE_COLORS[spec.colors]
+  const targetColor = spec.targetColor ?? activeColors[0]!
+  if (!activeColors.includes(targetColor)) throw new Error(`Campaign level ${index} targets an inactive color`)
+  const targetCount = spec.targetCount ?? 0
+  const jellyTotal = jelly.reduce((total, layers) => total + layers, 0)
+  const frostingTotal = frosting.reduce((total, layers) => total + layers, 0)
+  const weights: Level['weights'] = spec.colors === 4 ? [1, 1, 1, 1, 0, 0] : [1, 1, 1, 1, 1, 0]
+  const baseScore = 900 + spec.moves * 30 + targetCount * 25 + jellyTotal * 20 + frostingTotal * 30
+  return LevelSchema.parse({
+    id: 'level-' + index,
+    version: 1,
+    title: 'Level ' + index,
+    topology,
+    moves: spec.moves,
+    targetColor,
+    targetCount,
+    starThresholds: [baseScore, Math.round(baseScore * 1.65)],
+    weights,
+    seed: 100 + index,
+    jelly,
+    frosting,
+  })
+}
+
+// The 20-level opening campaign mirrors the earliest shipped level progression as
+// inspiration only: 10 order-style, 7 jelly/light-up-style and 3 combined
+// jelly-order-style levels; 6 four-color and 14 five-color boards; 15-30 moves;
+// shaped boards plus jelly and layered frosting. Layouts and counts are original
+// 8x8 designs, not copied tile maps.
+export const levels: readonly Level[] = [
+  // Order, 4 colors, clean opening board.
+  makeLevel(1, {
+    moves: 27,
+    colors: 4,
+    targetColor: 'red',
+    targetCount: 30,
+    shape: [
+      '.######.',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '.######.',
+    ],
+  }),
+  // Order, 4 colors, first layered frosting.
+  makeLevel(2, {
+    moves: 25,
+    colors: 4,
+    targetColor: 'blue',
+    targetCount: 26,
+    shape: [
+      '..####..',
+      '.######.',
+      '.######.',
+      '########',
+      '########',
+      '.######.',
+      '.######.',
+      '..####..',
+    ],
+    frosting: [
+      '00000000',
+      '00011000',
+      '00100100',
+      '01100110',
+      '00011000',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Order, 4 colors, stepped board with mixed frosting layers.
+  makeLevel(3, {
+    moves: 24,
+    colors: 4,
+    targetColor: 'green',
+    targetCount: 18,
+    shape: [
+      '...##...',
+      '..####..',
+      '.##..##.',
+      '########',
+      '########',
+      '.##..##.',
+      '..####..',
+      '...##...',
+    ],
+    frosting: [
+      '00000000',
+      '00000000',
+      '00000000',
+      '01100110',
+      '00022000',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Order, 5 colors, wider frosting mix.
+  makeLevel(4, {
+    moves: 26,
+    colors: 5,
+    targetColor: 'yellow',
+    targetCount: 24,
+    shape: [
+      '.######.',
+      '########',
+      '########',
+      '.######.',
+      '.######.',
+      '########',
+      '########',
+      '.######.',
+    ],
+    frosting: [
+      '00000000',
+      '00000000',
+      '01100110',
+      '00111100',
+      '00022000',
+      '01100110',
+      '00000000',
+      '00111100',
+    ],
+  }),
+  // Light-up/jelly, 4 colors, short 15-move intro.
+  makeLevel(5, {
+    moves: 15,
+    colors: 4,
+    targetColor: 'red',
+    shape: [
+      '...##...',
+      '..####..',
+      '.##..##.',
+      '##.##.##',
+      '##.##.##',
+      '.##..##.',
+      '..####..',
+      '...##...',
+    ],
+    jelly: [
+      '00000000',
+      '00011000',
+      '00000000',
+      '00000000',
+      '00011000',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Light-up/jelly, 5 colors, double-jelly center.
+  makeLevel(6, {
+    moves: 24,
+    colors: 5,
+    targetColor: 'green',
+    shape: [
+      '..####..',
+      '########',
+      '########',
+      '.##..##.',
+      '.##..##.',
+      '########',
+      '########',
+      '..####..',
+    ],
+    jelly: [
+      '00000000',
+      '00111100',
+      '01111110',
+      '00200200',
+      '00200200',
+      '00111100',
+      '00111100',
+      '00000000',
+    ],
+  }),
+  // Light-up/jelly, 5 colors, jelly plus edge frosting.
+  makeLevel(7, {
+    moves: 25,
+    colors: 5,
+    targetColor: 'purple',
+    shape: [
+      '.######.',
+      '########',
+      '########',
+      '########',
+      '.######.',
+      '########',
+      '########',
+      '.######.',
+    ],
+    jelly: [
+      '00000000',
+      '00111100',
+      '00111100',
+      '00111100',
+      '00011000',
+      '00000000',
+      '00011000',
+      '00000000',
+    ],
+    frosting: [
+      '00000000',
+      '01000010',
+      '00000000',
+      '00000000',
+      '01100110',
+      '00000000',
+      '01000010',
+      '00000000',
+    ],
+  }),
+  // Order, 5 colors, tough top-layer frosting.
+  makeLevel(8, {
+    moves: 30,
+    colors: 5,
+    targetColor: 'purple',
+    targetCount: 28,
+    shape: [
+      '########',
+      '########',
+      '########',
+      '.######.',
+      '.######.',
+      '########',
+      '########',
+      '########',
+    ],
+    frosting: [
+      '00000000',
+      '00055000',
+      '00000000',
+      '00055000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Light-up/jelly, 4 colors, jelly with side frosting.
+  makeLevel(9, {
+    moves: 25,
+    colors: 4,
+    targetColor: 'blue',
+    shape: [
+      '..####..',
+      '.##..##.',
+      '##.##.##',
+      '##.##.##',
+      '##.##.##',
+      '##.##.##',
+      '.##..##.',
+      '..####..',
+    ],
+    jelly: [
+      '00011000',
+      '00000000',
+      '00011000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+    frosting: [
+      '00000000',
+      '00000000',
+      '00000000',
+      '00011000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Order, 5 colors, three frosting strengths.
+  makeLevel(10, {
+    moves: 27,
+    colors: 5,
+    targetColor: 'yellow',
+    targetCount: 28,
+    shape: [
+      '.######.',
+      '########',
+      '.######.',
+      '########',
+      '########',
+      '.######.',
+      '########',
+      '.######.',
+    ],
+    frosting: [
+      '00000000',
+      '01111110',
+      '00033000',
+      '00100100',
+      '00022000',
+      '00000000',
+      '01000010',
+      '00000000',
+    ],
+  }),
+  // Order, 4 colors, compact board with double frosting.
+  makeLevel(11, {
+    moves: 26,
+    colors: 4,
+    targetColor: 'green',
+    targetCount: 30,
+    shape: [
+      '..####..',
+      '.######.',
+      '########',
+      '########',
+      '########',
+      '########',
+      '.######.',
+      '..####..',
+    ],
+    frosting: [
+      '00000000',
+      '00111100',
+      '00022000',
+      '01100110',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Light-up/jelly, 5 colors, all-playable jelly cover.
+  makeLevel(12, {
+    moves: 25,
+    colors: 5,
+    targetColor: 'blue',
+    shape: [
+      '.#####..',
+      '#######.',
+      '########',
+      '.######.',
+      '.######.',
+      '########',
+      '.#######',
+      '..#####.',
+    ],
+    jelly: [
+      '01111100',
+      '11111110',
+      '11111111',
+      '01111110',
+      '01111110',
+      '11111111',
+      '01111111',
+      '00111110',
+    ],
+  }),
+  // Jelly order, 5 colors, mixed jelly and frosting.
+  makeLevel(13, {
+    moves: 29,
+    colors: 5,
+    targetColor: 'purple',
+    targetCount: 20,
+    shape: [
+      '.######.',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '..####..',
+    ],
+    jelly: [
+      '00000000',
+      '01111110',
+      '01111110',
+      '00111100',
+      '00111100',
+      '01111110',
+      '01111110',
+      '00000000',
+    ],
+    frosting: [
+      '00000000',
+      '10000001',
+      '00000000',
+      '00022000',
+      '00022000',
+      '00000000',
+      '10000001',
+      '00000000',
+    ],
+  }),
+  // Order, 5 colors, hourglass board with double frosting.
+  makeLevel(14, {
+    moves: 24,
+    colors: 5,
+    targetColor: 'red',
+    targetCount: 22,
+    shape: [
+      '..####..',
+      '.######.',
+      '########',
+      '##.##.##',
+      '##.##.##',
+      '########',
+      '.######.',
+      '..####..',
+    ],
+    frosting: [
+      '00000000',
+      '00000000',
+      '00000000',
+      '00022000',
+      '00022000',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Light-up/jelly, 5 colors, jelly and frosting combo.
+  makeLevel(15, {
+    moves: 25,
+    colors: 5,
+    targetColor: 'yellow',
+    shape: [
+      '.##..##.',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '.##..##.',
+    ],
+    jelly: [
+      '00000000',
+      '00111100',
+      '00222200',
+      '01100110',
+      '00022000',
+      '00111100',
+      '00000000',
+      '00000000',
+    ],
+    frosting: [
+      '00000000',
+      '00000000',
+      '00000000',
+      '20000002',
+      '00000000',
+      '01100110',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Jelly order, 5 colors, double-jelly layers.
+  makeLevel(16, {
+    moves: 26,
+    colors: 5,
+    targetColor: 'green',
+    targetCount: 24,
+    shape: [
+      '..####..',
+      '.######.',
+      '########',
+      '########',
+      '########',
+      '########',
+      '.######.',
+      '..####..',
+    ],
+    jelly: [
+      '00000000',
+      '00111100',
+      '01111110',
+      '00222200',
+      '00222200',
+      '00222200',
+      '00200200',
+      '00000000',
+    ],
+  }),
+  // Order, 5 colors, high-layer frosting showcase.
+  makeLevel(17, {
+    moves: 27,
+    colors: 5,
+    targetColor: 'yellow',
+    targetCount: 28,
+    shape: [
+      '.######.',
+      '########',
+      '.######.',
+      '########',
+      '########',
+      '.######.',
+      '########',
+      '########',
+    ],
+    frosting: [
+      '00000000',
+      '01100110',
+      '00040000',
+      '00111100',
+      '00052000',
+      '00111100',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Light-up/jelly, 5 colors, large double-jelly board.
+  makeLevel(18, {
+    moves: 30,
+    colors: 5,
+    targetColor: 'red',
+    shape: [
+      '########',
+      '.######.',
+      '########',
+      '########',
+      '########',
+      '########',
+      '.######.',
+      '########',
+    ],
+    jelly: [
+      '00111100',
+      '00000000',
+      '00222200',
+      '02200220',
+      '00222200',
+      '02200220',
+      '00222200',
+      '00100100',
+    ],
+  }),
+  // Jelly order, 5 colors, ring board with mixed layers.
+  makeLevel(19, {
+    moves: 27,
+    colors: 5,
+    targetColor: 'blue',
+    targetCount: 12,
+    shape: [
+      '.######.',
+      '.##..##.',
+      '##.##.##',
+      '##.##.##',
+      '##.##.##',
+      '##.##.##',
+      '.##..##.',
+      '.######.',
+    ],
+    jelly: [
+      '00000000',
+      '00000000',
+      '01011010',
+      '00000000',
+      '00011000',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+    frosting: [
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00200000',
+      '00000000',
+    ],
+  }),
+  // Order, 5 colors, late frostings.
+  makeLevel(20, {
+    moves: 28,
+    colors: 5,
+    targetColor: 'purple',
+    targetCount: 28,
+    shape: [
+      '..####..',
+      '.######.',
+      '########',
+      '########',
+      '.######.',
+      '.######.',
+      '########',
+      '..####..',
+    ],
+    frosting: [
+      '00000000',
+      '00222200',
+      '00000000',
+      '00000000',
+      '00032000',
+      '00200200',
+      '00050000',
+      '00000000',
+    ],
+  }),
+]

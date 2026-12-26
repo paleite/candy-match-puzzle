@@ -1,7 +1,7 @@
-import { AUDIO_ASSETS, type AudioCategory, audioUrl, type EffectId, type MusicId, type SoundId } from '../assets/manifest'
+import { type AmbientId, AUDIO_ASSETS, type AudioCategory, audioUrl, type EffectId, type MusicId, type SoundId } from '../assets/manifest'
 import { loadMuted, saveMuted } from './preferences'
 
-const CATEGORY_GAIN: Record<AudioCategory, number> = { music: 0.35, effects: 0.8, ui: 0.7 }
+const CATEGORY_GAIN: Record<AudioCategory, number> = { music: 0.35, ambient: 0.24, effects: 0.8, ui: 0.7 }
 const soundIds = Object.keys(AUDIO_ASSETS) as SoundId[]
 
 export class AudioManager {
@@ -14,8 +14,10 @@ export class AudioManager {
   private preloadPromise: Promise<void> | null = null
   private decoding: Promise<void> | null = null
   private musicSource: AudioBufferSourceNode | null = null
+  private ambientSource: AudioBufferSourceNode | null = null
   private effectSources = new Set<AudioBufferSourceNode>()
   private currentMusic: MusicId | null = null
+  private currentAmbient: AmbientId | null = null
   private unlocked = false
   private paused = false
   private attached = 0
@@ -40,6 +42,10 @@ export class AudioManager {
 
   get activeMusic(): MusicId | null {
     return this.currentMusic
+  }
+
+  get activeAmbient(): AmbientId | null {
+    return this.currentAmbient
   }
 
   attach(): () => void {
@@ -104,6 +110,7 @@ export class AudioManager {
         master.connect(created.destination)
         const categories: Record<AudioCategory, GainNode> = {
           music: created.createGain(),
+          ambient: created.createGain(),
           effects: created.createGain(),
           ui: created.createGain(),
         }
@@ -130,6 +137,7 @@ export class AudioManager {
     void this.preload()
     this.ensureDecoded()
     this.startMusicIfReady()
+    this.startAmbientIfReady()
   }
 
   private ensureDecoded(): void {
@@ -162,6 +170,7 @@ export class AudioManager {
       this.decoded.add(id)
     }
     this.startMusicIfReady()
+    this.startAmbientIfReady()
   }
 
   playMusic(id: MusicId | null): void {
@@ -199,6 +208,50 @@ export class AudioManager {
     const source = this.musicSource
     if (!source) return
     this.musicSource = null
+    source.onended = null
+    try {
+      source.stop()
+    } catch {
+      /* The source may already have ended. */
+    }
+    source.disconnect()
+  }
+
+  playAmbient(id: AmbientId | null): void {
+    if (this.currentAmbient === id) return
+    this.currentAmbient = id
+    this.stopAmbientSource()
+    if (id) this.startAmbientIfReady()
+  }
+
+  private startAmbientIfReady(): void {
+    const context = this.context
+    const categories = this.categories
+    const id = this.currentAmbient
+    if (!this.unlocked || !context || !categories || !id || this.ambientSource || this.paused || document.hidden) return
+    const buffer = this.buffers.get(id)
+    if (!buffer) return
+    const source = context.createBufferSource()
+    source.buffer = buffer
+    source.loop = AUDIO_ASSETS[id].loop
+    source.connect(categories.ambient)
+    source.onended = () => {
+      if (this.ambientSource === source) this.ambientSource = null
+      source.disconnect()
+    }
+    this.ambientSource = source
+    try {
+      source.start(0)
+    } catch {
+      this.ambientSource = null
+      source.disconnect()
+    }
+  }
+
+  private stopAmbientSource(): void {
+    const source = this.ambientSource
+    if (!source) return
+    this.ambientSource = null
     source.onended = null
     try {
       source.stop()
@@ -251,6 +304,7 @@ export class AudioManager {
     const context = this.context
     if (this.unlocked && context && context.state === 'suspended') void context.resume().catch(() => undefined)
     this.startMusicIfReady()
+    this.startAmbientIfReady()
   }
 
   restartMusic(id: MusicId): void {
@@ -261,6 +315,8 @@ export class AudioManager {
   stopAll(): void {
     this.stopMusicSource()
     this.currentMusic = null
+    this.stopAmbientSource()
+    this.currentAmbient = null
     for (const source of this.effectSources) {
       source.onended = null
       try {
