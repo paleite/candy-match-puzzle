@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
-import type { Level } from './levels/schema'
+import './game.css'
+
 import { useMachine } from '@xstate/react'
+import { useEffect } from 'react'
+
+import type { Level } from './levels/schema'
 import { gameMachine } from './machine/game-machine'
 import { PixiBoard } from './PixiBoard'
-import './game.css'
 export function GameScreen({ level, onWin, onExit, onNext }: { level: Level; onWin: (id: string) => void; onExit: () => void; onNext?: () => void }) {
   const [snapshot, send] = useMachine(gameMachine, { input: level })
   const { resolution, selected, generation } = snapshot.context

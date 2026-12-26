@@ -1,12 +1,12 @@
 import { recordDamage } from './causality'
-import type { Resolution } from './resolution'
-import type { SwapCommand } from './interaction'
 import { planCombination } from './combinations'
-import { executeEffects, type Effect } from './execute-effects'
-import { specialCells } from './special-effects'
 import { scheduleWrappedEffect } from './delayed-effects'
-import { resolveMatches } from './match-resolution'
 import { schedule } from './event-queue'
+import { type Effect,executeEffects } from './execute-effects'
+import type { SwapCommand } from './interaction'
+import { resolveMatches } from './match-resolution'
+import type { Resolution } from './resolution'
+import { specialCells } from './special-effects'
 
 /** Called only after identity and eligibility validation. */
 export function acceptCommand(state: Resolution, command: SwapCommand): Resolution {

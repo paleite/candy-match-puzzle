@@ -1,6 +1,6 @@
 import type { Game } from './core'
-import type { Special } from './specials'
 import { areaCells, stripeCells } from './effects'
+import type { Special } from './specials'
 
 export type CombinationPlan = Readonly<{
   footprints: readonly (readonly number[])[]

@@ -22,7 +22,7 @@ export function advance<Payload, State>(initial: State, initialQueue: EventQueue
   let state = initial
   let queue = initialQueue
   let processed = 0
-  while (true) {
+  for (;;) {
     if (processed >= budget && queue.pending[0] && queue.pending[0].tick <= throughTick) return { state, queue, exhausted: true }
     const next = takeDue(queue, throughTick)
     queue = next.queue

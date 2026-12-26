@@ -1,10 +1,10 @@
-import { levels, type Level } from '../levels/schema'
+import { type Level,levels } from '../levels/schema'
+import { drainResolution } from './drain-resolution'
+import { gameplayRules, hasLegalCommand } from './gameplay-rules'
+import { createResolution, enqueueCommand } from './resolution'
+import { spawnDispensers } from './spawn'
 import { groups, type Special } from './specials'
 import { applyTransport, planTransport } from './transport'
-import { spawnDispensers } from './spawn'
-import { createResolution, enqueueCommand } from './resolution'
-import { gameplayRules, hasLegalCommand } from './gameplay-rules'
-import { drainResolution } from './drain-resolution'
 export const size = 8
 export const colors = ['red', 'blue', 'green', 'yellow', 'purple', 'orange'] as const
 export type Color = typeof colors[number]

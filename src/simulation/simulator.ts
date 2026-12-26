@@ -1,4 +1,4 @@
-import { createGame, matches, move, size, type Game } from '../domain/core'
+import { createGame, type Game,matches, move, size } from '../domain/core'
 import { validateCommand } from '../domain/interaction'
 import type { Level } from '../levels/schema'
 function chooseMove(game: Game): [number, number] | undefined {

@@ -1,6 +1,6 @@
 import type { Game } from './core'
-import type { Special } from './specials'
 import { areaCells, stripeCells } from './effects'
+import type { Special } from './specials'
 
 export function specialCells(game: Game, anchor: number, special: Exclude<Special, 'fish'>, color?: Game['level']['targetColor']): number[] {
   const size = 8

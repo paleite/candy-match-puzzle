@@ -1,8 +1,8 @@
 import { recordDamage } from './causality'
-import { schedule } from './event-queue'
-import type { Resolution } from './resolution'
 import { areaCells } from './effects'
+import { schedule } from './event-queue'
 import { executeEffects } from './execute-effects'
+import type { Resolution } from './resolution'
 
 export function scheduleWrappedEffect(state: Resolution, occupantId: number, radius: number, delayTicks: number): Resolution {
   return { ...state, queue: schedule(state.queue, state.queue.tick + delayTicks, 'effect', { kind: 'effect', occupantId, radius, causes: state.activeCauses }) }

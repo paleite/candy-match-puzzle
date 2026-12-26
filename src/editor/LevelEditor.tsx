@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { LevelSchema, levels, type Level } from '../levels/schema'
-import { simulate } from '../simulation/simulator'
+
 import { GameScreen } from '../GameScreen'
+import { type Level,levels, LevelSchema } from '../levels/schema'
+import { simulate } from '../simulation/simulator'
 export function LevelEditor() {
   const [source, setSource] = useState(JSON.stringify(levels[0], null, 2))
   const [error, setError] = useState('')
