@@ -16,6 +16,7 @@ import {
 import type { Game } from './domain/core'
 import { type AttemptResult, attemptResult, objectiveState } from './domain/scoring'
 import type { Level } from './levels/schema'
+import { isPageSuspended, setAttemptActive } from './lifecycle/page-lifecycle'
 import { gameMachine } from './machine/game-machine'
 import { PixiBoard } from './PixiBoard'
 
@@ -67,8 +68,13 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   }, [boosterReceipt, onBoosterUsed])
 
   useEffect(() => {
+    setAttemptActive(true)
+    return () => { setAttemptActive(false) }
+  }, [])
+
+  useEffect(() => {
     if (!busy || game.status !== 'playing') return
-    const timer = window.setInterval(() => { if (!document.hidden) send({ type: 'TICK' }) }, 140)
+    const timer = window.setInterval(() => { if (!document.hidden && !isPageSuspended()) send({ type: 'TICK' }) }, 140)
     return () => window.clearInterval(timer)
   }, [busy, game.status, send, generation])
 
