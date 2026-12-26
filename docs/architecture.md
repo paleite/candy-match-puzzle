@@ -1,53 +1,98 @@
-# Existing architecture
+# Implemented architecture
 
-The following describes the current implementation, not a claim of verified parity.
+This document describes module ownership and flow confirmed in the committed source tree. It does not claim verified mechanical, visual or device parity.
+
+![Implemented architecture schematic based on committed source](diagrams/implemented-architecture.svg)
+
+The [implemented architecture schematic](diagrams/implemented-architecture.svg) is a source-based flow of the implemented modules, not measured behavior or performance.
+
+## Implemented flow
+
+- `src/main.tsx` mounts `Overworld` by default, `LevelEditor` with `?editor`, or the evidence workbench with `?evidence`. It calls `installPageLifecycle()`, `registerServiceWorker()` and renders `UpdatePrompt`.
+- `PixiBoard` captures pointer intent and `referenceAt()` reads authoritative `game.board` and `moving`, not sprite positions or animation timelines. `GameScreen` sends `PRESS`, `SWAP`, `USE_BOOSTER`, `TICK` and `RESTART` intents to the XState `gameMachine`.
+- `src/machine/game-machine.ts` owns attempt `resolution`, selection, attempt `generation`, booster inventory, receipts and errors. It validates input against the authoritative board and runs `advanceResolution` with `gameplayRules`; resolution budgets are bounded.
+- The domain is authoritative. `core`, `topology`, `event-queue`, `random`, `resolution` and `gameplay-rules` coordinate match resolution, match waves, direct versus adjacent damage, specials, combinations, causality, transport, delayed wrapped effects, dispenser spawning, scoring, bounded shuffle and boosters. Logical events determine outcomes; animation callbacks do not advance domain time.
+- Domain resolutions append sequenced payloads with `{ sequence, tick }` to a cumulative `PresentationLog` in `src/domain/presentation.ts`. The log lives in `Resolution` inside XState snapshots and is never reset mid-attempt.
+- `GameScreen` passes the log, snapshot and attempt generation to `PixiBoard`. `PixiBoard` hosts a `PresentationDriver` that consumes events in sequence order, owns per-occupant GSAP handles, cancels stale work, reconciles to the authoritative snapshot, respects reduced motion and signals `terminalPresented`. `GameScreen` gates the win/loss overlay and sound mapping on terminal presentation.
+- `src/assets/manifest.ts` defines typed image and audio inventories. `art-loader.ts` preloads textures and publishes load state. `pixi-art.ts` renders texture-backed `OccupantArt`, `BoardBackdrop` and `CellLayerArt` with procedural fallbacks. `AudioManager` manages categorized music and effects, gesture unlock, mute preference and pause/resume; `sound-events.ts` maps presented log events to sound effects.
+- `src/campaign/progress.ts` loads and saves versioned progress v2 in `localStorage` with Zod validation and v1 migration. `Overworld` unlocks sequential levels, records attempt results and consumed boosters idempotently, and keeps progress in memory when storage fails.
+- `src/editor/editor-state.ts` owns pure typed editor state, painting operations, undo/redo history and JSON validation. `LevelGrid` renders an accessible 8x8 grid; `LevelEditor` provides graphical authoring, topology editing, JSON import/export, playtest and calibration. `simulation/simulator.ts` and `drain-resolution.ts` share the logical rules headlessly.
+- Page lifecycle and PWA controls are implemented. `page-lifecycle.ts` suspends and resumes the active presentation driver and audio on visibility/pagehide/pageshow and tracks attempt activity. `pwa/register.ts` registers `public/sw.js`, queues updates while an attempt is active, and `UpdatePrompt` renders update state. `sw.js` maintains versioned shell and runtime caches; the `precache-manifest` Vite plugin emits `precache-manifest.json` so all content-hashed JS/CSS chunks are precached for offline play, while stable public assets revalidate network-first with cache fallback. `public/manifest.webmanifest` and original files under `public/assets/` provide installable PWA and asset metadata.
+- `.github/workflows/pr-validation.yml` runs typecheck, lint and build. `.github/workflows/pages.yml` runs lint and build, verifies PWA build outputs (`dist/index.html`, `dist/sw.js`, `dist/manifest.webmanifest`, `dist/precache-manifest.json`, icons), and deploys `dist` to GitHub Pages.
+
+## Architectural contracts
+
+- Domain state is authoritative. Input identifies expected cell and occupant ID; validate at execution. Moving occupants logically occupy reserved destinations.
+- Domain time uses integer ticks and the scheduler phase order effect, arrival, match, transport, input, terminal. Earlier-phase same-tick work restarts selection. Resolution and effect budgets are bounded and exhaust to a failed attempt rather than unbounded looping.
+- Damage distinguishes direct hits (occupant removal, overlay, jelly, frosting, chocolate) from adjacent hits (blockers only: licorice, frosting, chocolate), deduplicated per effect. Adjacent match hits no longer damage jelly beneath a blocker.
+- Match waves carry identity, creation protection, activation deduplication and preferred creation anchors across matches, chains and delayed wrapped effects. Terminal evaluation clears wave state.
+- Logical/presentation separation is enforced. Sequential presentation events are lossless through the cumulative log, `PresentationDriver` validates sequence order, and no animation callback advances domain time or gates pointer input.
+- Randomness is seeded through `nextRandom` (Mulberry32) with explicit state transitions; logical outcomes do not depend on wall-clock time or animation speed.
+- Imported data is validated at boundaries with Zod: level schema, editor JSON import, progress storage/migration and evidence import.
+- Evidence remains provisional. The [rule ledger](specification/rule-ledger.md) is not a King parity claim; controlled observations remain deferred; historical proposed paths are not instructions to create duplicate modules. Full provenance constraints are recorded in [implementation-plan.md](implementation-plan.md), and verification or commit evidence belongs in PR #13.
+
+## Implemented module ownership
+
+### Domain
 
 | Path | Ownership |
 |---|---|
-| src/domain/core.ts | Game, Candy, Board, createGame |
-| src/domain/topology.ts | Validated transport DAG |
-| src/domain/event-queue.ts | Integer logical ticks, phase and sequence ordering |
-| src/domain/resolution.ts | Resolution, advanceResolution, presentation events |
-| src/domain/interaction.ts | OccupantReference, SwapCommand, validateCommand |
-| src/domain/match-resolution.ts | resolveMatches, special creation |
-| src/domain/execute-effects.ts | executeEffects, chain activation and damage events |
-| src/domain/damage.ts | applyDamage, layers and occupant removal |
-| src/domain/transport.ts | Transport reservations |
-| src/domain/delayed-effects.ts | Armed wrapped lifecycle |
-| src/machine/game-machine.ts | Attempt orchestration |
-| src/GameScreen.tsx | Tick interval, HUD and attempt screen |
-| src/PixiBoard.tsx | Retained sprites, GSAP timelines and pointer capture |
-| src/levels/schema.ts | Zod level boundary |
-| src/editor/LevelEditor.tsx | JSON authoring and playtest |
-| src/simulation/simulator.ts | Headless play |
-| src/campaign/progress.ts | Versioned progress |
-| src/campaign/Overworld.tsx | Unlocks and replay |
+| src/domain/core.ts | `Game`, `Candy`, `Board`, `createGame`, board size and colors |
+| src/domain/topology.ts | `TopologySchema` and validated transport topology |
+| src/domain/event-queue.ts | Integer logical ticks, phase/sequence ordering and bounded `advance` |
+| src/domain/random.ts | `nextRandom` seeded Mulberry32 transition |
+| src/domain/resolution.ts | `Resolution`, `createResolution`, `enqueueCommand`, `emitPresentation`, `advanceResolution`, `ResolutionRules` |
+| src/domain/gameplay-rules.ts | `gameplayRules` assembly, `completeCommands`, `evaluateTerminal`, wave clearing and legal-command re-export |
+| src/domain/interaction.ts | `OccupantReference`, `SwapCommand`, `validateCommand` |
+| src/domain/command-resolution.ts | `acceptCommand` execution-side validation and move spend |
+| src/domain/match-resolution.ts | `resolveMatches`, special creation and preferred anchors |
+| src/domain/match-wave.ts | `WaveState`, `startWave`, `activeWave`, `storeWave`, `activateStoredWave`, `clearWaves`, `protectedIndices`, `chooseCreationAnchor` |
+| src/domain/effects.ts | `DamageEffect`, direct/adjacent target normalization via `effectTargets` |
+| src/domain/execute-effects.ts | `executeEffects`, chain activation, activation deduplication and damage/special presentation payloads |
+| src/domain/damage.ts | `applyDamage` direct versus adjacent layer and occupant accounting |
+| src/domain/specials.ts, src/domain/special-effects.ts, src/domain/combinations.ts | Match groups, special footprints, damage effects and combination planning |
+| src/domain/causality.ts | Cause attribution, `mergeCauses`, `recordDamage` |
+| src/domain/transport.ts | Transport reservations and logical occupancy application |
+| src/domain/delayed-effects.ts | Wrapped effect scheduling and wave-preserving resolution |
+| src/domain/spawn.ts | Dispenser spawning |
+| src/domain/drain-resolution.ts | Headless scheduler drain |
+| src/domain/presentation.ts | Sequenced `PresentationEvent`, cumulative `PresentationLog`, `appendPresentation` |
+| src/domain/scoring.ts | `scorePoints`, `scoreDamage`, `starsForWin`, `objectiveState`, `finalizeAttempt`, `attemptResult` |
+| src/domain/shuffle.ts | `hasLegalCommand` and bounded `shuffleEligible` |
+| src/domain/boosters.ts | `BOOSTER_IDS`, `BoosterInventory`, `validateBooster`, `spendBooster`, `submitBooster` |
 
-Domain state is authoritative. Input identifies expected cell and occupant ID; validate at execution. Moving occupants logically occupy reserved destinations. Scheduler phase order is effect, arrival, match, transport, input, terminal. Earlier-phase same-tick work restarts selection. Domain does not depend on rendering.
+### Application and presentation
 
-Presentation currently emits per-advance event arrays; Pixi consumes them and reconciles retained sprites. This is not yet a guaranteed lossless event stream. A global swap timeline can delay unrelated input; correcting this requires an explicit presentation ownership plan. Do not let animation callbacks advance domain time.
+| Path | Ownership |
+|---|---|
+| src/machine/game-machine.ts | XState `gameMachine` attempt orchestration, selection validation, ticks, swaps, restart and booster commands |
+| src/GameScreen.tsx | HUD, objectives, stars, booster controls, busy tick loop, terminal overlay gate, sound mapping and win callback |
+| src/PixiBoard.tsx | Retained sprites, pointer capture, `PresentationDriver` host scene, GSAP animation handles and art preloading |
+| src/presentation/driver.ts | `PresentationDriver` event consumption, per-occupant ownership, cancellation, reconciliation, reduced motion, suspend/resume, terminal signaling and active-driver registration |
+| src/assets/manifest.ts, src/assets/art-loader.ts, src/assets/pixi-art.ts | Typed asset inventory, preload state and texture-backed Pixi views with procedural fallback |
+| src/audio/preferences.ts, src/audio/audio-manager.ts, src/audio/sound-events.ts | Mute preference, categorized audio lifecycle and presentation-log sound mapping |
+| src/lifecycle/page-lifecycle.ts | Page visibility suspension, driver/audio resume coordination and attempt activity |
+| src/pwa/register.ts, src/pwa/UpdatePrompt.tsx | Service worker registration, safe update state, attempt-aware queueing and update prompt |
+| src/campaign/progress.ts, src/campaign/Overworld.tsx | Progress v2 schema/migration, rewards, booster consumption, storage and sequential campaign UI |
+| src/editor/editor-state.ts, src/editor/LevelGrid.tsx, src/editor/LevelEditor.tsx | Typed editor state, undo/redo, 8x8 grid, JSON validation/import/export, playtest and calibration UI |
+| src/levels/schema.ts | Zod `LevelSchema` boundary and built-in campaign levels |
+| src/simulation/simulator.ts | Seeded calibration/evaluation splits, move selection and `runCalibration` |
+| src/evidence.ts | `EvidenceSchema`, `EvidenceListSchema` and coverage-indicator `missingRules` |
+| src/main.tsx | Entry routing, lifecycle installation, service worker registration and `UpdatePrompt` mount |
 
-Damage currently treats adjacent match hits as direct hits, which can incorrectly remove jelly beneath a blocker. See the first mechanical correction plan. Match groups are currently processed individually; wave-wide protection requires further specification.
+### Platform, assets and workflow
 
-See the rule ledger for intended mechanics. Historical proposed paths in the target contract are not instructions to create duplicate modules.
+| Path | Ownership |
+|---|---|
+| public/sw.js | Versioned shell/runtime caching, precache-manifest chunk precaching, public-asset revalidation, navigation fallback and update activation |
+| public/manifest.webmanifest | Web app manifest and icon metadata |
+| public/assets/images/, public/assets/icons/, public/assets/audio/ | Original packaged image, icon and audio assets |
+| index.html, vite.config.ts | PWA metadata links, Pages-compatible base path and build-time `precache-manifest.json` generation |
+| .github/workflows/pr-validation.yml, .github/workflows/pages.yml | Typecheck/lint/build validation; PWA output checks and Pages deployment |
 
-## Planned module ownership (target, not implemented)
+## Evidence constraints
 
-These paths are proposed by the linked [work packages](implementation-plan.md). They do not exist in the current source tree. Apply the plans in numeric order and extend the existing modules above.
-
-| Plan | Proposed path | Ownership |
-|---|---|---|
-| [02](implementation/02-match-wave-protection.md) | `src/domain/match-wave.ts` | Match-wave identity, creation protection, activation deduplication and creation anchors |
-| [03](implementation/03-presentation-and-input.md) | `src/domain/presentation.ts` | Sequenced presentation events and cumulative attempt log |
-| [03](implementation/03-presentation-and-input.md) | `src/presentation/driver.ts` | Presentation event consumption, per-occupant animation ownership, cancellation, suspension, reconciliation and terminal signaling |
-| [04](implementation/04-scoring-and-objectives.md) | `src/domain/scoring.ts` | Score attribution, objective summary, stars, terminal result accounting and `AttemptResult` |
-| [05](implementation/05-editor-and-calibration.md) | `src/editor/editor-state.ts` | Pure typed editor state, operations, undo/redo and JSON validation |
-| [05](implementation/05-editor-and-calibration.md) | `src/editor/LevelGrid.tsx` | 8x8 graphical level grid |
-| [06](implementation/06-campaign-and-boosters.md) | `src/domain/shuffle.ts` | Shared bounded shuffle and legal-command helper |
-| [06](implementation/06-campaign-and-boosters.md) | `src/domain/boosters.ts` | Booster command validation, inventory spend and deterministic booster execution |
-| [07](implementation/07-artwork-and-audio.md) | `src/assets/manifest.ts`, `src/assets/art-loader.ts`, `src/assets/pixi-art.ts` | Typed asset inventory, preload state and texture-backed Pixi views with procedural fallback |
-| [07](implementation/07-artwork-and-audio.md) | `src/audio/preferences.ts`, `src/audio/audio-manager.ts`, `src/audio/sound-events.ts` | Mute preference, categorized audio lifecycle and presentation-event sound mapping |
-| [07](implementation/07-artwork-and-audio.md) | `public/assets/images/`, `public/assets/icons/`, `public/assets/audio/` | Original image, icon and audio asset files |
-| [08](implementation/08-pwa-and-lifecycle.md) | `src/lifecycle/page-lifecycle.ts` | Page visibility, suspension, attempt activity and reload coordination |
-| [08](implementation/08-pwa-and-lifecycle.md) | `src/pwa/register.ts`, `src/pwa/UpdatePrompt.tsx` | Service worker registration, safe update state and update prompt |
-| [08](implementation/08-pwa-and-lifecycle.md) | `public/manifest.webmanifest`, `public/sw.js` | Web app manifest and versioned service worker |
+- The 2026-12-25 maintainer decision authorizes implementation from published descriptions, prior art and existing repository code. Controlled King observations remain deferred, and the decision does not establish parity.
+- Rules in the [rule ledger](specification/rule-ledger.md) remain provisional. Record them as documented, adopted from prior art or provisional project decisions; never label prior art as observed King behavior.
+- `missingRules()` in `src/evidence.ts` is a coverage indicator, not an automatic release gate. No approved controlled observations were collected, and `docs/research/observations.json` was never created.
+- Exact proprietary RNG, server experiments and hidden difficulty adjustment remain outside observable parity. Original assets, unlimited retries, earned boosters only and no ads or purchases remain the project constraints.
