@@ -1,6 +1,7 @@
 import { gsap } from 'gsap'
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js'
 
+import type { Color } from '../domain/core'
 import type { PresentationEffectEvent } from '../domain/presentation'
 import { getArtState } from './art-loader'
 import type { ImageId } from './manifest'
@@ -8,6 +9,9 @@ import type { ImageId } from './manifest'
 export type EffectPoint = Readonly<{ x: number; y: number }>
 export type EffectGeometry = Readonly<{ extent: number; center: (index: number) => EffectPoint }>
 export type BoardEffectPlayback = Readonly<{ container: Container; pause: () => void; resume: () => void; cancel: () => void }>
+
+export const FISH_TRAVEL_DURATION = 0.48
+const COLOR_HEX: Record<Color, number> = { red: 0xe83c53, blue: 0x3297ee, green: 0x45b953, yellow: 0xffd13b, purple: 0xa450d7, orange: 0xff922f }
 
 type SpriteHandle = Readonly<{ sprite: Sprite; baseScaleX: number; baseScaleY: number }>
 
@@ -23,12 +27,12 @@ function randomAt(sequence: number, cell: number, salt: number): number {
   return pseudoRandom((sequence + 1) * 374761393 + (cell + 1) * 668265263 + salt * 1274126177)
 }
 
-export function createBoardEffect(event: PresentationEffectEvent, geometry: EffectGeometry, onUpdate: () => void, onComplete: () => void): BoardEffectPlayback {
+export function createBoardEffect(event: PresentationEffectEvent, geometry: EffectGeometry, onUpdate: () => void, onComplete: () => void, effectDelay = 0): BoardEffectPlayback {
   const container = new Container()
   const fallback = new Graphics()
   container.addChild(fallback)
   const textures = getArtState().textures
-  const timeline = gsap.timeline({ onUpdate, onComplete: () => { onUpdate(); onComplete() } })
+  const timeline = gsap.timeline({ delay: effectDelay, onUpdate, onComplete: () => { onUpdate(); onComplete() } })
   const center = geometry.center
   const extent = geometry.extent
 
@@ -130,6 +134,23 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
     }
   } else if (event.special === 'bomb') {
     const { x, y } = center(event.anchor)
+    if (event.targetColor && event.targetCells?.length) {
+      const tint = COLOR_HEX[event.targetColor]
+      event.targetCells.forEach((cell, index) => {
+        const point = center(cell)
+        const targetRing = addSprite('effect-shockwave', point.x, point.y, 62, 62, 0.95)
+        if (targetRing) {
+          targetRing.sprite.tint = tint
+          targetRing.sprite.scale.set(targetRing.baseScaleX * 0.25, targetRing.baseScaleY * 0.25)
+          const start = 0.02 + index * 0.018
+          timeline.to(targetRing.sprite.scale, { x: targetRing.baseScaleX * 1.2, y: targetRing.baseScaleY * 1.2, duration: 0.32, ease: 'power2.out' }, start)
+          timeline.to(targetRing.sprite, { alpha: 0, duration: 0.32, ease: 'power1.out' }, start + 0.08)
+        }
+        addSparkle(point.x, point.y, 34, 0.04 + index * 0.018)
+      })
+      fallback.circle(x, y, 30).fill({ color: tint, alpha: 0.45 })
+      timeline.to(fallback, { alpha: 0, duration: 0.42, ease: 'power1.out' }, 0)
+    }
     const ring = addSprite('effect-shockwave', x, y, 140, 140, 0.95)
     if (ring) {
       ring.sprite.scale.set(ring.baseScaleX * 0.35, ring.baseScaleY * 0.35)
@@ -164,22 +185,56 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
   } else {
     const from = center(event.anchor)
     const to = event.target === undefined ? from : center(event.target)
-    const fish = addSprite('effect-fish-trail', from.x, from.y, 46, 46, 1)
+    const dx = to.x - from.x
+    const dy = to.y - from.y
+    const distance = Math.hypot(dx, dy)
+    const direction = distance > 0 ? Math.atan2(dy, dx) : -Math.PI / 2
+    const bend = distance > 0 ? Math.min(28, distance * 0.18) : 0
+    const controlX = (from.x + to.x) / 2 - Math.sin(direction) * bend
+    const controlY = (from.y + to.y) / 2 + Math.cos(direction) * bend
+    const targetPulse = addSprite('effect-shockwave', to.x, to.y, 64, 64, 0.9)
+    if (targetPulse) {
+      targetPulse.sprite.scale.set(targetPulse.baseScaleX * 0.35, targetPulse.baseScaleY * 0.35)
+      timeline.to(targetPulse.sprite.scale, { x: targetPulse.baseScaleX * 0.95, y: targetPulse.baseScaleY * 0.95, duration: FISH_TRAVEL_DURATION * 0.7, ease: 'power1.out' }, 0)
+      timeline.to(targetPulse.sprite, { alpha: 0.25, duration: FISH_TRAVEL_DURATION * 0.6, ease: 'power1.in' }, 0.08)
+      timeline.to(targetPulse.sprite, { alpha: 0, duration: 0.16, ease: 'power1.out' }, FISH_TRAVEL_DURATION)
+    }
+    const fish = addSprite('special-fish', from.x, from.y, 56, 56, 1)
     if (fish) {
-      const dx = to.x - from.x
-      const dy = to.y - from.y
-      if (dx !== 0 || dy !== 0) fish.sprite.rotation = Math.atan2(dy, dx)
-      fish.sprite.scale.set(fish.baseScaleX * 0.8, fish.baseScaleY * 0.8)
-      timeline.to(fish.sprite.scale, { x: fish.baseScaleX * 1.08, y: fish.baseScaleY * 1.08, duration: 0.2, ease: 'power1.out' }, 0.02)
-      if (dx !== 0 || dy !== 0) timeline.to(fish.sprite, { x: to.x, y: to.y, duration: 0.38, ease: 'power2.inOut' }, 0.02)
-      else timeline.to(fish.sprite, { y: from.y - 20, duration: 0.38, ease: 'power2.out' }, 0.02)
-      timeline.to(fish.sprite, { alpha: 0, duration: 0.12, ease: 'power1.in' }, 0.3)
+      const baseX = fish.baseScaleX
+      const baseY = fish.baseScaleY
+      fish.sprite.rotation = direction
+      fish.sprite.scale.set(baseX * 0.86, baseY * 0.86)
+      const travel = { t: 0 }
+      timeline.to(travel, {
+        t: 1,
+        duration: FISH_TRAVEL_DURATION,
+        ease: 'power1.inOut',
+        onUpdate: () => {
+          const t = travel.t, inverse = 1 - t
+          fish.sprite.x = inverse * inverse * from.x + 2 * inverse * t * controlX + t * t * to.x
+          fish.sprite.y = inverse * inverse * from.y + 2 * inverse * t * controlY + t * t * to.y
+          fish.sprite.rotation = direction + Math.sin(t * Math.PI * 5) * 0.14
+          fish.sprite.scale.set(baseX * (0.86 + 0.14 * Math.abs(Math.sin(t * Math.PI * 6))), baseY * (0.92 + 0.08 * Math.cos(t * Math.PI * 12)))
+        },
+      }, 0)
+      for (let bubbleIndex = 0; bubbleIndex < 4; bubbleIndex++) {
+        const t = 0.12 + bubbleIndex * 0.16
+        const inverse = 1 - t
+        const bubble = addSprite('effect-fish-trail', inverse * inverse * from.x + 2 * inverse * t * controlX + t * t * to.x, inverse * inverse * from.y + 2 * inverse * t * controlY + t * t * to.y, 22, 22, 0)
+        if (!bubble) continue
+        bubble.sprite.scale.set(bubble.baseScaleX * 0.4, bubble.baseScaleY * 0.4)
+        timeline.to(bubble.sprite, { alpha: 0.85, duration: 0.08, ease: 'power1.out' }, t * FISH_TRAVEL_DURATION * 0.6)
+        timeline.to(bubble.sprite.scale, { x: bubble.baseScaleX * 1.1, y: bubble.baseScaleY * 1.1, duration: 0.22, ease: 'power1.out' }, t * FISH_TRAVEL_DURATION * 0.6)
+        timeline.to(bubble.sprite, { alpha: 0, duration: 0.22, ease: 'power1.in' }, t * FISH_TRAVEL_DURATION * 0.6 + 0.12)
+      }
+      timeline.to(fish.sprite, { alpha: 0, duration: 0.1, ease: 'power1.in' }, FISH_TRAVEL_DURATION - 0.04)
     } else {
       fallback.ellipse(from.x, from.y, 17, 10).fill(0xffffff).poly([from.x - 13, from.y, from.x - 23, from.y - 10, from.x - 23, from.y + 10]).fill(0xffffff)
-      timeline.to(fallback, { x: to.x - from.x, y: to.y - from.y, alpha: 0, duration: 0.42, ease: 'power2.inOut' }, 0)
+      timeline.to(fallback, { x: to.x - from.x, y: to.y - from.y, alpha: 0, duration: FISH_TRAVEL_DURATION, ease: 'power1.inOut' }, 0)
     }
     addSparkle(from.x, from.y, 44, 0, 0.2)
-    addSparkle(to.x, to.y, 58, 0.28, 0)
+    addSparkle(to.x, to.y, 58, FISH_TRAVEL_DURATION, 0)
   }
 
   if (timeline.duration() === 0) timeline.to(fallback, { alpha: 0, duration: 0.01 }, 0)

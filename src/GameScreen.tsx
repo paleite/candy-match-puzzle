@@ -15,6 +15,7 @@ import {
 } from './domain/boosters'
 import type { Game } from './domain/core'
 import { type AttemptResult, attemptResult, objectiveState } from './domain/scoring'
+import { bombTargetColor } from './domain/special-effects'
 import type { Level } from './levels/schema'
 import { isPageSuspended, setAttemptActive } from './lifecycle/page-lifecycle'
 import { gameMachine } from './machine/game-machine'
@@ -117,6 +118,8 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     onWin(attemptResult(game))
   }, [game, generation, onWin])
 
+  const selectedCandy = selected ? game.board[selected.index] : undefined
+  const bombTarget = selected && selectedCandy?.id === selected.id && selectedCandy.special === 'bomb' ? bombTargetColor(game) : null
   const canUseBooster = game.status === 'playing' && !busy
   const toggleHammer = () => {
     if (!canUseBooster || snapshot.context.boosters.hammer <= 0) return
@@ -141,7 +144,9 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const status = game.status === 'playing'
     ? targeting === 'hammer'
       ? 'Select a settled candy to remove.'
-      : 'Select adjacent settled candies to swap.'
+      : bombTarget
+        ? `Color Bomb targets ${bombTarget} candies. Swap it with a neighbor to blast them.`
+        : 'Select adjacent settled candies to swap.'
     : !terminalPresented
       ? 'Resolving...'
       : game.status === 'won'
@@ -160,7 +165,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
       </button>
     </div>
     {muteWarning && <p role="alert">Audio preference could not be saved.</p>}
-    <div className="hud"><span>Score: {game.score}</span><span>Moves: {game.moves}</span><span>{objectives.targetColor} candies left: {objectives.targetRemaining}</span><span>Jelly: {objectives.jellyRemaining}</span><span>Frosting: {objectives.frostingRemaining}</span><span className="hud-stars" role="img" aria-label={`Stars: ${result.stars} / 3`}><StarRating stars={result.stars} /></span></div>
+    <div className="hud"><span key={`score-${game.score}`} className="hud-value">Score: {game.score}</span><span key={`moves-${game.moves}`} className="hud-value">Moves: {game.moves}</span><span>{objectives.targetColor} candies left: {objectives.targetRemaining}</span><span>Jelly: {objectives.jellyRemaining}</span><span>Frosting: {objectives.frostingRemaining}</span><span className="hud-stars" role="img" aria-label={`Stars: ${result.stars} / 3`}><StarRating stars={result.stars} /></span></div>
     <div className="boosters" role="group" aria-label="Boosters">
       {BOOSTER_IDS.map(booster => <button key={booster} disabled={!canUseBooster || snapshot.context.boosters[booster] <= 0 || (targeting !== null && booster !== 'hammer')} aria-pressed={booster === 'hammer' ? targeting === 'hammer' : undefined} onClick={() => booster === 'hammer' ? toggleHammer() : activateBooster(booster)}><img className="booster-icon" src={imageUrl(boosterIcons[booster])} alt="" />{boosterLabels[booster]} ({snapshot.context.boosters[booster]})</button>)}
     </div>

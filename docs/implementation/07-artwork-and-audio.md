@@ -4,6 +4,8 @@
 
 Add original artwork and audio to the cumulative game after packages 01 through 06 without replacing the domain engine, package 03 presentation ownership, package 04 scoring, package 06 boosters, or the procedural presentation fallback. The board renders original textures when assets load. When one or more textures are missing or invalid, each affected visual falls back to the existing Pixi `Graphics` drawing. Audio plays only after an explicit user gesture. Music, sound effects, and UI sounds use explicit categories. Audio pauses when the page is hidden, resumes when the page is visible, stops and releases its context on `GameScreen` unmount, and restarts cleanly on attempt restart. Mute preference persists locally. No proprietary King assets and no remote resources are used.
 
+> Later changes: [package 09](09-presentation-polish-and-input.md) moves selection from the rounded-square `board-selection` overlay to a procedural circular ring behind candy, adds Color Bomb target preview, crush ghosts, fish travel/impact timing and a CSS stylization pass. Original assets remain the only committed media.
+
 ## Current state (repository-confirmed facts)
 
 - `src/domain/core.ts` defines `size` (8), `colors` (`red`, `blue`, `green`, `yellow`, `purple`, `orange`), `Color`, `Candy`, `Board`, and `Game`. `Candy` carries `id`, `color`, optional `special`, optional `licorice`, and optional `armed`.

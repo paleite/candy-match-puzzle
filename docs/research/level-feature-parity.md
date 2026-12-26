@@ -87,9 +87,9 @@ The first 20 reference levels use three mode families: 10 `Order`, 7 `Light up`,
 
 - **Objectives:** `Order` levels use a single target-color count; `Light up` levels use jelly layers; `Jelly Order` levels combine jelly and a target-color count. Frosting layers are also required by this engine's objective tracker when present. This preserves the reference mode distribution (10/7/3) within the current objective model.
 - **Color distribution:** 6 levels use four active colors and 14 use five, with equal weights among active colors and `0` weights for unused colors. `createGame` now makes more bounded deterministic attempts when searching for a match-free opening; four-color boards otherwise fail too often.
-- **Move distribution:** opening levels use 15–30 moves, including the short 15-move `Light up` outlier and mostly mid-20s to low-30s levels.
-- **Features:** boards use original shaped 8×8 playable masks, jelly layers and frosting layers 1–5. The `003`/`004` → jelly and `019`–`023` → frosting mapping is an inferred inspiration aid; no shipped tile-map layout is copied. Special spawner fields (`stripedCandySpawn`, `wrappedCandySpawn`, `colorBombSpawn`, etc.) remain unsupported and are documented gaps rather than hidden mechanics.
-- **Validation:** all 20 levels pass `LevelSchema`, topology reachability and DAG validation, and seeded simulator calibration; they include varying targets and blockers without copying reference coordinates or values exactly.
+- **Move distribution:** opening levels use the reference levels' direct 15–30 move sequence, including the short 15-move `Light up` outlier and mostly mid-20s to low-30s levels.
+- **Features:** each level mirrors the direct reference level's feature family and scaled density: boards use original shaped 8×8 playable masks, jelly layers and frosting layers 1–5. The `003`/`004` → jelly and `019`–`023` → frosting mapping is an inferred inspiration aid; no shipped tile-map layout is copied. Special spawner fields (`stripedCandySpawn`, `wrappedCandySpawn`, `colorBombSpawn`, etc.) remain unsupported and are documented gaps rather than hidden mechanics.
+- **Validation:** all 20 levels pass `LevelSchema`, topology reachability and DAG validation, and opening-board generation; seeded simulator calibration runs for every level without failed openings, with the densest jelly boards expectedly harder for the heuristic policy.
 
 ## What this means for parity checking
 

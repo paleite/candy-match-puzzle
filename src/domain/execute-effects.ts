@@ -1,13 +1,13 @@
-import type { Game } from './core'
+import type { Color, Game } from './core'
 import { applyDamage } from './damage'
 import type { DamageEffect } from './effects'
 import { type MatchWave, protectedIndices } from './match-wave'
 import { nextRandom } from './random'
 import { awardScore, finalizeAttempt, scoreDamage, scorePoints } from './scoring'
-import { fishCandidates, specialCells } from './special-effects'
+import { bombTargetColor, fishCandidates, specialCells } from './special-effects'
 import type { Special } from './specials'
 
-export type DamagePresentationEvent = Readonly<{ kind: 'damage'; cells: readonly number[]; removedIds: readonly number[] }> | Readonly<{ kind: 'special'; special: Special; anchor: number; target?: number }>
+export type DamagePresentationEvent = Readonly<{ kind: 'damage'; cells: readonly number[]; removedIds: readonly number[] }> | Readonly<{ kind: 'special'; special: Special; anchor: number; target?: number; targetColor?: Color; targetCells?: readonly number[] }>
 export type Effect = (DamageEffect & { suppressActivation?: ReadonlySet<number> }) | { fish: true; special?: Special; excluded: ReadonlySet<number>; reservations?: Set<number> }
 
 export function executeEffects(initial: Game, initialEffects: readonly Effect[], initialWave: MatchWave) {
@@ -48,12 +48,13 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
       const special: Special = occupant.special
       activated.add(occupant.id)
       game = awardScore(game, scorePoints.specialActivation[special])
-      if (special !== 'fish') presentation.push({ kind: 'special', special, anchor: index })
       if (special === 'fish') {
         pending.push({ fish: true, excluded: new Set(effect.cells) })
       } else {
-        const color = special === 'bomb' ? game.level.weights.map((_, colorIndex) => (['red', 'blue', 'green', 'yellow', 'purple', 'orange'] as const)[colorIndex]!).reduce((best, candidate) => game.board.filter(item => item && !item.armed && !item.licorice && item.special !== 'bomb' && item.color === candidate).length > game.board.filter(item => item && !item.armed && !item.licorice && item.special !== 'bomb' && item.color === best).length ? candidate : best) : undefined
-        pending.push({ cells: specialCells(game, index, special, color).filter(cell => cell !== index) })
+        const targetColor = special === 'bomb' ? bombTargetColor(game) : undefined
+        const cells = specialCells(game, index, special, targetColor)
+        presentation.push({ kind: 'special', special, anchor: index, ...(targetColor ? { targetColor, targetCells: cells } : {}) })
+        pending.push({ cells: cells.filter(cell => cell !== index) })
         if (special === 'wrapped') {
           retained.set(index, { id: occupant.id, color: occupant.color, armed: true })
           delayed.push({ occupantId: occupant.id, radius: 1 })

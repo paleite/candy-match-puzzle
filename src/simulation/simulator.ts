@@ -72,10 +72,6 @@ function candidateCommands(game: VisibleGame): readonly SwapCommand[] {
     const occupant = game.board[index]
     if (!occupant || game.overlay[index] || occupant.armed) continue
     const first: OccupantReference = { index, id: occupant.id }
-    if (occupant.special) {
-      const tap: SwapCommand = { first, second: first }
-      if (validateCommand(game as Game, NO_MOVING, tap, size)) commands.push(tap)
-    }
     const column = index % size
     const targets: number[] = []
     if (column + 1 < size) targets.push(index + 1)
@@ -95,16 +91,13 @@ function scoreCommand(game: VisibleGame, command: SwapCommand): number {
   const left = game.board[first.index]
   const right = game.board[second.index]
   if (!left || !right) return Number.NEGATIVE_INFINITY
-  if (first.index === second.index) {
-    if (!left.special) return Number.NEGATIVE_INFINITY
-    return SPECIAL_SCORES[left.special] + layerScore(game, first.index)
-  }
   const board = [...game.board]
   board[first.index] = right
   board[second.index] = left
   const postSwap: VisibleGame = { ...game, board }
   let score = 0
   const scoredLayers = new Set<number>()
+  if (left.special || right.special) score += SPECIAL_SCORES[left.special ?? right.special ?? 'horizontal']
   for (const group of groups(board, size)) {
     score += group.cells.length
     if (group.special) score += 10

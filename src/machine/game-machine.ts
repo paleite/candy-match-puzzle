@@ -81,10 +81,7 @@ export const gameMachine = setup({ types: { context: {} as Context, events: {} a
         const occupant = resolution.game.board[reference.index]
         if (!selectable(resolution, reference) || !occupant) return {}
         const active = selected && selectable(resolution, selected) ? selected : null
-        if (!active) {
-          if (occupant.special) return { resolution: submit(resolution, { first: reference, second: reference }), selected: null, boosterError: null }
-          return { selected: reference }
-        }
+        if (!active) return { selected: reference }
         if (active.id === reference.id) return { selected: null }
         return { resolution: submit(resolution, { first: active, second: reference }), selected: null, boosterError: null }
       }),

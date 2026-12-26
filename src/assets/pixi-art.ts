@@ -154,9 +154,11 @@ export type CellLayerState = {
   readonly frosting: number
   readonly overlay: number
   readonly selected: boolean
+  readonly targeted: boolean
+  readonly targetColor: Color | null
 }
 
-export const EMPTY_CELL_LAYERS: CellLayerState = { playable: false, marker: 'none', jelly: 0, chocolate: false, frosting: 0, overlay: 0, selected: false }
+export const EMPTY_CELL_LAYERS: CellLayerState = { playable: false, marker: 'none', jelly: 0, chocolate: false, frosting: 0, overlay: 0, selected: false, targeted: false, targetColor: null }
 
 export class CellLayerArt {
   readonly under = new Container()
@@ -164,6 +166,8 @@ export class CellLayerArt {
   private readonly tileFallback = new Graphics()
   private readonly layerFallback = new Graphics()
   private readonly overFallback = new Graphics()
+  private readonly selectionRing = new Graphics()
+  private readonly targetRing = new Graphics()
   private readonly tileSprite = new Sprite()
   private readonly markerSprite = new Sprite()
   private readonly jellySprite = new Sprite()
@@ -171,7 +175,6 @@ export class CellLayerArt {
     chocolate: new Sprite(),
     frosting: new Sprite(),
     overlay: new Sprite(),
-    selection: new Sprite(),
   }
   private layersKey = ''
   private artState: ArtState | null = null
@@ -184,7 +187,9 @@ export class CellLayerArt {
     this.tileFallback.visible = false
     this.layerFallback.visible = false
     this.overFallback.visible = false
-    this.under.addChild(this.tileFallback, this.tileSprite, this.markerSprite, this.jellySprite, this.layerFallback)
+    this.selectionRing.visible = false
+    this.targetRing.visible = false
+    this.under.addChild(this.tileFallback, this.tileSprite, this.markerSprite, this.jellySprite, this.layerFallback, this.targetRing, this.selectionRing)
     this.over.addChild(this.overFallback)
     for (const sprite of Object.values(this.overSprites)) this.over.addChild(sprite)
   }
@@ -211,14 +216,18 @@ export class CellLayerArt {
   }
 
   sync(layers: CellLayerState, state: ArtState = getArtState()): void {
-    const key = `${layers.playable}:${layers.marker}:${layers.jelly}:${layers.chocolate}:${layers.frosting}:${layers.overlay}:${layers.selected}`
+    const key = `${layers.playable}:${layers.marker}:${layers.jelly}:${layers.chocolate}:${layers.frosting}:${layers.overlay}:${layers.selected}:${layers.targeted}:${layers.targetColor ?? ''}`
     if (key === this.layersKey && state === this.artState) return
     this.layersKey = key
     this.artState = state
     this.tileFallback.clear()
     this.layerFallback.clear()
+    this.selectionRing.clear()
+    this.targetRing.clear()
     this.tileFallback.visible = false
     this.layerFallback.visible = false
+    this.selectionRing.visible = false
+    this.targetRing.visible = false
     let tileFallbackVisible = false
     let layerFallbackVisible = false
     if (!layers.playable) {
@@ -228,7 +237,6 @@ export class CellLayerArt {
       this.overSprites.chocolate.visible = false
       this.overSprites.frosting.visible = false
       this.overSprites.overlay.visible = false
-      this.overSprites.selection.visible = false
       this.overFallback.clear()
       this.overFallback.visible = false
       return
@@ -283,14 +291,19 @@ export class CellLayerArt {
         overFallbackVisible = true
       }
     } else this.overSprites.overlay.visible = false
-    if (layers.selected) {
-      const textured = this.showSprite(this.overSprites.selection, state.textures.get('board-selection'), 1)
-      if (!textured) {
-        this.overFallback.roundRect(2, 2, this.cellSize - 4, this.cellSize - 4, 8).stroke({ color: 0xffffff, width: 3 })
-        overFallbackVisible = true
-      }
-    } else this.overSprites.selection.visible = false
     this.overFallback.visible = overFallbackVisible
+    const center = this.cellSize / 2
+    if (layers.targeted && layers.targetColor) {
+      const color = palette[layers.targetColor]
+      this.targetRing.circle(center, center, this.cellSize * 0.42).fill({ color, alpha: 0.22 }).stroke({ color, alpha: 0.95, width: 3 })
+      this.targetRing.visible = true
+    }
+    if (layers.selected) {
+      // Candy Crush uses a circular ring behind the selected candy, not an overhead tile square.
+      this.selectionRing.circle(center, center, this.cellSize * 0.37).stroke({ color: 0xd9fbff, width: 4, alpha: 0.95 })
+      this.selectionRing.circle(center, center, this.cellSize * 0.31).stroke({ color: 0x8fe7ff, width: 2, alpha: 0.5 })
+      this.selectionRing.visible = true
+    }
   }
 
   destroy(): void {

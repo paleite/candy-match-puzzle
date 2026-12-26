@@ -4,6 +4,8 @@
 
 The attempt produces every presentation event in logical order without gaps while React, XState and animation timing advance independently. Sprite identity stays bound to the domain occupant ID. Per-occupant animation handles cancel and retarget without a global swap barrier. Pointer input is accepted from authoritative domain state rather than animation state. The page lifecycle can suspend and resume the active presentation driver. Reduced motion snaps to authoritative cells and suppresses transient effects. Win and loss overlays wait for pending presentation to settle while input and domain terminal rules do not wait for animation.
 
+> Later changes: [package 09](09-presentation-polish-and-input.md) updates `S01` input (single tap selects/arms; unmatched special + normal is rejected), adds pointer-capture threshold drag handling, circular selection behind candy, crush ghosts, fish travel/impact timing, Color Bomb target payloads/preview and visual polish. The architectural contracts below remain unchanged.
+
 ## Current state
 
 These facts are confirmed in the current repository.

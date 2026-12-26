@@ -1,6 +1,22 @@
-import type { Game } from './core'
+import type { Color, Game } from './core'
 import { areaCells, type DamageEffect, stripeCells } from './effects'
 import type { Special } from './specials'
+
+const COLOR_ORDER: readonly Color[] = ['red', 'blue', 'green', 'yellow', 'purple', 'orange']
+
+/** Deterministic Color Bomb target when no partner color is supplied: most common eligible color. */
+export function bombTargetColor(game: Game): Color {
+  let best: Color = COLOR_ORDER[0]!
+  let bestCount = -1
+  for (const color of COLOR_ORDER) {
+    const count = game.board.filter(occupant => occupant && !occupant.armed && !occupant.licorice && occupant.special !== 'bomb' && occupant.color === color).length
+    if (count > bestCount) {
+      best = color
+      bestCount = count
+    }
+  }
+  return best
+}
 
 export function specialCells(game: Game, anchor: number, special: Exclude<Special, 'fish'>, color?: Game['level']['targetColor']): number[] {
   const size = 8

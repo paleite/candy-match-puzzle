@@ -3,7 +3,7 @@ import { planCombination } from './combinations'
 import type { Game } from './core'
 import { scheduleWrappedEffect } from './delayed-effects'
 import { schedule } from './event-queue'
-import { type Effect, executeEffects } from './execute-effects'
+import { type DamagePresentationEvent, type Effect, executeEffects } from './execute-effects'
 import type { SwapCommand } from './interaction'
 import { resolveMatches } from './match-resolution'
 import { startWave, storeWave } from './match-wave'
@@ -21,6 +21,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   let game: Game = { ...state.game, board, moves: state.game.moves - 1 }
   const effects: Effect[] = []
   const delayed: { occupantId: number; radius: number }[] = []
+  let bombEvent: DamagePresentationEvent | undefined
   if (first !== second && left.special && right.special) {
     const plan = planCombination(game, first, second)
     const suppressed = new Set([left.id, right.id])
@@ -41,7 +42,9 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     const partner = left.special ? right : left
     if (special === 'bomb' && first !== second && !partner.licorice) {
       game = awardScore(game, scorePoints.specialActivation.bomb)
-      effects.push({ cells: specialCells(game, anchor, 'bomb', partner.color), suppressActivation: new Set([game.board[anchor]!.id]) })
+      const targetCells = specialCells(game, anchor, 'bomb', partner.color)
+      bombEvent = { kind: 'special', special: 'bomb', anchor, targetColor: partner.color, targetCells }
+      effects.push({ cells: targetCells, suppressActivation: new Set([game.board[anchor]!.id]) })
     } else effects.push({ cells: [anchor] })
   }
   const cellCauses = new Map(state.cellCauses)
@@ -54,7 +57,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   const recorded = recordDamage(started.state, damage.game, started.state.activeCauses)
   const stored = storeWave(recorded, damage.wave)
   const moving = new Set([...stored.moving].filter(id => !damage.removedIds.has(id)))
-  let next: Resolution = { ...emitPresentation({ ...stored, moving }, ...damage.presentation), queue: schedule(stored.queue, stored.queue.tick, 'match', { kind: 'match', preferredAnchors: [second, first] }) }
+  let next: Resolution = { ...emitPresentation({ ...stored, moving }, ...(bombEvent ? [bombEvent] : []), ...damage.presentation), queue: schedule(stored.queue, stored.queue.tick, 'match', { kind: 'match', preferredAnchors: [second, first] }) }
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
   for (const effect of [...delayed, ...damage.delayed]) if (!damage.removedIds.has(effect.occupantId)) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, started.wave.id)
   return next

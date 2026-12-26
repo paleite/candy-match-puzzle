@@ -8,7 +8,7 @@ No controlled King observations are claimed. A = adopted prior art, P = project 
 | M02 | A/P: Match3 Lab ADR plus square extension | Three clears, four creates perpendicular stripe, five or more creates bomb, intersecting runs create wrapped, square creates fish. |
 | M03 | A/P: MatchFinder.cs | Union intersecting maximal runs and squares. One special per group, priority bomb, wrapped, stripe, fish. |
 | M04 | A/P: Match3 Lab ADR | Anchor destination, source, intersection, then row-major eligible cell. |
-| S01 | A/P: Match3 Lab ADR | Tap special activates. Swipe special with normal activates at destination. |
+| S01 | A/P: classic controls per King Controls/Color Bomb docs; Tap & Swipe limited variant noted; user decision | A single tap/click arms or selects a candy and never activates it. Normal special + normal swap requires a resulting match; two specials combine; Color Bomb + non-licorice regular targets the regular candy's color. |
 | S02 | A/P: Match3 Lab ADR | Use combination table below. |
 | S03 | P | Wrapped clears 3x3 twice, second at settled position after gravity. |
 | S04 | P | Fish target objective cells, then blockers, then normal candy. Seeded ties. Retarget destroyed targets. |

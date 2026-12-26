@@ -14,9 +14,15 @@ export function validateCommand(game: Game, movingIds: ReadonlySet<number>, comm
   }
   const left = game.board[first.index]!
   const right = game.board[second.index]!
-  if (first.index === second.index) return !!left.special
+  if (first.index === second.index) return false
   if (Math.abs(first.index % size - second.index % size) + Math.abs(Math.floor(first.index / size) - Math.floor(second.index / size)) !== 1) return false
-  if (left.special || right.special) return true
+  // Two specials always combine. A Color Bomb may be swapped with a normal candy
+  // to target its color. Every other special swap must create a match.
+  if (left.special && right.special) return true
+  if (left.special === 'bomb' || right.special === 'bomb') {
+    const partner = left.special === 'bomb' ? right : left
+    if (!partner.special && !partner.licorice && !partner.armed) return true
+  }
   const candidate = game.board.map(occupant => occupant && !movingIds.has(occupant.id) ? occupant : null)
   candidate[first.index] = right
   candidate[second.index] = left

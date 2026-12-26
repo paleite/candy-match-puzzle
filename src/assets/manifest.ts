@@ -65,6 +65,7 @@ export const IMAGE_ASSETS = {
   'effect-shockwave': { file: 'images/effect-shockwave.png', width: 256, height: 256, purpose: 'Radial shockwave effect' },
   'effect-electric-arc': { file: 'images/effect-electric-arc.png', width: 256, height: 256, purpose: 'Electric arc effect' },
   'effect-fish-trail': { file: 'images/effect-fish-trail.png', width: 256, height: 256, purpose: 'Fish travel trail effect' },
+  'special-fish': { file: 'images/special-fish.png', width: 128, height: 128, purpose: 'Swimming fish special sprite' },
   'effect-armed-glow': { file: 'images/effect-armed-glow.png', width: 256, height: 256, purpose: 'Armed wrapped candy glow' },
   'ui-star-filled': { file: 'images/ui-star-filled.png', width: 256, height: 256, purpose: 'Filled score star' },
   'ui-star-empty': { file: 'images/ui-star-empty.png', width: 256, height: 256, purpose: 'Empty score star' },
