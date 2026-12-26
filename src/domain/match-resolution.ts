@@ -5,6 +5,7 @@ import { schedule } from './event-queue'
 import { executeEffects } from './execute-effects'
 import { chooseCreationAnchor, startWave, storeWave } from './match-wave'
 import { emitPresentation, type Resolution } from './resolution'
+import { awardScore, scorePoints } from './scoring'
 import { matchDamageEffect } from './special-effects'
 import { groups } from './specials'
 
@@ -29,18 +30,20 @@ export function resolveMatches(state: Resolution, preferredAnchors: readonly num
     const causes = mergeCauses(...pattern.cells.map(index => state.cellCauses.get(index) ?? []))
     const damage = executeEffects(next.game, [matchDamageEffect(next.game, pattern.cells)], wave)
     wave = damage.wave
-    next = recordDamage(next, damage.game, causes)
-    next = storeWave(next, wave)
+    const recorded = recordDamage(next, damage.game, causes)
     const moving = new Set([...next.moving].filter(id => !damage.removedIds.has(id)))
-    next = emitPresentation({ ...next, activeCauses: causes, moving }, ...damage.presentation)
+    next = emitPresentation({ ...recorded, activeCauses: causes, moving }, ...damage.presentation)
+    next = storeWave(next, wave)
     for (const effect of damage.delayed) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, wave.id)
   }
   const board = next.game.board.map((occupant, index) => occupant ?? creations.get(index) ?? null)
   const cellCauses = new Map(next.cellCauses)
+  let createdPoints = 0
   for (const [index, creation] of creations) {
     if (board[index]?.id !== creation.id) continue
     const pattern = patterns.find(candidate => candidate.cells.includes(index))!
     cellCauses.set(index, mergeCauses(...pattern.cells.map(cell => state.cellCauses.get(cell) ?? [])))
+    if (creation.special) createdPoints += scorePoints.specialCreation[creation.special]
   }
-  return { ...next, cellCauses, game: { ...next.game, board, nextId }, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
+  return { ...next, cellCauses, game: awardScore({ ...next.game, board, nextId }, createdPoints), queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
 }

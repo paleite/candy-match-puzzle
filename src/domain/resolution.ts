@@ -4,6 +4,7 @@ import { advance, emptyQueue, type EventQueue, schedule } from './event-queue'
 import { type SwapCommand, validateCommand } from './interaction'
 import { activateStoredWave, emptyWaveState, type WaveState } from './match-wave'
 import { appendPresentation, emptyPresentationLog, type PresentationLog, type PresentationPayload } from './presentation'
+import { finalizeAttempt } from './scoring'
 import { applyTransport, planTransport } from './transport'
 
 export type ResolutionEvent =
@@ -83,5 +84,5 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
     }
     return { state, queue: state.queue }
   })
-  return { ...result.state, queue: result.queue, game: result.exhausted ? { ...result.state.game, status: 'failed' } : result.state.game }
+  return { ...result.state, queue: result.queue, game: result.exhausted ? finalizeAttempt(result.state.game, 'failed') : result.state.game }
 }

@@ -1,4 +1,5 @@
 import { advanceResolution, type Resolution, type ResolutionRules } from './resolution'
+import { finalizeAttempt } from './scoring'
 
 /** Headless consumers advance the same logical scheduler as the interactive game. */
 export function drainResolution(initial: Resolution, rules: ResolutionRules, maximumTicks = 4096): Resolution {
@@ -13,5 +14,5 @@ export function drainResolution(initial: Resolution, rules: ResolutionRules, max
     state = advanceResolution(state, nextEvent.tick, rules)
   }
   if (state.game.status !== 'playing') return state
-  return { ...state, game: { ...state.game, status: 'failed' } }
+  return { ...state, game: finalizeAttempt(state.game, 'failed') }
 }

@@ -6,6 +6,7 @@ import { resolveMatches } from './match-resolution'
 import { clearWaves } from './match-wave'
 import { nextRandom } from './random'
 import type { Resolution, ResolutionRules } from './resolution'
+import { finalizeAttempt, objectivesComplete,objectiveState } from './scoring'
 import { spawnDispensers } from './spawn'
 import { groups } from './specials'
 
@@ -52,8 +53,8 @@ function evaluateTerminal(state: Resolution): Resolution {
   const game = state.game
   state = clearWaves({ ...state, chocolateCommands: [], cellCauses: new Map(), activeCauses: [] })
   if (game.status !== 'playing') return state
-  if (game.remaining === 0 && !game.jelly.some(Boolean) && !game.frosting.some(Boolean)) return { ...state, game: { ...game, status: 'won' } }
-  if (game.moves <= 0) return { ...state, game: { ...game, status: 'lost' } }
+  if (objectivesComplete(objectiveState(game))) return { ...state, game: finalizeAttempt(game, 'won') }
+  if (game.moves <= 0) return { ...state, game: finalizeAttempt(game, 'lost') }
   if (hasLegalCommand(game)) return state
   const eligible = game.board.flatMap((occupant, index) => occupant && !occupant.armed && !occupant.special && !occupant.licorice && !game.overlay[index] ? [index] : [])
   let seed = game.seed
@@ -70,7 +71,7 @@ function evaluateTerminal(state: Resolution): Resolution {
     const candidate = { ...game, board, seed }
     if (!groups(board, 8).length && hasLegalCommand(candidate)) return { ...state, game: candidate }
   }
-  return { ...state, game: { ...game, seed, status: 'failed' } }
+  return { ...state, game: finalizeAttempt({ ...game, seed }, 'failed') }
 }
 
 export const gameplayRules: ResolutionRules = {

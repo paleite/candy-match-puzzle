@@ -3,6 +3,7 @@ import { applyDamage } from './damage'
 import type { DamageEffect } from './effects'
 import { type MatchWave, protectedIndices } from './match-wave'
 import { nextRandom } from './random'
+import { awardScore, finalizeAttempt, scoreDamage, scorePoints } from './scoring'
 import { fishCandidates, specialCells } from './special-effects'
 import type { Special } from './specials'
 
@@ -19,7 +20,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
   let chocolateRemoved = false
   const delayed: { occupantId: number; radius: number }[] = []
   for (let cursor = 0; cursor < pending.length; cursor++) {
-    if (cursor >= 4096) return { game: { ...game, status: 'failed' as const }, removedIds, chocolateRemoved, delayed, presentation, wave: { ...wave, activatedIds: activated } }
+    if (cursor >= 4096) return { game: finalizeAttempt(game, 'failed'), removedIds, chocolateRemoved, delayed, presentation, wave: { ...wave, activatedIds: activated } }
     const queued = pending[cursor]!
     let effect: DamageEffect & { suppressActivation?: ReadonlySet<number> }
     if ('fish' in queued) {
@@ -33,7 +34,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
       presentation.push({ kind: 'special', special: 'fish', anchor: [...queued.excluded][0] ?? target, target })
       const occupant = game.board[target]
       if (queued.special === 'wrapped' && occupant && !occupant.special && !occupant.licorice && !occupant.armed && !game.overlay[target] && !protectedCells.has(target)) {
-        game = { ...game, board: game.board.map((item, index) => index === target ? { id: occupant.id, color: occupant.color, special: 'wrapped' as const } : item) }
+        game = awardScore({ ...game, board: game.board.map((item, index) => index === target ? { id: occupant.id, color: occupant.color, special: 'wrapped' as const } : item) }, scorePoints.specialCreation.wrapped)
         effect = { cells: [target] }
       } else {
         effect = { cells: queued.special && queued.special !== 'fish' ? specialCells(game, target, queued.special) : [target] }
@@ -46,6 +47,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
       if (!occupant?.special || game.overlay[index] || protectedCells.has(index) || activated.has(occupant.id) || effect.suppressActivation?.has(occupant.id)) continue
       const special: Special = occupant.special
       activated.add(occupant.id)
+      game = awardScore(game, scorePoints.specialActivation[special])
       if (special !== 'fish') presentation.push({ kind: 'special', special, anchor: index })
       if (special === 'fish') {
         pending.push({ fish: true, excluded: new Set(effect.cells) })
@@ -62,7 +64,8 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
     const adjacent = effect.adjacent?.filter(index => !retained.has(index) && !protectedCells.has(index))
     const damageEffect: DamageEffect = adjacent?.length ? { cells: direct, adjacent } : { cells: direct }
     const result = applyDamage(game, [damageEffect])
-    game = { ...result.game, board: result.game.board.map((occupant, index) => retained.get(index) ?? occupant) }
+    const scored = scoreDamage(game, result.game, result.removedIds)
+    game = { ...scored, board: scored.board.map((occupant, index) => retained.get(index) ?? occupant) }
     presentation.push({ kind: 'damage', cells: [...new Set([...effect.cells, ...(effect.adjacent ?? [])])], removedIds: [...result.removedIds] })
     for (const id of result.removedIds) removedIds.add(id)
     chocolateRemoved ||= result.chocolateRemoved

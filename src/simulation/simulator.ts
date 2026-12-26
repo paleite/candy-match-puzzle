@@ -1,5 +1,6 @@
 import { createGame, type Game,matches, move, size } from '../domain/core'
 import { validateCommand } from '../domain/interaction'
+import { attemptResult, objectiveShortfall, objectiveState } from '../domain/scoring'
 import type { Level } from '../levels/schema'
 function chooseMove(game: Game): [number, number] | undefined {
   let best: [number, number] | undefined
@@ -19,7 +20,7 @@ function chooseMove(game: Game): [number, number] | undefined {
 }
 export function simulate(level: Level, runs: number) {
   const count = Math.min(100, Math.max(1, Math.floor(runs)))
-  let wins = 0, movesUsed = 0, shortfall = 0
+  let wins = 0, movesUsed = 0, shortfall = 0, score = 0, stars = 0
   for (let run = 0; run < count; run++) {
     let game = createGame((level.seed + run) >>> 0, level)
     for (let turn = 0; turn < level.moves && game.status === 'playing'; turn++) {
@@ -27,8 +28,12 @@ export function simulate(level: Level, runs: number) {
       if (!command) break
       game = move(game, ...command).game
     }
+    const result = attemptResult(game)
     if (game.status === 'won') wins++
-    movesUsed += level.moves - game.moves; shortfall += game.remaining
+    movesUsed += level.moves - game.moves
+    shortfall += objectiveShortfall(objectiveState(game))
+    score += result.score
+    stars += result.stars
   }
-  return { runs: count, wins, winRate: wins / count, meanMoves: movesUsed / count, meanShortfall: shortfall / count }
+  return { runs: count, wins, winRate: wins / count, meanMoves: movesUsed / count, meanScore: score / count, meanStars: stars / count, meanShortfall: shortfall / count }
 }

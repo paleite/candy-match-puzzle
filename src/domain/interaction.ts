@@ -1,4 +1,5 @@
 import type { Game } from './core'
+import { objectivesComplete,objectiveState } from './scoring'
 import { groups } from './specials'
 
 export type OccupantReference = Readonly<{ index: number; id: number }>
@@ -6,7 +7,7 @@ export type SwapCommand = Readonly<{ first: OccupantReference; second: OccupantR
 
 /** Validate against current logical occupancy, never against a rendered snapshot. */
 export function validateCommand(game: Game, movingIds: ReadonlySet<number>, command: SwapCommand, size: number): boolean {
-  if (game.status !== 'playing' || game.moves <= 0 || (game.remaining === 0 && !game.jelly.some(Boolean) && !game.frosting.some(Boolean))) return false
+  if (game.status !== 'playing' || game.moves <= 0 || objectivesComplete(objectiveState(game))) return false
   const { first, second } = command
   for (const reference of [first, second]) {
     if (!Number.isInteger(reference.index) || reference.index < 0 || reference.index >= game.board.length || game.overlay[reference.index] || game.board[reference.index]?.armed || movingIds.has(reference.id) || game.board[reference.index]?.id !== reference.id) return false

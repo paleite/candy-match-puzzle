@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 
+import type { AttemptResult } from '../domain/scoring'
 import { GameScreen } from '../GameScreen'
 import { type Level,levels } from '../levels/schema'
 import { completeLevel, loadProgress, saveProgress } from './progress'
@@ -7,8 +8,8 @@ export function Overworld() {
   const [progress, setProgress] = useState(loadProgress)
   const [selected, setSelected] = useState<Level | null>(null)
   const [storageFailed, setStorageFailed] = useState(false)
-  const onWin = useCallback((id: string) => {
-    const next = completeLevel(progress, id)
+  const onWin = useCallback((result: AttemptResult) => {
+    const next = completeLevel(progress, result.levelId)
     if (next === progress) return
     setProgress(next)
     setStorageFailed(!saveProgress(next))
