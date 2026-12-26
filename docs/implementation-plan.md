@@ -9,14 +9,14 @@ Implemented in source: playable matches, specials, blockers, seeded refill, logi
 ## Execution order
 | ID | Work | Status |
 |---|---|---|
-| 01 | [Direct versus adjacent damage](implementation/01-mechanical-correctness.md) | Executable plan |
-| 02 | [Match-wave creation protection and special activation](implementation/02-match-wave-protection.md) | Executable plan |
-| 03 | [Presentation ownership, lossless event delivery and independent input](implementation/03-presentation-and-input.md) | Executable plan |
-| 04 | [Scoring, stars and objective model](implementation/04-scoring-and-objectives.md) | Executable plan |
-| 05 | [Graphical level editor and difficulty calibration](implementation/05-editor-and-calibration.md) | Executable plan |
-| 06 | [Campaign rewards and boosters](implementation/06-campaign-and-boosters.md) | Executable plan |
-| 07 | [Original artwork and audio](implementation/07-artwork-and-audio.md) | Executable plan |
-| 08 | [PWA and lifecycle](implementation/08-pwa-and-lifecycle.md) | Executable plan |
+| 01 | [Direct versus adjacent damage](implementation/01-mechanical-correctness.md) | Executable plan — runtime pending |
+| 02 | [Match-wave creation protection and special activation](implementation/02-match-wave-protection.md) | Executable plan — runtime pending |
+| 03 | [Presentation ownership, lossless event delivery and independent input](implementation/03-presentation-and-input.md) | Executable plan — runtime pending |
+| 04 | [Scoring, stars and objective model](implementation/04-scoring-and-objectives.md) | Executable plan — runtime pending |
+| 05 | [Graphical level editor and difficulty calibration](implementation/05-editor-and-calibration.md) | Executable plan — runtime pending |
+| 06 | [Campaign rewards and boosters](implementation/06-campaign-and-boosters.md) | Executable plan — runtime pending |
+| 07 | [Original artwork and audio](implementation/07-artwork-and-audio.md) | Executable plan — runtime pending |
+| 08 | [PWA and lifecycle](implementation/08-pwa-and-lifecycle.md) | Executable plan — runtime pending |
 
 Apply the linked plans in numeric order. Each plan assumes earlier plans are already applied. Each package contains exact file paths, symbols, complete implementation code, invariants, failure behavior, verification and acceptance criteria. Do not create parallel engines or replace existing modules merely to match historical proposed paths. Keep documentation-only changes separate from runtime implementation.
 
