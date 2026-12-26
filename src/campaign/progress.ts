@@ -8,7 +8,6 @@ import type { Level } from '../levels/schema'
 
 const v2Key = 'candy-match-puzzle:progress:v2'
 const v1Key = 'candy-match-puzzle:progress:v1'
-const uiKey = 'candy-match-puzzle:ui:v1'
 const attemptKey = 'candy-match-puzzle:attempt:v1'
 
 const BoosterCountSchema = z.number().int().nonnegative()
@@ -140,35 +139,6 @@ export function consumeBooster(progress: Progress, booster: BoosterId): Progress
 export function saveProgress(progress: Progress): boolean {
   try {
     localStorage.setItem(v2Key, JSON.stringify(progress))
-    return true
-  } catch {
-    return false
-  }
-}
-
-const UiPreferencesSchema = z.object({
-  version: z.literal(1),
-  confirmActions: z.boolean(),
-}).strict()
-
-export type UiPreferences = z.infer<typeof UiPreferencesSchema>
-
-const defaultUiPreferences: UiPreferences = { version: 1, confirmActions: true }
-
-export function loadUiPreferences(): UiPreferences {
-  try {
-    const raw = localStorage.getItem(uiKey)
-    if (raw === null) return defaultUiPreferences
-    const parsed = UiPreferencesSchema.safeParse(JSON.parse(raw))
-    return parsed.success ? parsed.data : defaultUiPreferences
-  } catch {
-    return defaultUiPreferences
-  }
-}
-
-export function saveUiPreferences(preferences: UiPreferences): boolean {
-  try {
-    localStorage.setItem(uiKey, JSON.stringify(UiPreferencesSchema.parse(preferences)))
     return true
   } catch {
     return false

@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { ArtPreloadGate } from './assets/ArtPreloadGate'
+import { audioManager } from './audio/audio-manager'
 import { Overworld } from './campaign/Overworld'
 import { LevelEditor } from './editor/LevelEditor'
 import { type Evidence,EvidenceListSchema, missingRules } from './evidence'
@@ -35,11 +36,18 @@ function App() {
 }
 function Root() {
   const params = new URLSearchParams(location.search)
+  const evidence = params.has('evidence')
   const screen = params.has('editor') ? <LevelEditor /> : <Overworld />
+  useEffect(() => {
+    if (evidence) return undefined
+    const release = audioManager.attach()
+    void audioManager.preload()
+    return release
+  }, [evidence])
   return (
     <>
       <div className="ambient-backdrop" aria-hidden="true" />
-      {params.has('evidence') ? <App /> : <ArtPreloadGate>{screen}</ArtPreloadGate>}
+      {evidence ? <App /> : <ArtPreloadGate>{screen}</ArtPreloadGate>}
       <UpdatePrompt />
     </>
   )

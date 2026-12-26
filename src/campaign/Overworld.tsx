@@ -1,6 +1,7 @@
 import { type CSSProperties,useCallback, useEffect, useRef, useState } from 'react'
 
 import { imageUrl } from '../assets/manifest'
+import { audioManager } from '../audio/audio-manager'
 import type { BoosterId } from '../domain/boosters'
 import type { Game } from '../domain/core'
 import type { AttemptResult } from '../domain/scoring'
@@ -14,11 +15,9 @@ import {
   consumeBooster,
   loadAttempt,
   loadProgress,
-  loadUiPreferences,
   type Progress,
   recordAttempt,
   saveProgress,
-  saveUiPreferences,
 } from './progress'
 
 type TrailPoint = Readonly<{ x: number; y: number }>
@@ -55,8 +54,11 @@ export function Overworld() {
   const progressRef = useRef(progress)
   const [selected, setSelected] = useState<Level | null>(initial.attempt?.level ?? null)
   const [resumeGame, setResumeGame] = useState<Game | null>(initial.attempt?.game ?? null)
-  const [preferences, setPreferences] = useState(loadUiPreferences)
-  const [preferenceWarning, setPreferenceWarning] = useState(false)
+
+  useEffect(() => {
+    audioManager.playMusic('music-gameplay')
+    audioManager.playAmbient('ambient-loop')
+  }, [])
 
   useEffect(() => {
     if (!initial.migrated) return
@@ -83,11 +85,6 @@ export function Overworld() {
     clearAttempt()
     setResumeGame(null)
     setSelected(level)
-  }
-  const toggleConfirmations = () => {
-    const next = { ...preferences, confirmActions: !preferences.confirmActions }
-    setPreferences(next)
-    setPreferenceWarning(!saveUiPreferences(next))
   }
   const exitLevel = () => {
     setResumeGame(null)
@@ -129,18 +126,10 @@ export function Overworld() {
       <span><img className="booster-icon" src={imageUrl('booster-extra-moves')} alt="" />+3 Moves {progress.boosters.extraMoves}</span>
     </div>
     {storageFailed && <p role="alert">Progress could not be stored. This session keeps progress in memory.</p>}
-    {preferenceWarning && <p role="alert">Settings could not be stored. This session keeps them in memory.</p>}
-    <section className="overworld-controls" aria-label="Preferences">
-      <JellyButton className={`preference-toggle${preferences.confirmActions ? ' is-on' : ''}`} aria-pressed={preferences.confirmActions} onClick={toggleConfirmations}>
-        <span className="preference-dot" aria-hidden="true" />
-        Confirm before actions: {preferences.confirmActions ? 'On' : 'Off'}
-      </JellyButton>
-      <p className="preference-hint">Ask before restarting, leaving, or spending boosters.</p>
-    </section>
     <section aria-labelledby="campaign-map-heading">
       <h2 id="campaign-map-heading" className="section-heading">Campaign map</h2>
       <p className="map-progress-note">{unlockedCount} of {levels.length} levels unlocked</p>
-      <div className="overworld-map-frame">
+      <div className="overworld-map-frame" style={{ '--map-levels': levels.length } as CSSProperties}>
         <svg className="overworld-trail" viewBox={`0 0 100 ${levels.length * 100}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <path className="trail-base" d={MAP_TRAIL} vectorEffect="non-scaling-stroke" />
           <path className="trail-progress" d={progressTrail} vectorEffect="non-scaling-stroke" />

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { type ImageId, imageUrl } from './assets/manifest'
 import { audioManager } from './audio/audio-manager'
 import { playPresentationSounds } from './audio/sound-events'
-import { clearAttempt, loadUiPreferences, saveAttempt } from './campaign/progress'
+import { clearAttempt, saveAttempt } from './campaign/progress'
 import {
   BOOSTER_IDS,
   type BoosterId,
@@ -16,7 +16,7 @@ import {
 } from './domain/boosters'
 import type { Game } from './domain/core'
 import type { OccupantReference } from './domain/interaction'
-import { type AttemptResult, attemptResult, objectivesComplete,objectiveState } from './domain/scoring'
+import { type AttemptResult, attemptResult, objectivesComplete, objectiveState } from './domain/scoring'
 import { bombTargetColor } from './domain/special-effects'
 import type { Level } from './levels/schema'
 import { isPageSuspended, setAttemptActive } from './lifecycle/page-lifecycle'
@@ -119,7 +119,6 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const [targeting, setTargeting] = useState<BoosterId | null>(null)
   const [muted, setMuted] = useState(audioManager.isMuted)
   const [muteWarning, setMuteWarning] = useState(false)
-  const [confirmActions] = useState(() => loadUiPreferences().confirmActions)
   const [attemptWarning, setAttemptWarning] = useState(false)
   const [pending, setPending] = useState<PendingAction | null>(null)
   const pendingRef = useRef<PendingAction | null>(null)
@@ -131,11 +130,8 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const soundAttemptRef = useRef(-1)
 
   useEffect(() => {
-    const release = audioManager.attach()
-    void audioManager.preload()
     audioManager.playMusic('music-gameplay')
     audioManager.playAmbient('ambient-loop')
-    return release
   }, [])
 
   useEffect(() => {
@@ -238,10 +234,6 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     }
   }
   const requestAction = (action: PendingAction) => {
-    if (!confirmActions) {
-      runAction(action)
-      return
-    }
     if (pendingRef.current) return
     pendingRef.current = action
     setPending(action)
@@ -268,7 +260,6 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     const next = !muted
     setMuted(next)
     setMuteWarning(!audioManager.setMuted(next))
-    if (!next) audioManager.playEffect('sfx-ui-click')
   }
   const status = game.status === 'playing'
     ? targeting === 'hammer'
@@ -287,84 +278,98 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
           : 'Resolution failed. Restart to retry.'
   const dialog = pending ? dialogCopy(pending, snapshot.context.boosters, game.status) : null
 
-  return <main className="game">
-    <h1>{level.title}</h1>
-    <div className="top-actions">
-      <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
-      <JellyButton className="mute-toggle" aria-pressed={muted} onClick={toggleMute}>
-        <span aria-hidden="true" className="sound-icon" style={{ backgroundImage: `url("${imageUrl(muted ? 'ui-sound-off' : 'ui-sound-on')}")` }} />
-        Sound: {muted ? 'off' : 'on'}
+  return <main className="game game-screen">
+    <header className="game-topbar">
+      <JellyButton className="icon-button campaign-button" aria-label="Back to campaign" title="Campaign" onClick={() => requestAction({ kind: 'exit' })}>
+        <span className="button-glyph" aria-hidden="true">‹</span>
+        <span className="icon-button-label">Campaign</span>
       </JellyButton>
-    </div>
-    {muteWarning && <p role="alert">Audio preference could not be saved.</p>}
-    {attemptWarning && <p role="alert">Current attempt could not be saved. It stays in memory until you leave.</p>}
+      <h1 className="level-title">{level.title}</h1>
+      <div className="top-actions">
+        <JellyButton className="icon-button mute-toggle" aria-label={muted ? 'Turn sound on' : 'Turn sound off'} aria-pressed={muted} title={muted ? 'Sound off' : 'Sound on'} onClick={toggleMute}>
+          <img className="sound-icon" src={imageUrl(muted ? 'ui-sound-off' : 'ui-sound-on')} alt="" draggable={false} />
+        </JellyButton>
+        <JellyButton className="icon-button restart-button" aria-label="Restart level" title="Restart" onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>
+          <span className="button-glyph" aria-hidden="true">↻</span>
+        </JellyButton>
+      </div>
+    </header>
+    {muteWarning && <p className="game-alert" role="alert">Audio preference could not be saved.</p>}
+    {attemptWarning && <p className="game-alert" role="alert">Current attempt could not be saved. It stays in memory until you leave.</p>}
     <GameHud key={generation} level={level} game={game} objectives={objectives} result={result} />
     <div className="boosters" role="group" aria-label="Boosters">
-      {BOOSTER_IDS.map(booster => <JellyButton
-        key={booster}
-        disabled={!canUseBooster || snapshot.context.boosters[booster] <= 0 || (targeting !== null && booster !== 'hammer')}
-        aria-pressed={booster === 'hammer' ? targeting === 'hammer' : undefined}
-        onClick={() => booster === 'hammer' ? toggleHammer() : activateBooster(booster)}
-      >
-        <img className="booster-icon" src={imageUrl(boosterIcons[booster])} alt="" draggable={false} />
-        {boosterLabels[booster]} ({snapshot.context.boosters[booster]})
-      </JellyButton>)}
+      {BOOSTER_IDS.map(booster => {
+        const count = snapshot.context.boosters[booster]
+        const label = `${boosterLabels[booster]}, ${count} remaining`
+        return <JellyButton
+          key={booster}
+          className={`booster-button${targeting === booster ? ' is-active' : ''}`}
+          disabled={!canUseBooster || count <= 0 || (targeting !== null && booster !== 'hammer')}
+          aria-pressed={booster === 'hammer' ? targeting === 'hammer' : undefined}
+          aria-label={label}
+          title={label}
+          onClick={() => booster === 'hammer' ? toggleHammer() : activateBooster(booster)}
+        >
+          <img className="booster-icon" src={imageUrl(boosterIcons[booster])} alt="" draggable={false} />
+          <span className="booster-count" aria-hidden="true">{count}</span>
+        </JellyButton>
+      })}
     </div>
-    {targeting === 'hammer' && <p role="status">Select a settled candy to remove. Press Hammer again to cancel.</p>}
-    {boosterError && <p role="alert">{rejectionMessages[boosterError]}</p>}
-    <div className="board-shell">
-      <PixiBoard
-        presentation={resolution.presentation}
-        attempt={generation}
-        key={generation}
-        game={game}
-        moving={moving}
-        selected={game.status === 'playing' && !targeting ? selected : null}
-        onSwap={command => { if (!targeting) send({ type: 'SWAP', command }) }}
-        onPress={reference => {
-          if (targeting === 'hammer') {
-            if (!canUseBooster || snapshot.context.boosters.hammer <= 0) return
-            const occupant = game.board[reference.index]
-            if (!occupant || occupant.armed || occupant.id !== reference.id) return
-            setTargeting(null)
-            requestAction({ kind: 'booster', booster: 'hammer', target: reference })
-          } else if (!targeting) {
-            send({ type: 'PRESS', reference })
-          }
-        }}
-        onTerminalPresented={(attempt, presentedStatus) => setPresented({ attempt, status: presentedStatus })}
-      />
-      {terminalPresented && game.status === 'won' && <section className="victory victory-won" role="status" aria-label="Level complete" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
-        <img className="victory-art" src={imageUrl('ui-victory')} alt="" draggable={false} />
-        <h2>Level complete!</h2>
-        <p className="victory-subtitle">All objectives completed</p>
-        <div className="victory-stars" role="img" aria-label={`Stars: ${result.stars} of 3`}><StarRating stars={result.stars} /></div>
-        <p className="result-score">Score: {result.score}</p>
-        <p className="result-thresholds">2 stars: {level.starThresholds[0]} score, 3 stars: {level.starThresholds[1]} score</p>
-        <strong className="result-moves">{result.movesRemaining} moves remaining</strong>
-        <div className="victory-actions">
-          {onNext && <JellyButton className="next-level" onClick={() => requestAction({ kind: 'next' })}>Next level</JellyButton>}
-          <div className="result-secondary">
-            <JellyButton onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Replay</JellyButton>
-            <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
+    {targeting === 'hammer' && <p className="game-alert" role="status">Select a settled candy to remove. Press Hammer again to cancel.</p>}
+    {boosterError && <p className="game-alert" role="alert">{rejectionMessages[boosterError]}</p>}
+    <div className="board-area">
+      <div className="board-shell">
+        <PixiBoard
+          presentation={resolution.presentation}
+          attempt={generation}
+          key={generation}
+          game={game}
+          moving={moving}
+          selected={game.status === 'playing' && !targeting ? selected : null}
+          onSwap={command => { if (!targeting) send({ type: 'SWAP', command }) }}
+          onPress={reference => {
+            if (targeting === 'hammer') {
+              if (!canUseBooster || snapshot.context.boosters.hammer <= 0) return
+              const occupant = game.board[reference.index]
+              if (!occupant || occupant.armed || occupant.id !== reference.id) return
+              setTargeting(null)
+              requestAction({ kind: 'booster', booster: 'hammer', target: reference })
+            } else if (!targeting) {
+              send({ type: 'PRESS', reference })
+            }
+          }}
+          onTerminalPresented={(attempt, presentedStatus) => setPresented({ attempt, status: presentedStatus })}
+        />
+        {terminalPresented && game.status === 'won' && <section className="victory victory-won" role="status" aria-label="Level complete" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
+          <img className="victory-art" src={imageUrl('ui-victory')} alt="" draggable={false} />
+          <h2>Level complete!</h2>
+          <p className="victory-subtitle">All objectives completed</p>
+          <div className="victory-stars" role="img" aria-label={`Stars: ${result.stars} of 3`}><StarRating stars={result.stars} /></div>
+          <p className="result-score">Score: {result.score}</p>
+          <p className="result-thresholds">2 stars: {level.starThresholds[0]} score, 3 stars: {level.starThresholds[1]} score</p>
+          <strong className="result-moves">{result.movesRemaining} moves remaining</strong>
+          <div className="victory-actions">
+            {onNext && <JellyButton className="next-level" onClick={() => requestAction({ kind: 'next' })}>Next level</JellyButton>}
+            <div className="result-secondary">
+              <JellyButton onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Replay</JellyButton>
+              <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
+            </div>
           </div>
-        </div>
-      </section>}
-      {terminalPresented && game.status === 'lost' && <section className="victory defeat" role="status" aria-label="Out of moves">
-        <img className="victory-art" src={imageUrl('ui-failure')} alt="" draggable={false} />
-        <h2>Out of moves</h2>
-        <p>The objectives remain. Try this level again.</p>
-        <div className="victory-actions">
-          <div className="result-secondary">
-            <JellyButton className="next-level retry-level" onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Replay</JellyButton>
-            <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
+        </section>}
+        {terminalPresented && game.status === 'lost' && <section className="victory defeat" role="status" aria-label="Out of moves">
+          <img className="victory-art" src={imageUrl('ui-failure')} alt="" draggable={false} />
+          <h2>Out of moves</h2>
+          <p>The objectives remain. Try this level again.</p>
+          <div className="victory-actions">
+            <div className="result-secondary">
+              <JellyButton className="next-level retry-level" onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Replay</JellyButton>
+              <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
+            </div>
           </div>
-        </div>
-      </section>}
+        </section>}
+      </div>
     </div>
-    <p className="game-status" role="status">{status}</p>
-    <JellyButton className="restart-button" onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Restart</JellyButton>
-    <p><a href="?evidence">Mechanical evidence workbench</a></p>
+    <footer className="game-footer"><p className="game-status" role="status">{status}</p></footer>
     {dialog && <ConfirmDialog
       open
       title={dialog.title}

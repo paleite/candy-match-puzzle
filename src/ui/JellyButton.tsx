@@ -1,5 +1,7 @@
 import { type ComponentPropsWithoutRef, useEffect, useRef, useState } from 'react'
 
+import { audioManager } from '../audio/audio-manager'
+
 type JellyPhase = 'idle' | 'pressed' | 'released'
 
 export function JellyButton({
@@ -13,6 +15,7 @@ export function JellyButton({
   onKeyDown,
   onKeyUp,
   onBlur,
+  onClick,
   ...rest
 }: ComponentPropsWithoutRef<'button'>) {
   const [phase, setPhase] = useState<JellyPhase>('idle')
@@ -79,6 +82,10 @@ export function JellyButton({
     onBlur={event => {
       onBlur?.(event)
       release()
+    }}
+    onClick={event => {
+      if (!disabled) audioManager.playEffect('sfx-ui-click')
+      onClick?.(event)
     }}
   />
 }
