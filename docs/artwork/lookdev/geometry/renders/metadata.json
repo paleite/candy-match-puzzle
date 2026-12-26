@@ -1,0 +1,874 @@
+{
+  "project": "Candy Match Puzzle",
+  "purpose": "Geometry-first regular-candy lookdev experiments; evaluates silhouette/volume critiques with fixed lighting and shader",
+  "blenderVersion": "5.3.0",
+  "engine": "CYCLES",
+  "device": "CPU",
+  "samples": 32,
+  "familyColors": {
+    "green": "#5bc843",
+    "blue": "#3395eb",
+    "orange": "#ed8927",
+    "red": "#dd3b49",
+    "purple": "#9e4dc9",
+    "yellow": "#f3d02b"
+  },
+  "familyLabels": {
+    "green": "Green chicle",
+    "blue": "Blue candy disc",
+    "orange": "Orange lozenge",
+    "red": "Red jelly bean",
+    "purple": "Purple flower cluster",
+    "yellow": "Yellow lemon drop"
+  },
+  "fixedShader": {
+    "metallic": 0.0,
+    "roughness": 0.21,
+    "ior": 1.48,
+    "specular": 0.5,
+    "coat": 0.35,
+    "coat_roughness": 0.13,
+    "subsurface": 0.05,
+    "transmission": 0.03
+  },
+  "targetCoverage": 0.38,
+  "selected": {
+    "green": "super-3.4",
+    "blue": "organic-super-2.35",
+    "orange": "aspect-1.50",
+    "red": "arc-90",
+    "purple": "lobes-0.12",
+    "yellow": "drop-plumper"
+  },
+  "opticalWeight": {
+    "green": {
+      "provisionalCoverage": 0.4923,
+      "scale": 0.8786,
+      "targetCoverage": 0.38,
+      "finalCoverage": 0.3803
+    },
+    "blue": {
+      "provisionalCoverage": 0.4617,
+      "scale": 0.9072,
+      "targetCoverage": 0.38,
+      "finalCoverage": 0.3805
+    },
+    "orange": {
+      "provisionalCoverage": 0.3264,
+      "scale": 1.079,
+      "targetCoverage": 0.38,
+      "finalCoverage": 0.3798
+    },
+    "red": {
+      "provisionalCoverage": 0.1988,
+      "scale": 1.3824,
+      "targetCoverage": 0.38,
+      "finalCoverage": 0.3734
+    },
+    "purple": {
+      "provisionalCoverage": 0.3747,
+      "scale": 1.007,
+      "targetCoverage": 0.38,
+      "finalCoverage": 0.3799
+    },
+    "yellow": {
+      "provisionalCoverage": 0.306,
+      "scale": 1.1143,
+      "targetCoverage": 0.38,
+      "finalCoverage": 0.3794
+    }
+  },
+  "shots": [
+    {
+      "experiment": "green",
+      "name": "green-baseline-rounded-cube",
+      "label": "Rounded cube (current-like)",
+      "image": "green-baseline-rounded-cube.png",
+      "camera": "closeup:green",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "green",
+      "variant": "baseline-rounded-cube",
+      "settings_lines": [
+        "Straight sides + beveled corners",
+        "Depth \u2248 34% of width"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "green",
+      "name": "green-super-3.0",
+      "label": "Superellipsoid exponent 3.0",
+      "image": "green-super-3.0.png",
+      "camera": "closeup:green",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "green",
+      "variant": "super-3.0",
+      "settings_lines": [
+        "n_xy = 3.0 | depth 48%",
+        "elev_power 0.85 | continuous faces"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "green",
+      "name": "green-super-3.4",
+      "label": "Superellipsoid exponent 3.4",
+      "image": "green-super-3.4.png",
+      "camera": "closeup:green",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "green",
+      "variant": "super-3.4",
+      "settings_lines": [
+        "n_xy = 3.4 | depth 48%",
+        "elev_power 0.85 | continuous faces"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "green",
+      "name": "green-super-4.0",
+      "label": "Superellipsoid exponent 4.0",
+      "image": "green-super-4.0.png",
+      "camera": "closeup:green",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "green",
+      "variant": "super-4.0",
+      "settings_lines": [
+        "n_xy = 4.0 | depth 48%",
+        "elev_power 0.85 | continuous faces"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "blue",
+      "name": "blue-thin-disc",
+      "label": "Shallow circular disc (current-like)",
+      "image": "blue-thin-disc.png",
+      "camera": "closeup:blue",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "blue",
+      "variant": "thin-disc",
+      "settings_lines": [
+        "n_xy = 2.0 | depth 26%",
+        "elev_power 1.0 | uniform face"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "blue",
+      "name": "blue-fuller-lens",
+      "label": "Fuller circular lens",
+      "image": "blue-fuller-lens.png",
+      "camera": "closeup:blue",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "blue",
+      "variant": "fuller-lens",
+      "settings_lines": [
+        "n_xy = 2.0 | depth 46%",
+        "elev_power 0.72 | stronger front curve"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "blue",
+      "name": "blue-organic-super-2.35",
+      "label": "Organic superellipse 2.35",
+      "image": "blue-organic-super-2.35.png",
+      "camera": "closeup:blue",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "blue",
+      "variant": "organic-super-2.35",
+      "settings_lines": [
+        "n_xy = 2.35 | depth 53%",
+        "elev_power 0.78 | less circular outline"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "blue",
+      "name": "blue-cushion-2.65",
+      "label": "Cushion superellipse 2.65",
+      "image": "blue-cushion-2.65.png",
+      "camera": "closeup:blue",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "blue",
+      "variant": "cushion-2.65",
+      "settings_lines": [
+        "n_xy = 2.65 | depth 59%",
+        "elev_power 0.86 | pillowy body"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "orange",
+      "name": "orange-aspect-2.00",
+      "label": "Aspect 2.00 (current-like)",
+      "image": "orange-aspect-2.00.png",
+      "camera": "closeup:orange",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "orange",
+      "variant": "aspect-2.00",
+      "settings_lines": [
+        "Width/height \u2248 2.00",
+        "Width 1.90 | depth 0.42"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "orange",
+      "name": "orange-aspect-1.70",
+      "label": "Aspect 1.70",
+      "image": "orange-aspect-1.70.png",
+      "camera": "closeup:orange",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "orange",
+      "variant": "aspect-1.70",
+      "settings_lines": [
+        "Width/height \u2248 1.70",
+        "Width 1.90 | depth 0.42"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "orange",
+      "name": "orange-aspect-1.50",
+      "label": "Aspect 1.50",
+      "image": "orange-aspect-1.50.png",
+      "camera": "closeup:orange",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "orange",
+      "variant": "aspect-1.50",
+      "settings_lines": [
+        "Width/height \u2248 1.50",
+        "Width 1.90 | depth 0.42"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "orange",
+      "name": "orange-aspect-1.35",
+      "label": "Aspect 1.35",
+      "image": "orange-aspect-1.35.png",
+      "camera": "closeup:orange",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "orange",
+      "variant": "aspect-1.35",
+      "settings_lines": [
+        "Width/height \u2248 1.35",
+        "Width 1.90 | depth 0.42"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "red",
+      "name": "red-arc-115",
+      "label": "Deep kidney arc 115\u00b0 (current-like)",
+      "image": "red-arc-115.png",
+      "camera": "closeup:red",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "red",
+      "variant": "arc-115",
+      "settings_lines": [
+        "Arc span 115\u00b0 | bend radius 0.66",
+        "Max XY 1.84 | depth ratio 0.46"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "red",
+      "name": "red-arc-90",
+      "label": "Plumper kidney arc 90\u00b0",
+      "image": "red-arc-90.png",
+      "camera": "closeup:red",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "red",
+      "variant": "arc-90",
+      "settings_lines": [
+        "Arc span 90\u00b0 | bend radius 0.78",
+        "Max XY 1.84 | depth ratio 0.46"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "red",
+      "name": "red-arc-65",
+      "label": "Plump kidney arc 65\u00b0",
+      "image": "red-arc-65.png",
+      "camera": "closeup:red",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "red",
+      "variant": "arc-65",
+      "settings_lines": [
+        "Arc span 65\u00b0 | bend radius 0.90",
+        "Max XY 1.84 | depth ratio 0.46"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "red",
+      "name": "red-arc-45",
+      "label": "Oval bean arc 45\u00b0",
+      "image": "red-arc-45.png",
+      "camera": "closeup:red",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "red",
+      "variant": "arc-45",
+      "settings_lines": [
+        "Arc span 45\u00b0 | bend radius 1.05",
+        "Max XY 1.84 | depth ratio 0.46"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "purple",
+      "name": "purple-lobes-0.04",
+      "label": "Lobe amplitude 0.04",
+      "image": "purple-lobes-0.04.png",
+      "camera": "closeup:purple",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "purple",
+      "variant": "lobes-0.04",
+      "settings_lines": [
+        "5-lobe radial modulation 0.04",
+        "Outer radius held constant at 1.88",
+        "Depth 0.44 | elev_power 0.85"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "purple",
+      "name": "purple-lobes-0.12",
+      "label": "Lobe amplitude 0.12",
+      "image": "purple-lobes-0.12.png",
+      "camera": "closeup:purple",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "purple",
+      "variant": "lobes-0.12",
+      "settings_lines": [
+        "5-lobe radial modulation 0.12",
+        "Outer radius held constant at 1.88",
+        "Depth 0.44 | elev_power 0.85"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "purple",
+      "name": "purple-lobes-0.20",
+      "label": "Lobe amplitude 0.20",
+      "image": "purple-lobes-0.20.png",
+      "camera": "closeup:purple",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "purple",
+      "variant": "lobes-0.20",
+      "settings_lines": [
+        "5-lobe radial modulation 0.20",
+        "Outer radius held constant at 1.88",
+        "Depth 0.44 | elev_power 0.85"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "purple",
+      "name": "purple-lobes-0.28",
+      "label": "Lobe amplitude 0.28",
+      "image": "purple-lobes-0.28.png",
+      "camera": "closeup:purple",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "purple",
+      "variant": "lobes-0.28",
+      "settings_lines": [
+        "5-lobe radial modulation 0.28",
+        "Outer radius held constant at 1.88",
+        "Depth 0.44 | elev_power 0.85"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "yellow",
+      "name": "yellow-drop-baseline",
+      "label": "Teardrop baseline (current-like)",
+      "image": "yellow-drop-baseline.png",
+      "camera": "closeup:yellow",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "yellow",
+      "variant": "drop-baseline",
+      "settings_lines": [
+        "Bottom ball 0.78 \u2192 tip 0.28",
+        "Max XY 1.84 | depth ratio 0.56"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "yellow",
+      "name": "yellow-drop-plumper",
+      "label": "Plumper teardrop",
+      "image": "yellow-drop-plumper.png",
+      "camera": "closeup:yellow",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "yellow",
+      "variant": "drop-plumper",
+      "settings_lines": [
+        "Broader base + rounder shoulder",
+        "Bottom 0.82 \u2192 tip 0.32 | shorter drop"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "yellow",
+      "name": "yellow-drop-rounder",
+      "label": "Rounder plump drop",
+      "image": "yellow-drop-rounder.png",
+      "camera": "closeup:yellow",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "yellow",
+      "variant": "drop-rounder",
+      "settings_lines": [
+        "Widest base, shorter taper",
+        "Bottom 0.86 \u2192 tip 0.36 | uniform weight"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "normalized",
+      "name": "normalized-green",
+      "label": "Green chicle \u2014 normalized",
+      "image": "normalized-green.png",
+      "camera": "closeup:green",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "green",
+      "variant": "super-3.4",
+      "settings_lines": [
+        "Selected: super-3.4",
+        "Optical coverage 49.2% \u2192 38.0%",
+        "Scale \u00d70.88 | target 38%"
+      ],
+      "notes": "All six normalized to equal projected coverage so visual mass is balanced across the cell."
+    },
+    {
+      "experiment": "normalized",
+      "name": "normalized-blue",
+      "label": "Blue candy disc \u2014 normalized",
+      "image": "normalized-blue.png",
+      "camera": "closeup:blue",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "blue",
+      "variant": "organic-super-2.35",
+      "settings_lines": [
+        "Selected: organic-super-2.35",
+        "Optical coverage 46.2% \u2192 38.1%",
+        "Scale \u00d70.91 | target 38%"
+      ],
+      "notes": "All six normalized to equal projected coverage so visual mass is balanced across the cell."
+    },
+    {
+      "experiment": "normalized",
+      "name": "normalized-orange",
+      "label": "Orange lozenge \u2014 normalized",
+      "image": "normalized-orange.png",
+      "camera": "closeup:orange",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "orange",
+      "variant": "aspect-1.50",
+      "settings_lines": [
+        "Selected: aspect-1.50",
+        "Optical coverage 32.6% \u2192 38.0%",
+        "Scale \u00d71.08 | target 38%"
+      ],
+      "notes": "All six normalized to equal projected coverage so visual mass is balanced across the cell."
+    },
+    {
+      "experiment": "normalized",
+      "name": "normalized-red",
+      "label": "Red jelly bean \u2014 normalized",
+      "image": "normalized-red.png",
+      "camera": "closeup:red",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "red",
+      "variant": "arc-90",
+      "settings_lines": [
+        "Selected: arc-90",
+        "Optical coverage 19.9% \u2192 37.3%",
+        "Scale \u00d71.38 | target 38%"
+      ],
+      "notes": "All six normalized to equal projected coverage so visual mass is balanced across the cell."
+    },
+    {
+      "experiment": "normalized",
+      "name": "normalized-purple",
+      "label": "Purple flower cluster \u2014 normalized",
+      "image": "normalized-purple.png",
+      "camera": "closeup:purple",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "purple",
+      "variant": "lobes-0.12",
+      "settings_lines": [
+        "Selected: lobes-0.12",
+        "Optical coverage 37.5% \u2192 38.0%",
+        "Scale \u00d71.01 | target 38%"
+      ],
+      "notes": "All six normalized to equal projected coverage so visual mass is balanced across the cell."
+    },
+    {
+      "experiment": "normalized",
+      "name": "normalized-yellow",
+      "label": "Yellow lemon drop \u2014 normalized",
+      "image": "normalized-yellow.png",
+      "camera": "closeup:yellow",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "yellow",
+      "variant": "drop-plumper",
+      "settings_lines": [
+        "Selected: drop-plumper",
+        "Optical coverage 30.6% \u2192 37.9%",
+        "Scale \u00d71.11 | target 38%"
+      ],
+      "notes": "All six normalized to equal projected coverage so visual mass is balanced across the cell."
+    },
+    {
+      "experiment": "normalized",
+      "name": "normalized-lineup",
+      "label": "Normalized six-family geometry lineup",
+      "image": "normalized-lineup.png",
+      "camera": "lineup",
+      "resolution": [
+        1020,
+        360
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "all",
+      "variant": "selected-normalized",
+      "settings_lines": [
+        "green 3.4 | blue organic 2.35 | orange 1.50",
+        "red arc 90\u00b0 | purple lobes 0.12 | yellow plumper",
+        "All scaled to ~38% projected coverage"
+      ],
+      "notes": "Equal optical weight candidates under the fixed geometry-test shader and studio rig."
+    }
+  ]
+}

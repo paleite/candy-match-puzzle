@@ -17,7 +17,10 @@ The experiments follow the rendering study supplied on 2026-12-26. They test cam
 | [color-management-study.png](color-management-study.png) | Experiment E: Standard / AgX / Khronos PBR Neutral view transforms. |
 | [lookdev-experiments.json](lookdev-experiments.json) | Complete machine-readable settings, materials, light rig, shot labels and render metadata. |
 | [candy_lookdev.blend](candy_lookdev.blend) | Saved Blender 5.3 lookdev scene (six-family lineup, studio rig, production-start materials). |
-| [renders/](renders/) | Individual RGBA PNG renders and `metadata.json`; inspect diagnostic passes or re-render from here. |
+ | [renders/](renders/) | Individual RGBA PNG renders and `metadata.json`; inspect diagnostic passes or re-render from here. |
+ | [geometry/geometry-normalized-six.png](geometry/geometry-normalized-six.png) | Geometry-first result: selected revised forms normalized to ~38% optical coverage, compared with current production coverage. |
+ | [geometry/green-geometry.png](geometry/green-geometry.png), [blue](geometry/blue-geometry.png), [orange](geometry/orange-geometry.png), [red](geometry/red-geometry.png), [purple](geometry/purple-geometry.png), [yellow](geometry/yellow-geometry.png) | Per-family geometry ablation sheets: current-like form plus proposed topology/proportion variants under one fixed shader and studio rig. |
+ | [geometry/geometry-experiments.json](geometry/geometry-experiments.json), [geometry/current-optical-weight.json](geometry/current-optical-weight.json) | Complete geometry-shot settings, selected candidates, normalization factors and measured current alpha coverage. |
 
 ## Scene and rig
 
@@ -78,9 +81,35 @@ The baseline comparison sheet shows the gap clearly:
 ## Recommended next step before regenerating game assets
 
 1. Keep this experiment scene and baseline assets as the comparison gate.
-2. Choose a final hero geometry per candy family (clay/icon silhouette pass) and re-render Experiments B–D on those exact shapes.
-3. Add composited jelly test passes and a small-size readability sheet at 32/48/64 px.
-4. Only after material/lighting choices are accepted, add a deterministic Blender production exporter that renders 1024x1024 masters at 128 samples and downsamples to the existing 256x256 runtime inventory, with before/after sheets and checksums.
+2. Adopt or revise the geometry shortlist below before committing to a material/lighting production run; current Blender meshes were unavailable, so the geometry tests are representative reconstructions of the inspected silhouettes, not recovered source meshes.
+3. Re-render Experiments B–D on the accepted geometry and add composited jelly test passes plus a small-size readability sheet at 32/48/64 px.
+4. Only after geometry/material/lighting choices are accepted, add a deterministic Blender production exporter that renders 1024x1024 masters at 128 samples and downsamples to the existing 256x256 runtime inventory, with before/after sheets and checksums.
+
+## Geometry-first response (2026-12-26 follow-up)
+
+The follow-up critique that geometry needs investigation before lighting/material settings is relevant and largely supported by the actual six production textures. Measured from their alpha bounds:
+
+| Family | Current bbox | Aspect | Alpha coverage | Diagnosis |
+|---|---|---|---|---|
+| Green | 212×212 | 1.00 | **66.1%** | Round-square app-icon silhouette; straight sides and broad face read as a beveled cube. |
+| Blue | 212×212 | 1.00 | **53.4%** | Very circular and thin; central surface is uniform and reflections concentrate at the rim. |
+| Orange | 212×108 | 1.96 | **27.3%** | ~2:1 width/height feels like a flattened lentil/flying saucer. |
+| Red | 132×212 | 0.62 | **32.5%** | Kidney bend is deep enough to read as a chili/crescent. |
+| Purple | 212×206 | 1.03 | **49.7%** | Flower outline exists, but lobes merge and valleys are weak. |
+| Yellow | 178×212 | 0.84 | **43.1%** | Strongest balanced form; geometry is mostly good, reflections are the bigger issue. |
+
+`tools/blender/lookdev_geometry.py` holds the Cycles studio rig, fixed hard-candy shader parameters (roughness 0.21, coat 0.35/0.13, SSS 0.05, transmission 0.03), camera and base hue per family constant while only silhouette/topology changes. The selected shortlist:
+
+- **Green:** superellipsoid exponent **3.4** with 48% depth instead of a rounded cube; exponent 3.0 is slightly rounder, 4.0 starts to square off again. The 3.4 form gives continuous pillow curvature and a clear glossy body highlight.
+- **Blue:** organic superellipse **2.35** with 53% depth and `elev_power 0.78`; the shallow circular disc (current-like) looks flat, while cushion 2.65 starts reading as a rounded square. The organic 2.35 form adds visible thickness and breaks the perfectly circular outline without becoming a button.
+- **Orange:** aspect **1.50** (width held at 1.90 units, height raised) adds visual weight while keeping a lozenge identity; aspect 1.35 starts reading as a generic egg/jelly bean.
+- **Red:** **90° arc** kidney is fuller and still clearly a bean; 115° is too crescent-like and 45° loses the kidney character.
+- **Purple:** lobe amplitude **0.12** defines rounded flower valleys while staying confectionery; 0.20/0.28 become starfish-like and overly sharp.
+- **Yellow:** **plumper teardrop** is a small improvement; geometry was already strong, so lighting/material work (fewer isolated reflections) matters more here.
+
+**Optical-weight normalization:** all six selected forms were scaled to ~38% projected pixel coverage (red is 37.3% due to the camera margin; the rest are 37.9–38.1%). Current coverage ranges from 27.3% (orange) to 66.1% (green) — a 2.4× visual-mass disparity despite similar maximum dimensions. The normalized lineup with target 38% avoids clipping while balancing cell presence. This is a lookdev decision only; production textures are unchanged.
+
+**Agreement nuance:** the geometry critique is directionally right, especially for green and blue. The combined geometry+lighting evidence also supports the follow-up claim that multiple isolated reflections (red/orange/yellow) are a lighting/material issue rather than geometry: the geometry-only sheet uses the fixed three-light rig, and lighting is the next variable after the geometry shortlist is accepted.
 
 ## Reproduce
 
@@ -96,6 +125,12 @@ blender -b --python tools/blender/lookdev_experiments.py -- \
 # Compose the labeled contact sheets and copy metadata JSON:
 python3 tools/blender/build_lookdev_sheets.py \
   --renders docs/artwork/lookdev/renders --out docs/artwork/lookdev
+
+# Geometry-first variants, normalized six-family candidates and sheets:
+blender -b --python tools/blender/lookdev_geometry.py -- \
+  --out docs/artwork/lookdev/geometry/renders --samples 32
+python3 tools/blender/build_geometry_sheets.py \
+  --renders docs/artwork/lookdev/geometry/renders --out docs/artwork/lookdev/geometry
 ```
 
 The `.blend` is generated from `tools/blender/lookdev_experiments.py`; edit the script rather than only the binary so the scene stays reproducible.
@@ -105,4 +140,5 @@ The `.blend` is generated from `tools/blender/lookdev_experiments.py`; edit the 
 - The study's and these experiments' lighting/material values are proposed starting points; no King lighting coordinates, light count or shader values were recovered.
 - Cycles physical transmission is not equivalent to PixiJS alpha sprites; the jelly caveat is unresolved for production.
 - No runtime game code consumes these renders; the shipped artwork and asset manifest are unchanged.
-- The experiment geometry is deliberately simple representative lookdev geometry, not final production asset geometry.
+ - The experiment geometry is deliberately simple representative lookdev geometry, not final production asset geometry.
+ - The geometry-first study reconstructs silhouettes from the inspected textures; the actual source Blender meshes were not in the repository, so exact topology could not be compared or reused.

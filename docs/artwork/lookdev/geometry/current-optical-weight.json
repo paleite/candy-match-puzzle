@@ -1,0 +1,38 @@
+{
+  "green": {
+    "coverage": 0.6612701416015625,
+    "width": 212,
+    "height": 212,
+    "aspect": 1.0
+  },
+  "blue": {
+    "coverage": 0.534332275390625,
+    "width": 212,
+    "height": 212,
+    "aspect": 1.0
+  },
+  "orange": {
+    "coverage": 0.272735595703125,
+    "width": 212,
+    "height": 108,
+    "aspect": 1.96
+  },
+  "red": {
+    "coverage": 0.3251800537109375,
+    "width": 132,
+    "height": 212,
+    "aspect": 0.62
+  },
+  "purple": {
+    "coverage": 0.4973602294921875,
+    "width": 212,
+    "height": 206,
+    "aspect": 1.03
+  },
+  "yellow": {
+    "coverage": 0.4312286376953125,
+    "width": 178,
+    "height": 212,
+    "aspect": 0.84
+  }
+}
