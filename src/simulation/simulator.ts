@@ -1,6 +1,6 @@
 import { createGame, type Game, move, size } from '../domain/core'
 import { type OccupantReference, type SwapCommand, validateCommand } from '../domain/interaction'
-import { attemptResult, objectiveShortfall, objectiveState } from '../domain/scoring'
+import { attemptResult, objectiveShortfall, objectiveState, objectiveTotal } from '../domain/scoring'
 import { groups, type Special } from '../domain/specials'
 import type { Level } from '../levels/schema'
 
@@ -22,6 +22,10 @@ export type SimulationReport = Readonly<{
   meanStars: number
   meanShuffles: number
   meanObjectiveShortfall: number
+  /** Share of all objective units completed, averaged over runs (0..1). */
+  meanObjectiveCompletion: number
+  /** Average independent attempts per win including the winning attempt; null when no win was observed. */
+  meanAttemptsPerWin: number | null
 }>
 
 export type CalibrationReport = Readonly<{ calibration: SimulationReport; evaluation: SimulationReport }>
@@ -174,6 +178,7 @@ function runSplit(level: Level, split: SimulationSplit, runs: number): Simulatio
   let stars = 0
   let shuffles = 0
   let shortfall = 0
+  const total = objectiveTotal(level)
   for (let run = 0; run < runs; run++) {
     const outcome = runAttempt(level, seedForRun(level.seed, split, run))
     if (outcome.won) wins++
@@ -183,6 +188,7 @@ function runSplit(level: Level, split: SimulationSplit, runs: number): Simulatio
     shuffles += outcome.shuffles
     shortfall += outcome.objectiveShortfall
   }
+  const meanObjectiveShortfall = shortfall / runs
   return {
     split,
     runs,
@@ -192,7 +198,9 @@ function runSplit(level: Level, split: SimulationSplit, runs: number): Simulatio
     meanScore: score / runs,
     meanStars: stars / runs,
     meanShuffles: shuffles / runs,
-    meanObjectiveShortfall: shortfall / runs,
+    meanObjectiveShortfall,
+    meanObjectiveCompletion: total > 0 ? Math.max(0, Math.min(1, 1 - meanObjectiveShortfall / total)) : 1,
+    meanAttemptsPerWin: wins > 0 ? runs / wins : null,
   }
 }
 

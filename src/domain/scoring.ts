@@ -101,6 +101,12 @@ export function objectiveShortfall(objectives: ObjectiveState): number {
   return objectives.targetRemaining + objectives.jellyRemaining + objectives.frostingRemaining
 }
 
+export function objectiveTotal(level: Game['level']): number {
+  return level.targetCount
+    + level.jelly.reduce((total, layers) => total + layers, 0)
+    + level.frosting.reduce((total, layers) => total + layers, 0)
+}
+
 export function finalizeAttempt(game: Game, status: Exclude<Game['status'], 'playing'>): Game {
   if (game.status !== 'playing') return game
   const result: AttemptResult = {

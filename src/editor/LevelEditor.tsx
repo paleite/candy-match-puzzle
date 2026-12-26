@@ -4,7 +4,8 @@ import type { Color } from '../domain/core'
 import { GameScreen } from '../GameScreen'
 import { levels } from '../levels/campaign'
 import { ColorSchema, type Level } from '../levels/schema'
-import { type CalibrationReport, runCalibration, seedForRun } from '../simulation/simulator'
+import { analyzeLevelStructure } from '../simulation/difficulty'
+import { type CalibrationReport, runCalibration, seedForRun, type SimulationReport } from '../simulation/simulator'
 import {
   BOARD_CELLS,
   BOARD_SIZE,
@@ -89,6 +90,28 @@ function NumberField({ label, value, onCommit, revision, min, max, step = 1 }: N
   </label>
 }
 
+function attemptsPerSolveLabel(report: SimulationReport): string {
+  return report.meanAttemptsPerWin === null ? `No win in ${report.runs}` : report.meanAttemptsPerWin.toFixed(1)
+}
+
+function StructureSummary({ level }: Readonly<{ level: Level }>) {
+  const structure = analyzeLevelStructure(level)
+  const warnings: string[] = []
+  if (structure.components > 1) warnings.push(`Playable terrain has ${structure.components} disconnected components (smallest ${structure.smallestComponent} cells); swaps and matches cannot cross void.`)
+  if (structure.jellyCellsRequiringSpecials > 0) warnings.push(`${structure.jellyCellsRequiringSpecials} jelly cell(s) lie outside every normal 3-line and 2×2 square; clearing them requires specials or fish.`)
+  if (structure.frostingCellsRequiringSpecials > 0) warnings.push(`${structure.frostingCellsRequiringSpecials} frosting cell(s) are not next to any normal-match cell; clearing them requires specials or fish.`)
+  return <div className="editor-report">
+    <p>
+      {structure.playableCells} playable cells in {structure.components} component(s), {structure.colors} active colors, {structure.objectiveTotal} objective units ({structure.objectivePerMove.toFixed(2)} per move).
+    </p>
+    <p>
+      Normal-match geometry covers {structure.matchableCells}/{structure.playableCells} playable cells ({structure.lineMatchableCells} on 3+ lines, {structure.squareMatchableCells} on 2×2 squares). Jelly on 3-match lines: {structure.jellyCellsOnLines}/{structure.jellyCells}; jelly requiring specials: {structure.jellyCellsRequiringSpecials}.
+    </p>
+    {warnings.length > 0 && <ul>{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
+    <p>Structure checks are advisory: they ignore colour availability, and specials can reach cells without a normal match.</p>
+  </div>
+}
+
 function ReportTable({ stored, currentLevel }: Readonly<{ stored: StoredReport; currentLevel: Level }>) {
   const stale = stored.level !== currentLevel
   const splits = [stored.report.calibration, stored.report.evaluation]
@@ -100,10 +123,12 @@ function ReportTable({ stored, currentLevel }: Readonly<{ stored: StoredReport; 
           <th scope="col">Seed range</th>
           <th scope="col">Runs</th>
           <th scope="col">Win rate</th>
+          <th scope="col">Attempts / solve</th>
           <th scope="col">Mean moves used</th>
           <th scope="col">Mean score</th>
           <th scope="col">Mean stars</th>
           <th scope="col">Mean shuffles</th>
+          <th scope="col">Objective completion</th>
           <th scope="col">Mean objective shortfall</th>
         </tr>
       </thead>
@@ -112,15 +137,17 @@ function ReportTable({ stored, currentLevel }: Readonly<{ stored: StoredReport; 
           <th scope="row">{split.split === 'calibration' ? 'Calibration' : 'Evaluation'}</th>
           <td>{split.runs}</td>
           <td>{(split.winRate * 100).toFixed(1)}%</td>
+          <td>{attemptsPerSolveLabel(split)}</td>
           <td>{split.meanMovesUsed.toFixed(2)}</td>
           <td>{split.meanScore.toFixed(2)}</td>
           <td>{split.meanStars.toFixed(2)}</td>
           <td>{split.meanShuffles.toFixed(2)}</td>
+          <td>{(split.meanObjectiveCompletion * 100).toFixed(1)}%</td>
           <td>{split.meanObjectiveShortfall.toFixed(2)}</td>
         </tr>)}
       </tbody>
     </table>
-    <p>Results are advisory. Calibration never changes the level. Edit the level explicitly to apply tuning.</p>
+    <p>Attempts / solve is estimated as 1 / win rate for independent attempts; “No win” means the sample did not observe a solve. Results are advisory. Calibration never changes the level. Edit the level explicitly to apply tuning.</p>
   </div>
 }
 
@@ -246,6 +273,10 @@ export function LevelEditor() {
           >Remove</button>
         </li>)}
       </ul>
+    </section>
+    <section aria-label="Level structure">
+      <h2>Level structure</h2>
+      <StructureSummary level={state.level} />
     </section>
     <section aria-label="Simulation and calibration">
       <h2>Calibration</h2>
