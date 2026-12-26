@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620" role="img" aria-labelledby="title desc">
+  <title id="title">Presentation ownership, lossless event delivery and independent input flow</title>
+  <desc id="desc">Authoritative pointer input reads the current domain board and moving set. The machine validates commands against that authoritative state. Domain resolutions append sequenced presentation events to a cumulative log carried by XState snapshots. GameScreen passes the log and snapshot to PixiBoard and PresentationDriver. The driver consumes unseen sequence numbers in order, owns per-occupant GSAP animation handles, reconciles to the authoritative snapshot, and signals terminal presentation after pending work settles. Package 08 lifecycle calls suspend and resume on the active driver.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#525878"/>
+    </marker>
+    <style>
+      .box { fill: #eef0fa; stroke: #525878; stroke-width: 1.5; }
+      .boxHot { fill: #fff4d6; stroke: #806020; stroke-width: 1.5; }
+      .boxCool { fill: #e8f5ee; stroke: #2f6b4a; stroke-width: 1.5; }
+      .title { font: 700 20px sans-serif; fill: #1d2233; }
+      .sub { font: 13px sans-serif; fill: #444b5a; }
+      .head { font: 700 14px sans-serif; fill: #1d2233; }
+      .body { font: 13px sans-serif; fill: #2c3140; }
+      .small { font: 12px sans-serif; fill: #444b5a; }
+      .edge { stroke: #525878; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
+      .dash { stroke: #806020; stroke-width: 1.6; stroke-dasharray: 6 5; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect width="960" height="620" fill="#fafafa"/>
+  <text x="24" y="32" class="title">Presentation ownership, lossless event delivery and independent input</text>
+  <text x="24" y="52" class="sub">Cumulative after packages 01 (DamageEffect) and 02 (match waves). Arrows show delivery and control dependencies.</text>
+
+  <!-- Row 1: input to domain -->
+  <rect class="boxHot" x="20" y="76" width="256" height="94" rx="8"/>
+  <text x="34" y="98" class="head">PixiBoard pointer input</text>
+  <text x="34" y="118" class="body">referenceAt(index) reads</text>
+  <text x="34" y="136" class="body">authoritative game.board + moving</text>
+  <text x="34" y="154" class="body">No timeline or sprite-position gate</text>
+
+  <rect class="box" x="332" y="76" width="256" height="94" rx="8"/>
+  <text x="346" y="98" class="head">XState gameMachine</text>
+  <text x="346" y="118" class="body">PRESS / SWAP events</text>
+  <text x="346" y="136" class="body">selectable() checks current board, id,</text>
+  <text x="346" y="154" class="body">moving, armed, overlay, status</text>
+
+  <rect class="boxCool" x="644" y="76" width="296" height="94" rx="8"/>
+  <text x="658" y="98" class="head">Domain Resolution + scheduler</text>
+  <text x="658" y="118" class="body">advanceResolution applies rules</text>
+  <text x="658" y="136" class="body">emitPresentation appends payloads</text>
+  <text x="658" y="154" class="body">with { sequence, tick } per event</text>
+
+  <!-- Row 1 arrows -->
+  <path class="edge" d="M276 123 L326 123"/>
+  <path class="edge" d="M588 123 L638 123"/>
+
+  <!-- Row 2: snapshot and log -->
+  <rect class="boxCool" x="644" y="218" width="296" height="88" rx="8"/>
+  <text x="658" y="240" class="head">Cumulative PresentationLog</text>
+  <text x="658" y="260" class="body">Stored in Resolution and XState snapshot</text>
+  <text x="658" y="278" class="body">Never reset during an attempt</text>
+  <text x="658" y="296" class="body">Reset only by createResolution on restart</text>
+
+  <rect class="box" x="332" y="218" width="256" height="88" rx="8"/>
+  <text x="346" y="240" class="head">GameScreen</text>
+  <text x="346" y="260" class="body">Passes log, attempt generation, snapshot</text>
+  <text x="346" y="278" class="body">to PixiBoard on every render</text>
+  <text x="346" y="296" class="body">Gates win/loss overlay on signal</text>
+
+  <path class="edge" d="M644 262 L594 262"/>
+  <path class="edge" d="M792 162 L792 212"/>
+
+  <!-- Driver box -->
+  <rect class="box" x="20" y="356" width="540" height="184" rx="8"/>
+  <text x="36" y="380" class="head">PresentationDriver (src/presentation/driver.ts)</text>
+  <text x="36" y="402" class="body">1. Compare attempt generation. Reset cursor, operations, effects, terminal flag.</text>
+  <text x="36" y="422" class="body">2. Consume log events with sequence &gt; consumedSequence in exact order.</text>
+  <text x="36" y="442" class="body">3. Own one active GSAP handle per occupant id. New event cancels prior handle.</text>
+  <text x="36" y="462" class="body">4. Reconcile to latest authoritative snapshot. Stale operations are cancelled.</text>
+  <text x="36" y="482" class="body">5. Signal terminalPresented when log is consumed and handles settle.</text>
+  <text x="36" y="502" class="body">6. suspend() pauses handles. resume() cancels stale work and snaps reconcile.</text>
+  <text x="36" y="526" class="small">Occupant ids are sprite identity. Cell indices are positions only.</text>
+
+  <!-- Scene box -->
+  <rect class="box" x="644" y="356" width="296" height="184" rx="8"/>
+  <text x="658" y="380" class="head">PixiBoard host scene</text>
+  <text x="658" y="402" class="body">Retained Graphics keyed by occupant id</text>
+  <text x="658" y="422" class="body">reconcile(): sprites, appearance,</text>
+  <text x="658" y="440" class="body">background, blockers, selection</text>
+  <text x="658" y="460" class="body">animateSwap / animateOccupant</text>
+  <text x="658" y="478" class="body">showEffect returns AnimationHandle</text>
+  <text x="658" y="498" class="body">cancel() kills only that handle</text>
+  <text x="658" y="524" class="small">No animation callback advances domain time.</text>
+
+  <path class="edge" d="M460 306 L460 350"/>
+  <path class="edge" d="M560 448 L638 448"/>
+
+  <!-- Lifecycle -->
+  <rect class="boxHot" x="20" y="562" width="920" height="44" rx="8"/>
+  <text x="36" y="589" class="head">Package 08 lifecycle</text>
+  <text x="172" y="589" class="body">suspendActivePresentation() and resumeActivePresentation() act on the registered PresentationDriver. suspend() is idempotent. resume() is idempotent.</text>
+
+  <!-- Independent input callout -->
+  <path class="dash" d="M20 123 L12 123 L12 448 L14 448"/>
+  <text x="26" y="338" class="small">Input never waits for animation or swap timelines</text>
+
+  <!-- Legend -->
+  <text x="644" y="60" class="small">Blue: authoritative state  |  Yellow: input and lifecycle  |  Green: domain output and log</text>
+</svg>
