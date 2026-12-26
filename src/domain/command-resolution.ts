@@ -6,7 +6,7 @@ import { type Effect, executeEffects } from './execute-effects'
 import type { SwapCommand } from './interaction'
 import { resolveMatches } from './match-resolution'
 import { startWave, storeWave } from './match-wave'
-import type { Resolution } from './resolution'
+import { emitPresentation, type Resolution } from './resolution'
 import { specialCells } from './special-effects'
 
 /** Called only after identity and eligibility validation. */
@@ -47,7 +47,9 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   const damage = executeEffects(game, effects, started.wave)
   let next = recordDamage(started.state, damage.game, started.state.activeCauses)
   next = storeWave(next, damage.wave)
-  next = { ...next, presentation: [...next.presentation, ...damage.presentation], moving: new Set([...next.moving].filter(id => !damage.removedIds.has(id))), queue: schedule(next.queue, next.queue.tick, 'match', { kind: 'match', preferredAnchors: [second, first] }) }
+  const moving = new Set([...next.moving].filter(id => !damage.removedIds.has(id)))
+  next = emitPresentation({ ...next, moving }, ...damage.presentation)
+  next = { ...next, queue: schedule(next.queue, next.queue.tick, 'match', { kind: 'match', preferredAnchors: [second, first] }) }
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
   for (const effect of [...delayed, ...damage.delayed]) if (!damage.removedIds.has(effect.occupantId)) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, started.wave.id)
   return next

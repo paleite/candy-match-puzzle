@@ -1,9 +1,9 @@
 import { type Causes, mergeCauses } from './causality'
 import type { Game } from './core'
 import { advance, emptyQueue, type EventQueue, schedule } from './event-queue'
-import type { DamagePresentationEvent } from './execute-effects'
 import { type SwapCommand, validateCommand } from './interaction'
 import { activateStoredWave, emptyWaveState, type WaveState } from './match-wave'
+import { appendPresentation, emptyPresentationLog, type PresentationLog, type PresentationPayload } from './presentation'
 import { applyTransport, planTransport } from './transport'
 
 export type ResolutionEvent =
@@ -13,13 +13,16 @@ export type ResolutionEvent =
   | { kind: 'match'; preferredAnchors?: readonly number[] }
   | { kind: 'transport' }
   | { kind: 'terminal' }
-export type PresentationEvent = Readonly<{ kind: 'swap'; command: SwapCommand; accepted: boolean; board: Game['board'] }> | DamagePresentationEvent
-export type Resolution = Readonly<{ game: Game; moving: ReadonlySet<number>; queue: EventQueue<ResolutionEvent>; chocolateCommands: readonly (boolean | null)[]; cellCauses: ReadonlyMap<number, Causes>; activeCauses: Causes; presentation: readonly PresentationEvent[]; wave: WaveState }>
+export type Resolution = Readonly<{ game: Game; moving: ReadonlySet<number>; queue: EventQueue<ResolutionEvent>; chocolateCommands: readonly (boolean | null)[]; cellCauses: ReadonlyMap<number, Causes>; activeCauses: Causes; presentation: PresentationLog; wave: WaveState }>
 export function createResolution(game: Game): Resolution {
-  return { game, moving: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], presentation: [], wave: emptyWaveState() }
+  return { game, moving: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], presentation: emptyPresentationLog(), wave: emptyWaveState() }
 }
 export function enqueueCommand(state: Resolution, command: SwapCommand): Resolution {
   return { ...state, queue: schedule(state.queue, state.queue.tick, 'input', { kind: 'input', command }) }
+}
+export function emitPresentation(state: Resolution, ...payloads: readonly PresentationPayload[]): Resolution {
+  if (!payloads.length) return state
+  return { ...state, presentation: appendPresentation(state.presentation, state.queue.tick, payloads) }
 }
 /** Hooks must resolve only the current phase, never a complete turn. */
 export type ResolutionRules = {
@@ -31,14 +34,13 @@ export type ResolutionRules = {
   terminal: (state: Resolution) => Resolution
 }
 export function advanceResolution(initial: Resolution, tick: number, rules: ResolutionRules): Resolution {
-  const initialState: Resolution = { ...initial, presentation: [] }
-  const result = advance(initialState, initial.queue, tick, (previous, queue, event) => {
+  const result = advance(initial, initial.queue, tick, (previous, queue, event) => {
     let state: Resolution = { ...previous, queue, activeCauses: [] }
     const payload = event.payload
     switch (payload.kind) {
       case 'input': {
         const accepted = validateCommand(state.game, state.moving, payload.command, 8)
-        if (state.game.status === 'playing' && payload.command.first.index !== payload.command.second.index && state.game.board[payload.command.first.index]?.id === payload.command.first.id && state.game.board[payload.command.second.index]?.id === payload.command.second.id) state = { ...state, presentation: [...state.presentation, { kind: 'swap', command: payload.command, accepted, board: state.game.board }] }
+        if (state.game.status === 'playing' && payload.command.first.index !== payload.command.second.index && state.game.board[payload.command.first.index]?.id === payload.command.first.id && state.game.board[payload.command.second.index]?.id === payload.command.second.id) state = emitPresentation(state, { kind: 'swap', command: payload.command, accepted })
         if (accepted) state = rules.accept({ ...state, chocolateCommands: [...state.chocolateCommands, false], activeCauses: [state.chocolateCommands.length] }, payload.command)
         break
       }

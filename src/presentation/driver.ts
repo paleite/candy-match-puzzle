@@ -1,0 +1,258 @@
+import type { Game } from '../domain/core'
+import type { OccupantReference } from '../domain/interaction'
+import type { PresentationEffectEvent, PresentationEvent, PresentationLog, PresentationSwapEvent } from '../domain/presentation'
+
+export type PresentationSnapshot = Readonly<{
+  game: Game
+  moving: ReadonlySet<number>
+  selected: OccupantReference | null
+}>
+
+export type PresentationUpdate = Readonly<{
+  generation: number
+  log: PresentationLog
+  snapshot: PresentationSnapshot
+}>
+
+export type AnimationHandle = Readonly<{
+  pause: () => void
+  resume: () => void
+  cancel: () => void
+}>
+
+export type PresentationHost = Readonly<{
+  reconcile: (snapshot: PresentationSnapshot) => void
+  snapOccupant: (occupantId: number, cell: number) => void
+  animateOccupant: (occupantId: number, cell: number, duration: number, onComplete: () => void) => AnimationHandle | null
+  animateSwap: (event: PresentationSwapEvent, onComplete: () => void) => AnimationHandle | null
+  showEffect: (event: PresentationEffectEvent, onComplete: () => void) => AnimationHandle | null
+  terminalPresented: (generation: number, status: Game['status']) => void
+}>
+
+type OwnedOperation = {
+  handle: AnimationHandle
+  destinations: ReadonlyMap<number, number>
+  active: boolean
+}
+
+const moveDuration = 0.14
+
+export class PresentationDriver {
+  private readonly host: PresentationHost
+  private readonly motionQuery: MediaQueryList | null
+  private readonly motionListener = (event: MediaQueryListEvent) => { this.setReducedMotion(event.matches) }
+  private generation = -1
+  private log: PresentationLog = { nextSequence: 0, events: [] }
+  private snapshot: PresentationSnapshot | null = null
+  private consumedSequence = -1
+  private suspended = false
+  private disposed = false
+  private pending: PresentationUpdate | null = null
+  private operations = new Map<number, OwnedOperation>()
+  private effects = new Set<AnimationHandle>()
+  private terminal: Readonly<{ generation: number; status: Game['status'] }> | null = null
+  private reducedMotion: boolean
+
+  constructor(host: PresentationHost) {
+    this.host = host
+    this.motionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
+    this.reducedMotion = this.motionQuery?.matches ?? false
+    this.motionQuery?.addEventListener('change', this.motionListener)
+  }
+
+  update(update: PresentationUpdate): void {
+    if (this.disposed) return
+    if (update.generation !== this.generation) {
+      this.cancelAll()
+      this.generation = update.generation
+      this.consumedSequence = -1
+      this.terminal = null
+      this.pending = null
+    } else if (update.log.nextSequence < this.log.nextSequence) {
+      throw new Error('Presentation log regressed within attempt')
+    }
+    this.log = update.log
+    this.snapshot = update.snapshot
+    if (this.suspended) {
+      this.pending = update
+      return
+    }
+    this.apply()
+  }
+
+  suspend(): void {
+    if (this.disposed || this.suspended) return
+    this.suspended = true
+    for (const operation of new Set(this.operations.values())) operation.handle.pause()
+    for (const handle of this.effects) handle.pause()
+  }
+
+  resume(): void {
+    if (this.disposed || !this.suspended) return
+    this.suspended = false
+    this.cancelAll()
+    this.reconcile('snap')
+    const pending = this.pending
+    this.pending = null
+    if (pending) this.apply()
+    else this.maybePresentTerminal()
+  }
+
+  isSuspended(): boolean {
+    return this.suspended
+  }
+
+  dispose(): void {
+    if (this.disposed) return
+    this.disposed = true
+    this.cancelAll()
+    this.pending = null
+    this.motionQuery?.removeEventListener('change', this.motionListener)
+  }
+
+  private apply(): void {
+    const events = this.log.events
+    if (events.length !== this.log.nextSequence) throw new Error('Presentation log length does not match nextSequence')
+    const start = this.consumedSequence + 1
+    for (let index = start; index < events.length; index++) {
+      const event = events[index]
+      if (!event || event.sequence !== index) throw new Error('Presentation sequence gap')
+      this.consumedSequence = event.sequence
+      if (!this.reducedMotion) this.present(event)
+    }
+    this.reconcile(this.reducedMotion ? 'snap' : 'animate')
+    this.maybePresentTerminal()
+  }
+
+  private present(event: PresentationEvent): void {
+    if (event.kind === 'swap') {
+      this.presentSwap(event)
+      return
+    }
+    this.presentEffect(event)
+  }
+
+  private presentSwap(event: PresentationSwapEvent): void {
+    const first = event.command.first
+    const second = event.command.second
+    this.cancelOccupant(first.id)
+    this.cancelOccupant(second.id)
+    const destinations = new Map<number, number>([
+      [first.id, event.accepted ? second.index : first.index],
+      [second.id, event.accepted ? first.index : second.index],
+    ])
+    this.startOperation(destinations, onComplete => this.host.animateSwap(event, onComplete))
+  }
+
+  private presentEffect(event: PresentationEffectEvent): void {
+    let handle: AnimationHandle | null = null
+    handle = this.host.showEffect(event, () => {
+      if (handle) this.effects.delete(handle)
+      if (this.disposed || this.suspended) return
+      this.maybePresentTerminal()
+    })
+    if (handle) this.effects.add(handle)
+  }
+
+  private startOperation(destinations: ReadonlyMap<number, number>, animate: (onComplete: () => void) => AnimationHandle | null): void {
+    let operation: OwnedOperation | null = null
+    const handle = animate(() => {
+      if (!operation || !operation.active) return
+      operation.active = false
+      for (const occupantId of operation.destinations.keys()) {
+        if (this.operations.get(occupantId) === operation) this.operations.delete(occupantId)
+      }
+      if (this.disposed || this.suspended) return
+      this.reconcile(this.reducedMotion ? 'snap' : 'animate')
+      this.maybePresentTerminal()
+    })
+    if (!handle) return
+    operation = { handle, destinations, active: true }
+    for (const occupantId of destinations.keys()) this.operations.set(occupantId, operation)
+  }
+
+  private reconcile(mode: 'animate' | 'snap'): void {
+    const snapshot = this.snapshot
+    if (!snapshot) return
+    const cells = new Map<number, number>()
+    for (const [cell, occupant] of snapshot.game.board.entries()) if (occupant) cells.set(occupant.id, cell)
+    for (const operation of new Set(this.operations.values())) {
+      let stale = false
+      for (const [occupantId, cell] of operation.destinations) {
+        if (cells.get(occupantId) !== cell) {
+          stale = true
+          break
+        }
+      }
+      if (stale) this.cancelOperation(operation)
+    }
+    this.host.reconcile(snapshot)
+    if (mode === 'snap' || this.reducedMotion) {
+      this.cancelAll()
+      for (const [occupantId, cell] of cells) this.host.snapOccupant(occupantId, cell)
+      return
+    }
+    for (const [occupantId, cell] of cells) {
+      if (this.operations.has(occupantId)) continue
+      this.startOperation(new Map([[occupantId, cell]]), onComplete => this.host.animateOccupant(occupantId, cell, moveDuration, onComplete))
+    }
+  }
+
+  private maybePresentTerminal(): void {
+    const snapshot = this.snapshot
+    if (!snapshot || snapshot.game.status === 'playing') return
+    if (this.suspended || this.disposed) return
+    if (this.operations.size > 0 || this.effects.size > 0) return
+    if (this.terminal?.generation === this.generation && this.terminal.status === snapshot.game.status) return
+    this.terminal = { generation: this.generation, status: snapshot.game.status }
+    this.host.terminalPresented(this.generation, snapshot.game.status)
+  }
+
+  private cancelOccupant(occupantId: number): void {
+    const operation = this.operations.get(occupantId)
+    if (operation) this.cancelOperation(operation)
+  }
+
+  private cancelOperation(operation: OwnedOperation): void {
+    if (!operation.active) return
+    operation.active = false
+    operation.handle.cancel()
+    for (const occupantId of operation.destinations.keys()) {
+      if (this.operations.get(occupantId) === operation) this.operations.delete(occupantId)
+    }
+  }
+
+  private cancelAll(): void {
+    for (const operation of new Set(this.operations.values())) this.cancelOperation(operation)
+    for (const handle of this.effects) handle.cancel()
+    this.effects.clear()
+  }
+
+  private setReducedMotion(reduced: boolean): void {
+    if (this.disposed || this.reducedMotion === reduced) return
+    this.reducedMotion = reduced
+    if (!reduced) return
+    this.cancelAll()
+    if (this.suspended) return
+    this.reconcile('snap')
+    this.maybePresentTerminal()
+  }
+}
+
+let activeDriver: PresentationDriver | null = null
+
+export function setActivePresentationDriver(driver: PresentationDriver | null): void {
+  activeDriver = driver
+}
+
+export function getActivePresentationDriver(): PresentationDriver | null {
+  return activeDriver
+}
+
+export function suspendActivePresentation(): void {
+  activeDriver?.suspend()
+}
+
+export function resumeActivePresentation(): void {
+  activeDriver?.resume()
+}

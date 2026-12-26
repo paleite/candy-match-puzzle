@@ -4,7 +4,7 @@ import { scheduleWrappedEffect } from './delayed-effects'
 import { schedule } from './event-queue'
 import { executeEffects } from './execute-effects'
 import { chooseCreationAnchor, startWave, storeWave } from './match-wave'
-import type { Resolution } from './resolution'
+import { emitPresentation, type Resolution } from './resolution'
 import { matchDamageEffect } from './special-effects'
 import { groups } from './specials'
 
@@ -31,7 +31,8 @@ export function resolveMatches(state: Resolution, preferredAnchors: readonly num
     wave = damage.wave
     next = recordDamage(next, damage.game, causes)
     next = storeWave(next, wave)
-    next = { ...next, activeCauses: causes, presentation: [...next.presentation, ...damage.presentation], moving: new Set([...next.moving].filter(id => !damage.removedIds.has(id))) }
+    const moving = new Set([...next.moving].filter(id => !damage.removedIds.has(id)))
+    next = emitPresentation({ ...next, activeCauses: causes, moving }, ...damage.presentation)
     for (const effect of damage.delayed) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, wave.id)
   }
   const board = next.game.board.map((occupant, index) => occupant ?? creations.get(index) ?? null)

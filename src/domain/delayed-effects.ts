@@ -3,7 +3,7 @@ import { areaCells } from './effects'
 import { schedule } from './event-queue'
 import { executeEffects } from './execute-effects'
 import { activeWave, storeWave } from './match-wave'
-import type { Resolution } from './resolution'
+import { emitPresentation, type Resolution } from './resolution'
 
 export function scheduleWrappedEffect(state: Resolution, occupantId: number, radius: number, delayTicks: number, waveId: number): Resolution {
   return { ...state, queue: schedule(state.queue, state.queue.tick + delayTicks, 'effect', { kind: 'effect', occupantId, radius, causes: state.activeCauses, waveId }) }
@@ -18,7 +18,9 @@ export function resolveWrappedEffect(state: Resolution, occupantId: number, radi
   const executed = executeEffects(game, [{ cells: areaCells(8, anchor, radius).filter(index => state.game.level.topology.playable[index]) }], wave)
   let next = recordDamage(state, executed.game, state.activeCauses)
   next = storeWave(next, executed.wave)
-  next = { ...next, presentation: [...next.presentation, { kind: 'special', special: 'wrapped', anchor }, ...executed.presentation], moving: new Set([...next.moving].filter(id => !executed.removedIds.has(id))), queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
+  const moving = new Set([...next.moving].filter(id => !executed.removedIds.has(id)))
+  next = emitPresentation({ ...next, moving }, { kind: 'special', special: 'wrapped', anchor }, ...executed.presentation)
+  next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
   for (const effect of executed.delayed) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, wave.id)
   return next
 }
