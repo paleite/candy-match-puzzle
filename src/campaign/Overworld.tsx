@@ -1,26 +1,62 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
+import type { BoosterId } from '../domain/boosters'
 import type { AttemptResult } from '../domain/scoring'
 import { GameScreen } from '../GameScreen'
-import { type Level,levels } from '../levels/schema'
-import { completeLevel, loadProgress, saveProgress } from './progress'
+import { type Level, levels } from '../levels/schema'
+import { consumeBooster, loadProgress, type Progress, recordAttempt, saveProgress } from './progress'
+
 export function Overworld() {
-  const [progress, setProgress] = useState(loadProgress)
+  const [initial] = useState(loadProgress)
+  const [progress, setProgress] = useState(initial.progress)
+  const [storageFailed, setStorageFailed] = useState(initial.storageFailed)
+  const progressRef = useRef(progress)
   const [selected, setSelected] = useState<Level | null>(null)
-  const [storageFailed, setStorageFailed] = useState(false)
-  const onWin = useCallback((result: AttemptResult) => {
-    const next = completeLevel(progress, result.levelId)
-    if (next === progress) return
+
+  useEffect(() => {
+    if (!initial.migrated) return
+    const failed = !saveProgress(initial.progress)
+    if (failed) queueMicrotask(() => setStorageFailed(true))
+  }, [initial])
+
+  const commit = useCallback((next: Progress) => {
+    if (next === progressRef.current) return
+    progressRef.current = next
     setProgress(next)
     setStorageFailed(!saveProgress(next))
-  }, [progress])
+  }, [])
+
+  const onWin = useCallback((result: AttemptResult) => {
+    commit(recordAttempt(progressRef.current, result))
+  }, [commit])
+
+  const onBoosterUsed = useCallback((booster: BoosterId) => {
+    commit(consumeBooster(progressRef.current, booster))
+  }, [commit])
+
   const nextLevel = selected ? levels[levels.findIndex(level => level.id === selected.id) + 1] : undefined
-  if (selected) return <GameScreen key={selected.id} level={selected} onWin={onWin} onExit={() => setSelected(null)} onNext={nextLevel ? () => setSelected(nextLevel) : undefined} />
+  if (selected) {
+    return <GameScreen
+      key={selected.id}
+      level={selected}
+      boosters={progress.boosters}
+      onWin={onWin}
+      onBoosterUsed={onBoosterUsed}
+      onExit={() => setSelected(null)}
+      onNext={nextLevel ? () => setSelected(nextLevel) : undefined}
+    />
+  }
   return <main className="game">
     <h1>Candy Match</h1>
     <p>Reward points: {progress.rewardPoints}</p>
-    {storageFailed && <p role="alert">Progress could not be saved.</p>}
-    {levels.map((level, index) => <p key={level.id}><button disabled={index > 0 && !progress.completed.includes(levels[index - 1]?.id ?? '')} onClick={() => setSelected(level)}>{level.title}{progress.completed.includes(level.id) ? ' — Completed' : ''}</button></p>)}
+    <p>Boosters: hammer {progress.boosters.hammer} | shuffle {progress.boosters.shuffle} | extra moves {progress.boosters.extraMoves}</p>
+    {storageFailed && <p role="alert">Progress could not be stored. This session keeps progress in memory.</p>}
+    {levels.map((level, index) => {
+      const entry = progress.levels[level.id]
+      const previous = levels[index - 1]
+      const unlocked = index === 0 || (previous !== undefined && progress.levels[previous.id]?.completed === true)
+      return <p key={level.id}><button disabled={!unlocked} onClick={() => setSelected(level)}>{level.title}{entry?.completed ? ` — Completed | Best ${entry.bestScore} | Stars ${entry.bestStars}/3` : ''}</button></p>
+    })}
     <a href="?evidence">Mechanical evidence workbench</a>
   </main>
 }
