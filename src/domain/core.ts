@@ -15,11 +15,11 @@ export type Candy = { id: number; color: Color } & (
   | { special?: undefined; licorice?: undefined; armed: true }
 )
 export type Board = readonly (Candy | null)[]
-export type Game = { board: Board; level: Level; jelly: readonly number[]; frosting: readonly number[]; chocolate: readonly boolean[]; overlay: readonly number[]; seed: number; nextId: number; moves: number; remaining: number; score: number; result: AttemptResult | null; status: 'playing' | 'won' | 'lost' | 'failed' }
+export type Game = { board: Board; level: Level; jelly: readonly number[]; frosting: readonly number[]; chocolate: readonly boolean[]; overlay: readonly number[]; seed: number; nextId: number; moves: number; remaining: number; score: number; result: AttemptResult | null; shuffles: number; status: 'playing' | 'won' | 'lost' | 'failed' }
 export type MoveResult = { game: Game; frames: Board[] }
 export function matches(board: Board): Set<number> { return new Set(groups(board, size).flatMap(group => group.cells)) }
 export function createGame(seed: number, level: Level = levels[0]!): Game {
-  let game: Game = { board: Array<Candy | null>(64).fill(null), level, jelly: [...level.jelly], frosting: [...level.frosting], chocolate: [...level.chocolate], overlay: [...level.overlay], seed: seed >>> 0, nextId: 1, moves: level.moves, remaining: level.targetCount, score: 0, result: null, status: 'playing' }
+  let game: Game = { board: Array<Candy | null>(64).fill(null), level, jelly: [...level.jelly], frosting: [...level.frosting], chocolate: [...level.chocolate], overlay: [...level.overlay], seed: seed >>> 0, nextId: 1, moves: level.moves, remaining: level.targetCount, score: 0, result: null, shuffles: 0, status: 'playing' }
   for (let attempt = 0; attempt < 100; attempt++) {
     game = { ...game, board: Array<Candy | null>(64).fill(null) }
     for (let pass = 0; pass < 4096; pass++) {

@@ -24,10 +24,12 @@ export const LevelSchema = z.object({
   weights: z.tuple([z.number().positive(), z.number().positive(), z.number().positive(), z.number().positive(), z.number().positive(), z.number().positive()]),
   seed: z.number().int().min(0).max(4294967295),
 }).strict().superRefine((level, context) => {
-  if (level.chocolate.some((present, index) => present && (!level.topology.playable[index] || level.frosting[index] || level.overlay[index]))) context.addIssue({ code: 'custom', message: 'Chocolate requires unobstructed playable terrain' })
-  if (level.licorice.some((present, index) => present && (!level.topology.playable[index] || level.frosting[index] || level.chocolate[index] || level.overlay[index]))) context.addIssue({ code: 'custom', message: 'Licorice requires unobstructed playable terrain' })
-  if (!level.targetCount && !level.jelly.some(Boolean) && !level.frosting.some(Boolean)) context.addIssue({ code: 'custom', message: 'Level requires an objective' })
-  if ([level.jelly, level.frosting, level.overlay].some(layer => layer.some((layers, index) => layers > 0 && !level.topology.playable[index]))) context.addIssue({ code: 'custom', message: 'Jelly requires playable terrain' })
+  if (level.chocolate.some((present, index) => present && (!level.topology.playable[index] || level.frosting[index] || level.overlay[index]))) context.addIssue({ code: 'custom', path: ['chocolate'], message: 'Chocolate requires unobstructed playable terrain' })
+  if (level.licorice.some((present, index) => present && (!level.topology.playable[index] || level.frosting[index] || level.chocolate[index] || level.overlay[index]))) context.addIssue({ code: 'custom', path: ['licorice'], message: 'Licorice requires unobstructed playable terrain' })
+  if (!level.targetCount && !level.jelly.some(Boolean) && !level.frosting.some(Boolean)) context.addIssue({ code: 'custom', path: ['targetCount'], message: 'Level requires an objective' })
+  if (level.jelly.some((layers, index) => layers > 0 && !level.topology.playable[index])) context.addIssue({ code: 'custom', path: ['jelly'], message: 'Jelly requires playable terrain' })
+  if (level.frosting.some((layers, index) => layers > 0 && !level.topology.playable[index])) context.addIssue({ code: 'custom', path: ['frosting'], message: 'Frosting requires playable terrain' })
+  if (level.overlay.some((layers, index) => layers > 0 && !level.topology.playable[index])) context.addIssue({ code: 'custom', path: ['overlay'], message: 'Overlay requires playable terrain' })
 })
 export type Level = z.infer<typeof LevelSchema>
 export const levels: readonly Level[] = Array.from({ length: 10 }, (_, index) => {

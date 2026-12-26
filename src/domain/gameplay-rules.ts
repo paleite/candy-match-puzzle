@@ -69,7 +69,7 @@ function evaluateTerminal(state: Resolution): Resolution {
       board[second] = occupant
     }
     const candidate = { ...game, board, seed }
-    if (!groups(board, 8).length && hasLegalCommand(candidate)) return { ...state, game: candidate }
+    if (!groups(board, 8).length && hasLegalCommand(candidate)) return { ...state, game: { ...candidate, shuffles: game.shuffles + 1 } }
   }
   return { ...state, game: finalizeAttempt({ ...game, seed }, 'failed') }
 }
