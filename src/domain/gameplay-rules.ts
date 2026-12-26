@@ -1,24 +1,14 @@
 import { acceptCommand } from './command-resolution'
-import type { Game } from './core'
 import { resolveWrappedEffect } from './delayed-effects'
-import { validateCommand } from './interaction'
 import { resolveMatches } from './match-resolution'
+import { clearWaves } from './match-wave'
 import { nextRandom } from './random'
 import type { Resolution, ResolutionRules } from './resolution'
+import { finalizeAttempt, objectivesComplete,objectiveState } from './scoring'
+import { hasLegalCommand, shuffleEligible } from './shuffle'
 import { spawnDispensers } from './spawn'
-import { groups } from './specials'
 
-export function hasLegalCommand(game: Game): boolean {
-  const moving = new Set<number>()
-  return game.board.some((occupant, index) => {
-    if (!occupant) return false
-    const first = { index, id: occupant.id }
-    return [index, index + 1, index + 8].some(target => {
-      const other = game.board[target]
-      return !!other && validateCommand(game, moving, { first, second: { index: target, id: other.id } }, 8)
-    })
-  })
-}
+export { hasLegalCommand }
 
 function completeCommands(state: Resolution): Resolution {
   let game = state.game
@@ -49,27 +39,14 @@ function completeCommands(state: Resolution): Resolution {
 function evaluateTerminal(state: Resolution): Resolution {
   state = completeCommands(state)
   const game = state.game
-  state = { ...state, chocolateCommands: [], cellCauses: new Map(), activeCauses: [] }
+  state = clearWaves({ ...state, chocolateCommands: [], cellCauses: new Map(), activeCauses: [] })
   if (game.status !== 'playing') return state
-  if (game.remaining === 0 && !game.jelly.some(Boolean) && !game.frosting.some(Boolean)) return { ...state, game: { ...game, status: 'won' } }
-  if (game.moves <= 0) return { ...state, game: { ...game, status: 'lost' } }
+  if (objectivesComplete(objectiveState(game))) return { ...state, game: finalizeAttempt(game, 'won') }
+  if (game.moves <= 0) return { ...state, game: finalizeAttempt(game, 'lost') }
   if (hasLegalCommand(game)) return state
-  const eligible = game.board.flatMap((occupant, index) => occupant && !occupant.armed && !occupant.special && !occupant.licorice && !game.overlay[index] ? [index] : [])
-  let seed = game.seed
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const board = [...game.board]
-    for (let position = eligible.length - 1; position > 0; position--) {
-      const [value, nextSeed] = nextRandom(seed)
-      seed = nextSeed
-      const first = eligible[position]!, second = eligible[Math.floor(value * (position + 1))]!
-      const occupant = board[first] ?? null
-      board[first] = board[second] ?? null
-      board[second] = occupant
-    }
-    const candidate = { ...game, board, seed }
-    if (!groups(board, 8).length && hasLegalCommand(candidate)) return { ...state, game: candidate }
-  }
-  return { ...state, game: { ...game, seed, status: 'failed' } }
+  const shuffled = shuffleEligible(game)
+  if (shuffled.game) return { ...state, game: { ...shuffled.game, shuffles: game.shuffles + 1 } }
+  return { ...state, game: finalizeAttempt({ ...game, seed: shuffled.seed }, 'failed') }
 }
 
 export const gameplayRules: ResolutionRules = {

@@ -1,25 +1,279 @@
-import { useState } from 'react'
+import { useCallback, useReducer, useState } from 'react'
 
+import type { Color } from '../domain/core'
 import { GameScreen } from '../GameScreen'
-import { type Level,levels, LevelSchema } from '../levels/schema'
-import { simulate } from '../simulation/simulator'
+import { ColorSchema, type Level, levels } from '../levels/schema'
+import { type CalibrationReport, runCalibration, seedForRun } from '../simulation/simulator'
+import {
+  BOARD_CELLS,
+  BOARD_SIZE,
+  defaultEditorLevel,
+  type Edge,
+  editorReducer,
+  initialEditorState,
+  type LayerTool,
+} from './editor-state'
+import { LevelGrid } from './LevelGrid'
+
+const TOOL_ORDER: readonly LayerTool[] = ['playable', 'jelly', 'frosting', 'chocolate', 'licorice', 'overlay', 'dispenser']
+
+const TOOL_LABELS: Readonly<Record<LayerTool, string>> = {
+  playable: 'Terrain',
+  jelly: 'Jelly',
+  frosting: 'Frosting',
+  chocolate: 'Chocolate',
+  licorice: 'Licorice',
+  overlay: 'Overlay',
+  dispenser: 'Dispenser',
+}
+
+const EDGE_KINDS: readonly Edge['kind'][] = ['vertical', 'diagonal', 'portal']
+const CELL_INDICES = Array.from({ length: BOARD_CELLS }, (_, index) => index)
+const WEIGHT_FIELDS: readonly (readonly [Color, 0 | 1 | 2 | 3 | 4 | 5])[] = [
+  ['red', 0],
+  ['blue', 1],
+  ['green', 2],
+  ['yellow', 3],
+  ['purple', 4],
+  ['orange', 5],
+]
+
+type StoredReport = Readonly<{ level: Level; report: CalibrationReport }>
+
+function cellOptionLabel(index: number): string {
+  return `${index} (row ${Math.floor(index / BOARD_SIZE) + 1}, column ${index % BOARD_SIZE + 1})`
+}
+
+type TextFieldProps = Readonly<{ label: string; value: string; onCommit: (value: string) => void; revision: number }>
+
+function TextField({ label, value, onCommit, revision }: TextFieldProps) {
+  return <label className="editor-field">
+    <span>{label}</span>
+    <input
+      key={`${revision}:${value}`}
+      type="text"
+      defaultValue={value}
+      onBlur={event => onCommit(event.currentTarget.value)}
+      onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
+    />
+  </label>
+}
+
+type NumberFieldProps = Readonly<{
+  label: string
+  value: number
+  onCommit: (value: number) => void
+  revision: number
+  min?: number
+  max?: number
+  step?: number
+}>
+
+function NumberField({ label, value, onCommit, revision, min, max, step = 1 }: NumberFieldProps) {
+  return <label className="editor-field">
+    <span>{label}</span>
+    <input
+      key={`${revision}:${value}`}
+      type="number"
+      defaultValue={String(value)}
+      min={min}
+      max={max}
+      step={step}
+      onBlur={event => {
+        const raw = event.currentTarget.value
+        onCommit(raw.trim() === '' ? Number.NaN : Number(raw))
+      }}
+      onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
+    />
+  </label>
+}
+
+function ReportTable({ stored, currentLevel }: Readonly<{ stored: StoredReport; currentLevel: Level }>) {
+  const stale = stored.level !== currentLevel
+  const splits = [stored.report.calibration, stored.report.evaluation]
+  return <div className="editor-report">
+    {stale && <p role="status">The level changed after this report. Run calibration again for current results.</p>}
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Seed range</th>
+          <th scope="col">Runs</th>
+          <th scope="col">Win rate</th>
+          <th scope="col">Mean moves used</th>
+          <th scope="col">Mean score</th>
+          <th scope="col">Mean stars</th>
+          <th scope="col">Mean shuffles</th>
+          <th scope="col">Mean objective shortfall</th>
+        </tr>
+      </thead>
+      <tbody>
+        {splits.map(split => <tr key={split.split}>
+          <th scope="row">{split.split === 'calibration' ? 'Calibration' : 'Evaluation'}</th>
+          <td>{split.runs}</td>
+          <td>{(split.winRate * 100).toFixed(1)}%</td>
+          <td>{split.meanMovesUsed.toFixed(2)}</td>
+          <td>{split.meanScore.toFixed(2)}</td>
+          <td>{split.meanStars.toFixed(2)}</td>
+          <td>{split.meanShuffles.toFixed(2)}</td>
+          <td>{split.meanObjectiveShortfall.toFixed(2)}</td>
+        </tr>)}
+      </tbody>
+    </table>
+    <p>Results are advisory. Calibration never changes the level. Edit the level explicitly to apply tuning.</p>
+  </div>
+}
+
 export function LevelEditor() {
-  const [source, setSource] = useState(JSON.stringify(levels[0], null, 2))
-  const [error, setError] = useState('')
+  const [state, dispatch] = useReducer(editorReducer, initialEditorState(levels[0] ?? defaultEditorLevel()))
   const [preview, setPreview] = useState<Level | null>(null)
-  const [result, setResult] = useState<ReturnType<typeof simulate> | null>(null)
-  function readLevel() {
-    try { const level = LevelSchema.parse(JSON.parse(source)); setError(''); return level }
-    catch (failure) { setError(String(failure)); return null }
+  const [report, setReport] = useState<StoredReport | null>(null)
+  const [calibrationRuns, setCalibrationRuns] = useState(20)
+  const [evaluationRuns, setEvaluationRuns] = useState(20)
+  const [simulationError, setSimulationError] = useState('')
+  const [edgeSource, setEdgeSource] = useState(0)
+  const [edgeDestination, setEdgeDestination] = useState(BOARD_SIZE)
+  const [edgeKind, setEdgeKind] = useState<Edge['kind']>('vertical')
+
+  const handleWin = useCallback(() => undefined, [])
+  const handleExit = useCallback(() => { setPreview(null) }, [])
+
+  function handleCalibrate() {
+    try {
+      const nextReport = runCalibration(state.level, { calibrationRuns, evaluationRuns })
+      setReport({ level: state.level, report: nextReport })
+      setSimulationError('')
+    } catch (failure) {
+      setReport(null)
+      setSimulationError(failure instanceof Error ? failure.message : String(failure))
+    }
   }
-  if (preview) return <GameScreen level={preview} onWin={() => {}} onExit={() => setPreview(null)} />
+
+  if (preview) return <GameScreen level={preview} onWin={handleWin} onExit={handleExit} />
+
   return <main className="game">
     <h1>Level editor</h1>
-    <textarea aria-label="Level JSON" rows={20} style={{ width: '100%' }} value={source} onChange={event => { setSource(event.target.value); setResult(null) }} />
-    <button onClick={() => { const level = readLevel(); if (level) setPreview(level) }}>Playtest</button>
-    <button onClick={() => { const level = readLevel(); if (level) setResult(simulate(level, 10)) }}>Simulate 10 seeds</button>
-    {error && <pre role="alert">{error}</pre>}
-    {result && <pre>{JSON.stringify(result, null, 2)}</pre>}
+    <section aria-label="Level grid">
+      <div className="editor-tools" role="group" aria-label="Paint tools">
+        {TOOL_ORDER.map(tool => <button
+          key={tool}
+          type="button"
+          aria-pressed={state.tool === tool}
+          onClick={() => dispatch({ type: 'SELECT_TOOL', tool })}
+        >{TOOL_LABELS[tool]}</button>)}
+      </div>
+      <LevelGrid level={state.level} tool={state.tool} onPaint={index => dispatch({ type: 'PAINT_CELL', index })} />
+      <div className="editor-tools">
+        <button type="button" disabled={state.past.length === 0} onClick={() => dispatch({ type: 'UNDO' })}>Undo</button>
+        <button type="button" disabled={state.future.length === 0} onClick={() => dispatch({ type: 'REDO' })}>Redo</button>
+        <button type="button" onClick={() => setPreview(state.level)}>Playtest</button>
+      </div>
+      <p>Terrain toggles playable and void. Painting a layer cycles its value. Invalid combinations show an error and leave the level unchanged.</p>
+      {state.error && <pre role="alert">{state.error}</pre>}
+    </section>
+    <section aria-label="Level settings">
+      <h2>Level settings</h2>
+      <div className="editor-fields">
+        <TextField label="Level ID" value={state.level.id} revision={state.inputRevision} onCommit={value => dispatch({ type: 'SET_TEXT', field: 'id', value })} />
+        <TextField label="Title" value={state.level.title} revision={state.inputRevision} onCommit={value => dispatch({ type: 'SET_TEXT', field: 'title', value })} />
+        <NumberField label="Moves" value={state.level.moves} revision={state.inputRevision} min={1} max={100} onCommit={value => dispatch({ type: 'SET_NUMBER', field: 'moves', value })} />
+        <label className="editor-field">
+          <span>Target color</span>
+          <select
+            value={state.level.targetColor}
+            onChange={event => {
+              const parsed = ColorSchema.safeParse(event.target.value)
+              if (parsed.success) dispatch({ type: 'SET_TARGET_COLOR', value: parsed.data })
+            }}
+          >
+            {ColorSchema.options.map(color => <option key={color} value={color}>{color}</option>)}
+          </select>
+        </label>
+        <NumberField label="Target count" value={state.level.targetCount} revision={state.inputRevision} min={0} max={500} onCommit={value => dispatch({ type: 'SET_NUMBER', field: 'targetCount', value })} />
+        <NumberField label="Refill seed" value={state.level.seed} revision={state.inputRevision} min={0} max={4294967295} onCommit={value => dispatch({ type: 'SET_NUMBER', field: 'seed', value })} />
+        <NumberField label="2-star score" value={state.level.starThresholds[0]} revision={state.inputRevision} min={1} onCommit={value => dispatch({ type: 'SET_STAR_THRESHOLD', index: 0, value })} />
+        <NumberField label="3-star score" value={state.level.starThresholds[1]} revision={state.inputRevision} min={1} onCommit={value => dispatch({ type: 'SET_STAR_THRESHOLD', index: 1, value })} />
+        {WEIGHT_FIELDS.map(([color, index]) => <NumberField
+          key={color}
+          label={`Weight ${color}`}
+          value={state.level.weights[index]}
+          revision={state.inputRevision}
+          min={0.000001}
+          step={0.1}
+          onCommit={value => dispatch({ type: 'SET_WEIGHT', index, value })}
+        />)}
+      </div>
+    </section>
+    <section aria-label="Topology">
+      <h2>Topology</h2>
+      <p>Use the Dispenser tool on a playable cell to toggle a dispenser. Add and remove transport edges below.</p>
+      <div className="editor-fields">
+        <label className="editor-field">
+          <span>Edge source</span>
+          <select value={edgeSource} onChange={event => setEdgeSource(Number(event.target.value))}>
+            {CELL_INDICES.map(index => <option key={index} value={index}>{cellOptionLabel(index)}</option>)}
+          </select>
+        </label>
+        <label className="editor-field">
+          <span>Edge destination</span>
+          <select value={edgeDestination} onChange={event => setEdgeDestination(Number(event.target.value))}>
+            {CELL_INDICES.map(index => <option key={index} value={index}>{cellOptionLabel(index)}</option>)}
+          </select>
+        </label>
+        <label className="editor-field">
+          <span>Edge kind</span>
+          <select
+            value={edgeKind}
+            onChange={event => {
+              const next = EDGE_KINDS.find(kind => kind === event.target.value)
+              if (next) setEdgeKind(next)
+            }}
+          >
+            {EDGE_KINDS.map(kind => <option key={kind} value={kind}>{kind}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="editor-tools">
+        <button type="button" onClick={() => dispatch({ type: 'ADD_EDGE', edge: { source: edgeSource, destination: edgeDestination, kind: edgeKind } })}>Add edge</button>
+      </div>
+      <ul>
+        {state.level.topology.edges.map((edge, index) => <li key={`${edge.source}-${edge.destination}-${edge.kind}`}>
+          {cellOptionLabel(edge.source)} to {cellOptionLabel(edge.destination)} ({edge.kind}){' '}
+          <button
+            type="button"
+            aria-label={`Remove edge from ${edge.source} to ${edge.destination} (${edge.kind})`}
+            onClick={() => dispatch({ type: 'REMOVE_EDGE', index })}
+          >Remove</button>
+        </li>)}
+      </ul>
+    </section>
+    <section aria-label="Simulation and calibration">
+      <h2>Calibration</h2>
+      <p>Calibration seeds start at {seedForRun(state.level.seed, 'calibration', 0)}. Evaluation seeds start at {seedForRun(state.level.seed, 'evaluation', 0)}. Both ranges use consecutive seeds and stay separate.</p>
+      <div className="editor-fields">
+        <NumberField label="Calibration runs" value={calibrationRuns} revision={state.inputRevision} min={1} max={100} onCommit={setCalibrationRuns} />
+        <NumberField label="Evaluation runs" value={evaluationRuns} revision={state.inputRevision} min={1} max={100} onCommit={setEvaluationRuns} />
+      </div>
+      <div className="editor-tools">
+        <button type="button" onClick={handleCalibrate}>Run calibration</button>
+      </div>
+      {simulationError && <pre role="alert">{simulationError}</pre>}
+      {report && <ReportTable stored={report} currentLevel={state.level} />}
+    </section>
+    <section aria-label="Level JSON">
+      <h2>Level JSON</h2>
+      <textarea
+        className="editor-json"
+        aria-label="Level JSON"
+        rows={12}
+        value={state.jsonText}
+        onChange={event => dispatch({ type: 'SET_JSON_TEXT', value: event.target.value })}
+      />
+      <div className="editor-tools">
+        <button type="button" onClick={() => dispatch({ type: 'IMPORT_JSON' })}>Import JSON</button>
+        <button type="button" onClick={() => dispatch({ type: 'EXPORT_JSON' })}>Export JSON</button>
+      </div>
+      <p>Import validates JSON with LevelSchema. Export replaces the text with the current level JSON.</p>
+    </section>
     <p><a href="?">Campaign</a></p>
   </main>
 }

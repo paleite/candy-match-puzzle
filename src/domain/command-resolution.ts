@@ -1,11 +1,14 @@
 import { recordDamage } from './causality'
 import { planCombination } from './combinations'
+import type { Game } from './core'
 import { scheduleWrappedEffect } from './delayed-effects'
 import { schedule } from './event-queue'
-import { type Effect,executeEffects } from './execute-effects'
+import { type Effect, executeEffects } from './execute-effects'
 import type { SwapCommand } from './interaction'
 import { resolveMatches } from './match-resolution'
-import type { Resolution } from './resolution'
+import { startWave, storeWave } from './match-wave'
+import { emitPresentation, type Resolution } from './resolution'
+import { awardScore, scorePoints } from './scoring'
 import { specialCells } from './special-effects'
 
 /** Called only after identity and eligibility validation. */
@@ -15,7 +18,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   const left = board[first]!, right = board[second]!
   board[first] = right
   board[second] = left
-  let game = { ...state.game, board, moves: state.game.moves - 1 }
+  let game: Game = { ...state.game, board, moves: state.game.moves - 1 }
   const effects: Effect[] = []
   const delayed: { occupantId: number; radius: number }[] = []
   if (first !== second && left.special && right.special) {
@@ -23,8 +26,10 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     const suppressed = new Set([left.id, right.id])
     const retained = new Set(plan.delayed.map(effect => effect.occupantId))
     const conversions = new Map(plan.conversions.map(conversion => [conversion.occupantId, conversion.special]))
-    game = { ...game, board: board.map(occupant => occupant && retained.has(occupant.id) ? { id: occupant.id, color: occupant.color, armed: true as const } : occupant && conversions.has(occupant.id) ? { id: occupant.id, color: occupant.color, special: conversions.get(occupant.id) } : occupant) }
-    const retainedCells = new Set(game.board.flatMap((occupant, index) => occupant && retained.has(occupant.id) ? [index] : []))
+    const converted = { ...game, board: board.map(occupant => occupant && retained.has(occupant.id) ? { id: occupant.id, color: occupant.color, armed: true as const } : occupant && conversions.has(occupant.id) ? { id: occupant.id, color: occupant.color, special: conversions.get(occupant.id) } : occupant) }
+    const conversionPoints = plan.conversions.reduce((total, conversion) => total + scorePoints.specialCreation[conversion.special], 0)
+    game = awardScore(converted, conversionPoints + scorePoints.specialActivation[left.special] + scorePoints.specialActivation[right.special])
+    const retainedCells = new Set(game.board.flatMap((occupant, index) => occupant && (retained.has(occupant.id) || conversions.has(occupant.id)) ? [index] : []))
     for (const cells of plan.footprints) effects.push({ cells: cells.filter(index => !retainedCells.has(index)), suppressActivation: suppressed })
     for (const [index, occupant] of game.board.entries()) if (occupant && conversions.has(occupant.id)) effects.push({ cells: [index] })
     const reservations = new Set<number>()
@@ -34,17 +39,23 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     const anchor = left.special ? second : first
     const special = game.board[anchor]!.special
     const partner = left.special ? right : left
-    if (special === 'bomb' && first !== second && !partner.licorice) effects.push({ cells: specialCells(game, anchor, 'bomb', partner.color), suppressActivation: new Set([game.board[anchor]!.id]) })
-    else effects.push({ cells: [anchor] })
+    if (special === 'bomb' && first !== second && !partner.licorice) {
+      game = awardScore(game, scorePoints.specialActivation.bomb)
+      effects.push({ cells: specialCells(game, anchor, 'bomb', partner.color), suppressActivation: new Set([game.board[anchor]!.id]) })
+    } else effects.push({ cells: [anchor] })
   }
   const cellCauses = new Map(state.cellCauses)
   cellCauses.set(first, state.activeCauses)
   cellCauses.set(second, state.activeCauses)
   state = { ...state, game, cellCauses }
   if (!effects.length) return resolveMatches(state, [second, first])
-  const damage = executeEffects(game, effects)
-  let next: Resolution = { ...recordDamage(state, damage.game, state.activeCauses), presentation: [...state.presentation, ...damage.presentation], moving: new Set([...state.moving].filter(id => !damage.removedIds.has(id))), queue: schedule(state.queue, state.queue.tick, 'match', { kind: 'match' }) }
+  const started = startWave(state, 'command')
+  const damage = executeEffects(game, effects, started.wave)
+  const recorded = recordDamage(started.state, damage.game, started.state.activeCauses)
+  const stored = storeWave(recorded, damage.wave)
+  const moving = new Set([...stored.moving].filter(id => !damage.removedIds.has(id)))
+  let next: Resolution = { ...emitPresentation({ ...stored, moving }, ...damage.presentation), queue: schedule(stored.queue, stored.queue.tick, 'match', { kind: 'match', preferredAnchors: [second, first] }) }
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
-  for (const effect of [...delayed, ...damage.delayed]) if (!damage.removedIds.has(effect.occupantId)) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1)
+  for (const effect of [...delayed, ...damage.delayed]) if (!damage.removedIds.has(effect.occupantId)) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, started.wave.id)
   return next
 }

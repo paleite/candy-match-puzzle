@@ -1,43 +1,47 @@
-import { type Causes,mergeCauses } from './causality'
+import { type Causes, mergeCauses } from './causality'
 import type { Game } from './core'
-import { advance, emptyQueue, type EventQueue,schedule } from './event-queue'
-import type { DamagePresentationEvent } from './execute-effects'
-import { type SwapCommand,validateCommand } from './interaction'
+import { advance, emptyQueue, type EventQueue, schedule } from './event-queue'
+import { type SwapCommand, validateCommand } from './interaction'
+import { activateStoredWave, emptyWaveState, type WaveState } from './match-wave'
+import { appendPresentation, emptyPresentationLog, type PresentationLog, type PresentationPayload } from './presentation'
+import { finalizeAttempt } from './scoring'
 import { applyTransport, planTransport } from './transport'
 
 export type ResolutionEvent =
   | { kind: 'input'; command: SwapCommand }
   | { kind: 'arrival'; occupantId: number; destination: number }
-  | { kind: 'effect'; occupantId: number; radius: number; causes: Causes }
-  | { kind: 'match' }
+  | { kind: 'effect'; occupantId: number; radius: number; causes: Causes; waveId: number }
+  | { kind: 'match'; preferredAnchors?: readonly number[] }
   | { kind: 'transport' }
   | { kind: 'terminal' }
-export type PresentationEvent = Readonly<{ kind: 'swap'; command: SwapCommand; accepted: boolean; board: Game['board'] }> | DamagePresentationEvent
-export type Resolution = Readonly<{ game: Game; moving: ReadonlySet<number>; queue: EventQueue<ResolutionEvent>; chocolateCommands: readonly (boolean | null)[]; cellCauses: ReadonlyMap<number, Causes>; activeCauses: Causes; presentation: readonly PresentationEvent[] }>
+export type Resolution = Readonly<{ game: Game; moving: ReadonlySet<number>; queue: EventQueue<ResolutionEvent>; chocolateCommands: readonly (boolean | null)[]; cellCauses: ReadonlyMap<number, Causes>; activeCauses: Causes; presentation: PresentationLog; wave: WaveState }>
 export function createResolution(game: Game): Resolution {
-  return { game, moving: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], presentation: [] }
+  return { game, moving: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], presentation: emptyPresentationLog(), wave: emptyWaveState() }
 }
 export function enqueueCommand(state: Resolution, command: SwapCommand): Resolution {
   return { ...state, queue: schedule(state.queue, state.queue.tick, 'input', { kind: 'input', command }) }
+}
+export function emitPresentation(state: Resolution, ...payloads: readonly PresentationPayload[]): Resolution {
+  if (!payloads.length) return state
+  return { ...state, presentation: appendPresentation(state.presentation, state.queue.tick, payloads) }
 }
 /** Hooks must resolve only the current phase, never a complete turn. */
 export type ResolutionRules = {
   accept: (state: Resolution, command: SwapCommand) => Resolution
   effect: (state: Resolution, occupantId: number, radius: number) => Resolution
-  match: (state: Resolution) => Resolution
+  match: (state: Resolution, preferredAnchors?: readonly number[]) => Resolution
   spawn: (state: Resolution) => Resolution
   complete: (state: Resolution) => Resolution
   terminal: (state: Resolution) => Resolution
 }
 export function advanceResolution(initial: Resolution, tick: number, rules: ResolutionRules): Resolution {
-  const initialState: Resolution = { ...initial, presentation: [] }
-  const result = advance(initialState, initial.queue, tick, (previous, queue, event) => {
+  const result = advance(initial, initial.queue, tick, (previous, queue, event) => {
     let state: Resolution = { ...previous, queue, activeCauses: [] }
     const payload = event.payload
     switch (payload.kind) {
       case 'input': {
         const accepted = validateCommand(state.game, state.moving, payload.command, 8)
-        if (state.game.status === 'playing' && payload.command.first.index !== payload.command.second.index && state.game.board[payload.command.first.index]?.id === payload.command.first.id && state.game.board[payload.command.second.index]?.id === payload.command.second.id) state = { ...state, presentation: [...state.presentation, { kind: 'swap', command: payload.command, accepted, board: state.game.board }] }
+        if (state.game.status === 'playing' && payload.command.first.index !== payload.command.second.index && state.game.board[payload.command.first.index]?.id === payload.command.first.id && state.game.board[payload.command.second.index]?.id === payload.command.second.id) state = emitPresentation(state, { kind: 'swap', command: payload.command, accepted })
         if (accepted) state = rules.accept({ ...state, chocolateCommands: [...state.chocolateCommands, false], activeCauses: [state.chocolateCommands.length] }, payload.command)
         break
       }
@@ -51,9 +55,9 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
         break
       }
       case 'effect':
-        if (state.game.board.some(occupant => occupant?.id === payload.occupantId)) state = rules.effect({ ...state, activeCauses: payload.causes }, payload.occupantId, payload.radius)
+        if (state.game.board.some(occupant => occupant?.id === payload.occupantId)) state = rules.effect(activateStoredWave({ ...state, activeCauses: payload.causes }, payload.waveId), payload.occupantId, payload.radius)
         break
-      case 'match': state = rules.match(state); break
+      case 'match': state = rules.match(state, payload.preferredAnchors); break
       case 'transport': {
         const transfers = planTransport(state.game, state.moving)
         const moving = new Set(state.moving)
@@ -80,5 +84,5 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
     }
     return { state, queue: state.queue }
   })
-  return { ...result.state, queue: result.queue, game: result.exhausted ? { ...result.state.game, status: 'failed' } : result.state.game }
+  return { ...result.state, queue: result.queue, game: result.exhausted ? finalizeAttempt(result.state.game, 'failed') : result.state.game }
 }

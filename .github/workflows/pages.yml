@@ -26,6 +26,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run lint
       - run: pnpm run build
+      - name: Verify PWA build output
+        run: |
+          test -f dist/index.html
+          test -f dist/sw.js
+          test -f dist/manifest.webmanifest
+          test -f dist/precache-manifest.json
+          test -f dist/assets/icons/icon-192.png
+          test -f dist/assets/icons/icon-512.png
+          test -f dist/assets/icons/maskable-512.png
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

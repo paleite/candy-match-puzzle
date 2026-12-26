@@ -4,6 +4,9 @@ import { createRoot } from 'react-dom/client'
 import { Overworld } from './campaign/Overworld'
 import { LevelEditor } from './editor/LevelEditor'
 import { type Evidence,EvidenceListSchema, missingRules } from './evidence'
+import { installPageLifecycle } from './lifecycle/page-lifecycle'
+import { registerServiceWorker } from './pwa/register'
+import { UpdatePrompt } from './pwa/UpdatePrompt'
 function App() {
   const [evidence, setEvidence] = useState<Evidence[]>([])
   const [variant, setVariant] = useState('')
@@ -29,6 +32,17 @@ function App() {
     <p>Evidence coverage is not proof of parity. Review all discriminating cases before enabling gameplay.</p>
   </main>
 }
+function Root() {
+  const params = new URLSearchParams(location.search)
+  return (
+    <>
+      {params.has('evidence') ? <App /> : params.has('editor') ? <LevelEditor /> : <Overworld />}
+      <UpdatePrompt />
+    </>
+  )
+}
+installPageLifecycle()
+registerServiceWorker()
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing root element')
-createRoot(root).render(new URLSearchParams(location.search).has('evidence') ? <App /> : new URLSearchParams(location.search).has('editor') ? <LevelEditor /> : <Overworld />)
+createRoot(root).render(<Root />)

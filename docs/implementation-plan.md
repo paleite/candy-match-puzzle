@@ -1,30 +1,32 @@
-# Implementation plan — remaining work
+# Implementation plan — work packages
 
 ## Goal and baseline
 Complete the original match-three campaign without replacing the existing engine. The provisional [rule ledger](specification/rule-ledger.md) governs mechanics; controlled King observations remain deferred by maintainer decision. No verified parity claim. ESLint adoption is complete.
 
-## Current state
-Implemented in source: playable matches, specials, blockers, seeded refill, logical scheduler, Pixi/GSAP presentation, XState attempt lifecycle, sequential campaign, JSON editor and headless simulation. Implementation does not imply full mechanical or device verification. See [architecture](architecture.md).
+## Implementation status
+Packages 01–08 are implemented in committed source: direct versus adjacent damage, match-wave protection, lossless sequenced presentation with presentation ownership and independent input, scoring and objectives, graphical level editor and calibration, campaign rewards and boosters, original artwork and audio, and PWA/lifecycle support. Source presence does not imply full mechanical, visual or device verification or parity. See [architecture](architecture.md), the [implemented architecture schematic](diagrams/implemented-architecture.svg), and the [work-package plans](implementation/01-mechanical-correctness.md) for the implementation record.
 
-## Execution order
+The linked plans under `docs/implementation/` remain the implementation record. They document the target design, file paths, symbols, invariants and acceptance criteria that were applied. Verification results (typecheck, lint, build, manual scenarios) and exact commit revisions belong in PR #13 rather than being claimed here; they do not establish King parity.
+
+## Work packages
 | ID | Work | Status |
 |---|---|---|
-| 01 | [Direct versus adjacent damage](implementation/01-mechanical-correctness.md) | Executable plan |
-| 02 | [Match-wave creation protection and special activation](implementation/02-match-wave-protection.md) | Executable plan |
-| 03 | [Presentation ownership, lossless event delivery and independent input](implementation/03-presentation-and-input.md) | Executable plan |
-| 04 | [Scoring, stars and objective model](implementation/04-scoring-and-objectives.md) | Executable plan |
-| 05 | [Graphical level editor and difficulty calibration](implementation/05-editor-and-calibration.md) | Executable plan |
-| 06 | [Campaign rewards and boosters](implementation/06-campaign-and-boosters.md) | Executable plan |
-| 07 | [Original artwork and audio](implementation/07-artwork-and-audio.md) | Executable plan |
-| 08 | [PWA and lifecycle](implementation/08-pwa-and-lifecycle.md) | Executable plan |
+| 01 | [Direct versus adjacent damage](implementation/01-mechanical-correctness.md) | Implemented in source |
+| 02 | [Match-wave creation protection and special activation](implementation/02-match-wave-protection.md) | Implemented in source |
+| 03 | [Presentation ownership, lossless event delivery and independent input](implementation/03-presentation-and-input.md) | Implemented in source |
+| 04 | [Scoring, stars and objective model](implementation/04-scoring-and-objectives.md) | Implemented in source |
+| 05 | [Graphical level editor and difficulty calibration](implementation/05-editor-and-calibration.md) | Implemented in source |
+| 06 | [Campaign rewards and boosters](implementation/06-campaign-and-boosters.md) | Implemented in source |
+| 07 | [Original artwork and audio](implementation/07-artwork-and-audio.md) | Implemented in source |
+| 08 | [PWA and lifecycle](implementation/08-pwa-and-lifecycle.md) | Implemented in source |
 
-Apply the linked plans in numeric order. Each plan assumes earlier plans are already applied. Each package contains exact file paths, symbols, complete implementation code, invariants, failure behavior, verification and acceptance criteria. Do not create parallel engines or replace existing modules merely to match historical proposed paths. Keep documentation-only changes separate from runtime implementation.
+The linked plans were applied in numeric order, each assuming earlier packages. Each package contains exact file paths, symbols, implementation code, invariants, failure behavior, verification and acceptance criteria. Do not create parallel engines or replace existing modules merely to match historical proposed paths. Keep documentation-only changes separate from runtime implementation.
 
 ## Verification
-For each implementation increment run pnpm typecheck, pnpm lint, pnpm build. Preserve existing quality gates. No new automated tests unless requested. Record manual scenario outcomes and exact CI revision in the PR. Keep documentation-only changes separate from gameplay.
+For each work package run pnpm typecheck, pnpm lint and pnpm build at its implementation revision; record the results, manual scenario outcomes and exact CI or commit revision in PR #13. Preserve existing quality gates. No new automated tests unless requested. Keep documentation-only changes separate from gameplay.
 
 ## Acceptance
-Every remaining increment has an executable specification and is implemented and verified independently. Preserve deterministic logical outcomes independent of animation speed, bounded scheduling, validated imports, idempotent rewards and unlimited retries. Original assets only. No ads or purchases.
+Every work package is implemented in source and verified independently. Preserve deterministic logical outcomes independent of animation speed, bounded scheduling, validated imports, idempotent rewards and unlimited retries. Original assets only. No ads or purchases. Acceptance evidence is tracked in PR #13 and does not establish parity.
 
 ## Historical provenance and evidence constraints
 - The 2026-12-25 maintainer decision authorizes implementation from published descriptions, prior art and existing repository code. Controlled observations remain deferred. The decision does not establish King parity.
@@ -35,4 +37,4 @@ Every remaining increment has an executable specification and is implemented and
 - Exact proprietary RNG, server experiments and hidden difficulty adjustment remain outside observable parity. The project retains original assets, unlimited retries, earned boosters only and no ads or purchases. No new automated tests are requested for these documentation plans.
 
 ## Limitations
-This is a living index. Every work package has a linked executable plan. The plans specify implementation code but do not claim that runtime code is implemented or verified. Parity evidence remains provisional as recorded in each plan and the rule ledger.
+This is a living index. Every work package has a linked plan that remains the implementation record, and packages 01–08 are implemented in source. Implementation and verification records do not claim full mechanical, visual or device verification or King parity. Parity evidence remains provisional as recorded in each plan and the rule ledger. Verification and commit evidence belongs in PR #13.
