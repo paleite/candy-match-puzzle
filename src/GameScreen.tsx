@@ -260,7 +260,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
         ? `Color Bomb targets ${bombTarget} candies. Swap it with a neighbor to blast them.`
         : objectivesDone
           ? 'Objectives complete! Finishing the level...'
-          : 'Select adjacent settled candies to swap.'
+          : ''
     : !terminalPresented
       ? 'Resolving...'
       : game.status === 'won'
@@ -361,7 +361,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
         </section>}
       </div>
     </div>
-    <footer className="game-footer"><p className="game-status" role="status">{status}</p></footer>
+    {status && <footer className="game-footer"><p className="game-status" role="status">{status}</p></footer>}
     {dialog && <ConfirmDialog
       open
       title={dialog.title}
