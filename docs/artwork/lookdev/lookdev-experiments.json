@@ -1,0 +1,914 @@
+{
+  "project": "Candy Match Puzzle",
+  "purpose": "Cycles look-development experiments (proposed experimental starting points, not verified King production settings)",
+  "blenderVersion": "5.3.0",
+  "engine": "CYCLES",
+  "device": "CPU",
+  "defaultSamples": 32,
+  "heroSamples": 48,
+  "filmTransparent": true,
+  "colorDepth": 8,
+  "lights": {
+    "key": {
+      "location": [
+        -3.0,
+        4.0,
+        5.0
+      ],
+      "shape": "RECTANGLE",
+      "size": 3.0,
+      "size_y": 2.0,
+      "energy": 600.0
+    },
+    "fill": {
+      "location": [
+        3.0,
+        -1.0,
+        4.0
+      ],
+      "shape": "DISK",
+      "size": 4.0,
+      "size_y": 4.0,
+      "energy": 180.0
+    },
+    "rim": {
+      "location": [
+        2.0,
+        3.0,
+        -2.0
+      ],
+      "shape": "RECTANGLE",
+      "size": 1.0,
+      "size_y": 3.0,
+      "energy": 120.0
+    }
+  },
+  "materials": {
+    "hard_candy": {
+      "base_hex": "#e5203f",
+      "roughness": 0.21,
+      "ior": 1.48,
+      "metallic": 0.0,
+      "specular": 0.5,
+      "coat": 0.35,
+      "coat_roughness": 0.13,
+      "subsurface": 0.05,
+      "transmission": 0.03
+    },
+    "gummy_fish": {
+      "base_hex": "#179cff",
+      "roughness": 0.27,
+      "ior": 1.45,
+      "metallic": 0.0,
+      "specular": 0.5,
+      "coat": 0.22,
+      "coat_roughness": 0.18,
+      "subsurface": 0.18,
+      "transmission": 0.18
+    },
+    "chocolate": {
+      "base_hex": "#43241a",
+      "roughness": 0.36,
+      "ior": 1.46,
+      "metallic": 0.0,
+      "specular": 0.5,
+      "coat": 0.08,
+      "coat_roughness": 0.24,
+      "subsurface": 0.04,
+      "transmission": 0.0
+    },
+    "frosting": {
+      "base_hex": "#f6e7d2",
+      "roughness": 0.48,
+      "ior": 1.44,
+      "metallic": 0.0,
+      "specular": 0.5,
+      "coat": 0.05,
+      "coat_roughness": 0.3,
+      "subsurface": 0.14,
+      "transmission": 0.0
+    },
+    "licorice": {
+      "base_hex": "#201923",
+      "roughness": 0.33,
+      "ior": 1.48,
+      "metallic": 0.0,
+      "specular": 0.5,
+      "coat": 0.12,
+      "coat_roughness": 0.2,
+      "subsurface": 0.01,
+      "transmission": 0.0
+    },
+    "jelly": {
+      "base_hex": "#ff8cc6",
+      "roughness": 0.14,
+      "ior": 1.36,
+      "metallic": 0.0,
+      "specular": 0.5,
+      "coat": 0.12,
+      "coat_roughness": 0.14,
+      "subsurface": 0.3,
+      "transmission": 0.45
+    },
+    "sprinkle_red": {
+      "base_hex": "#ff4466",
+      "roughness": 0.2,
+      "ior": 1.48,
+      "metallic": 0.0,
+      "specular": 0.5,
+      "coat": 0.25,
+      "coat_roughness": 0.14,
+      "subsurface": 0.02,
+      "transmission": 0.0
+    },
+    "sprinkle_yellow": {
+      "base_hex": "#ffd43b",
+      "roughness": 0.2,
+      "ior": 1.48,
+      "metallic": 0.0,
+      "specular": 0.5,
+      "coat": 0.25,
+      "coat_roughness": 0.14,
+      "subsurface": 0.02,
+      "transmission": 0.0
+    },
+    "sprinkle_green": {
+      "base_hex": "#38d36b",
+      "roughness": 0.2,
+      "ior": 1.48,
+      "metallic": 0.0,
+      "specular": 0.5,
+      "coat": 0.25,
+      "coat_roughness": 0.14,
+      "subsurface": 0.02,
+      "transmission": 0.0
+    },
+    "sprinkle_blue": {
+      "base_hex": "#32a4ff",
+      "roughness": 0.2,
+      "ior": 1.48,
+      "metallic": 0.0,
+      "specular": 0.5,
+      "coat": 0.25,
+      "coat_roughness": 0.14,
+      "subsurface": 0.02,
+      "transmission": 0.0
+    }
+  },
+  "materialNotes": {
+    "jelly": "Starting value uses a hybrid SSS 0.30 + transmission 0.45 approximation instead of the study's 0.70-1.0 transmission: pure transmission rendered as a dark, nearly opaque tile against a transparent film/environment. Revisit with composited alpha passes or a dedicated runtime shader before production adoption."
+  },
+  "slots": {
+    "hard_candy": -5.0,
+    "gummy_fish": -3.0,
+    "chocolate": -1.0,
+    "frosting": 1.0,
+    "licorice": 3.0,
+    "jelly": 5.0
+  },
+  "slotLabels": {
+    "hard_candy": "Hard candy (red)",
+    "gummy_fish": "Gummy fish (blue)",
+    "chocolate": "Chocolate + sugar sprinkles",
+    "frosting": "Piped frosting",
+    "licorice": "Licorice coil",
+    "jelly": "Jelly tile"
+  },
+  "shots": [
+    {
+      "name": "lighting-01-key-only",
+      "experiment": "lighting",
+      "label": "Key only",
+      "image": "lighting-01-key-only.png",
+      "camera": "lineup",
+      "resolution": [
+        840,
+        360
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Only the upper-left rectangular key area light plus 0.15 world illumination.",
+      "settings_lines": [
+        "Key: (-3, 4, 5) 3x2 m 600 W",
+        "Fill/rim: off",
+        "World: gray 0.15"
+      ]
+    },
+    {
+      "name": "lighting-02-key-fill",
+      "experiment": "lighting",
+      "label": "Key + fill",
+      "image": "lighting-02-key-fill.png",
+      "camera": "lineup",
+      "resolution": [
+        840,
+        360
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Adds the lower-right disk fill area light to the key.",
+      "settings_lines": [
+        "Key: (-3, 4, 5) 3x2 m 600 W",
+        "Fill: (3, -1, 4) disk 4 m 180 W",
+        "Rim: off | World: 0.15"
+      ]
+    },
+    {
+      "name": "lighting-03-key-fill-rim",
+      "experiment": "lighting",
+      "label": "Key + fill + rim",
+      "image": "lighting-03-key-fill-rim.png",
+      "camera": "lineup",
+      "resolution": [
+        840,
+        360
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Full three-light studio rig plus 0.15 neutral-gray world.",
+      "settings_lines": [
+        "Key 600 W + fill 180 W + rim 120 W",
+        "Rim: (2, 3, -2) 1x3 m",
+        "World: gray 0.15"
+      ]
+    },
+    {
+      "name": "lighting-04-env-key",
+      "experiment": "lighting",
+      "label": "Environment + key",
+      "image": "lighting-04-env-key.png",
+      "camera": "lineup",
+      "resolution": [
+        840,
+        360
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key"
+      ],
+      "world_strength": 0.5,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Key light with a stronger neutral-gray environment instead of fill/rim lights.",
+      "settings_lines": [
+        "Key: (-3, 4, 5) 3x2 m 600 W",
+        "Fill/rim: off",
+        "World: gray 0.50"
+      ]
+    },
+    {
+      "name": "roughness-01-0.08",
+      "experiment": "roughness",
+      "label": "Hard candy roughness 0.08",
+      "image": "roughness-01-0.08.png",
+      "camera": "closeup:hard_candy",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {
+        "roughness": 0.08
+      },
+      "notes": "Roughness ablation with coat 0.35, coat roughness 0.13, SSS 0.05, transmission 0.03 held constant.",
+      "settings_lines": [
+        "Roughness: 0.08",
+        "Coat 0.35 / coat rough 0.13",
+        "IOR 1.48 | SSS 0.05 | Transmission 0.03",
+        "Full studio rig | PBR Neutral"
+      ]
+    },
+    {
+      "name": "roughness-02-0.18",
+      "experiment": "roughness",
+      "label": "Hard candy roughness 0.18",
+      "image": "roughness-02-0.18.png",
+      "camera": "closeup:hard_candy",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {
+        "roughness": 0.18
+      },
+      "notes": "Roughness ablation with coat 0.35, coat roughness 0.13, SSS 0.05, transmission 0.03 held constant.",
+      "settings_lines": [
+        "Roughness: 0.18",
+        "Coat 0.35 / coat rough 0.13",
+        "IOR 1.48 | SSS 0.05 | Transmission 0.03",
+        "Full studio rig | PBR Neutral"
+      ]
+    },
+    {
+      "name": "roughness-03-0.28",
+      "experiment": "roughness",
+      "label": "Hard candy roughness 0.28",
+      "image": "roughness-03-0.28.png",
+      "camera": "closeup:hard_candy",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {
+        "roughness": 0.28
+      },
+      "notes": "Roughness ablation with coat 0.35, coat roughness 0.13, SSS 0.05, transmission 0.03 held constant.",
+      "settings_lines": [
+        "Roughness: 0.28",
+        "Coat 0.35 / coat rough 0.13",
+        "IOR 1.48 | SSS 0.05 | Transmission 0.03",
+        "Full studio rig | PBR Neutral"
+      ]
+    },
+    {
+      "name": "roughness-04-0.38",
+      "experiment": "roughness",
+      "label": "Hard candy roughness 0.38",
+      "image": "roughness-04-0.38.png",
+      "camera": "closeup:hard_candy",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {
+        "roughness": 0.38
+      },
+      "notes": "Roughness ablation with coat 0.35, coat roughness 0.13, SSS 0.05, transmission 0.03 held constant.",
+      "settings_lines": [
+        "Roughness: 0.38",
+        "Coat 0.35 / coat rough 0.13",
+        "IOR 1.48 | SSS 0.05 | Transmission 0.03",
+        "Full studio rig | PBR Neutral"
+      ]
+    },
+    {
+      "name": "coat-01-0.00",
+      "experiment": "coat",
+      "label": "Hard candy coat weight 0.00",
+      "image": "coat-01-0.00.png",
+      "camera": "closeup:hard_candy",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {
+        "coat": 0.0
+      },
+      "notes": "Coat weight ablation with roughness 0.21, coat roughness 0.13, SSS 0.05 and transmission 0.03 held constant.",
+      "settings_lines": [
+        "Coat weight: 0.00",
+        "Roughness 0.21 / coat rough 0.13",
+        "IOR 1.48 | SSS 0.05 | Transmission 0.03",
+        "Full studio rig | PBR Neutral"
+      ]
+    },
+    {
+      "name": "coat-02-0.25",
+      "experiment": "coat",
+      "label": "Hard candy coat weight 0.25",
+      "image": "coat-02-0.25.png",
+      "camera": "closeup:hard_candy",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {
+        "coat": 0.25
+      },
+      "notes": "Coat weight ablation with roughness 0.21, coat roughness 0.13, SSS 0.05 and transmission 0.03 held constant.",
+      "settings_lines": [
+        "Coat weight: 0.25",
+        "Roughness 0.21 / coat rough 0.13",
+        "IOR 1.48 | SSS 0.05 | Transmission 0.03",
+        "Full studio rig | PBR Neutral"
+      ]
+    },
+    {
+      "name": "coat-03-0.50",
+      "experiment": "coat",
+      "label": "Hard candy coat weight 0.50",
+      "image": "coat-03-0.50.png",
+      "camera": "closeup:hard_candy",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {
+        "coat": 0.5
+      },
+      "notes": "Coat weight ablation with roughness 0.21, coat roughness 0.13, SSS 0.05 and transmission 0.03 held constant.",
+      "settings_lines": [
+        "Coat weight: 0.50",
+        "Roughness 0.21 / coat rough 0.13",
+        "IOR 1.48 | SSS 0.05 | Transmission 0.03",
+        "Full studio rig | PBR Neutral"
+      ]
+    },
+    {
+      "name": "coat-04-1.00",
+      "experiment": "coat",
+      "label": "Hard candy coat weight 1.00",
+      "image": "coat-04-1.00.png",
+      "camera": "closeup:hard_candy",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {
+        "coat": 1.0
+      },
+      "notes": "Coat weight ablation with roughness 0.21, coat roughness 0.13, SSS 0.05 and transmission 0.03 held constant.",
+      "settings_lines": [
+        "Coat weight: 1.00",
+        "Roughness 0.21 / coat rough 0.13",
+        "IOR 1.48 | SSS 0.05 | Transmission 0.03",
+        "Full studio rig | PBR Neutral"
+      ]
+    },
+    {
+      "name": "subsurface-01-0.00",
+      "experiment": "subsurface",
+      "label": "Gummy fish subsurface weight 0.00",
+      "image": "subsurface-01-0.00.png",
+      "camera": "closeup:gummy_fish",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "gummy_fish",
+      "material_overrides": {
+        "subsurface": 0.0
+      },
+      "notes": "Subsurface weight ablation with roughness 0.27, coat 0.22 and transmission 0.18 held constant.",
+      "settings_lines": [
+        "Subsurface weight: 0.00",
+        "Roughness 0.27 / coat 0.22",
+        "IOR 1.45 | Transmission 0.18",
+        "Full studio rig | PBR Neutral"
+      ]
+    },
+    {
+      "name": "subsurface-02-0.05",
+      "experiment": "subsurface",
+      "label": "Gummy fish subsurface weight 0.05",
+      "image": "subsurface-02-0.05.png",
+      "camera": "closeup:gummy_fish",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "gummy_fish",
+      "material_overrides": {
+        "subsurface": 0.05
+      },
+      "notes": "Subsurface weight ablation with roughness 0.27, coat 0.22 and transmission 0.18 held constant.",
+      "settings_lines": [
+        "Subsurface weight: 0.05",
+        "Roughness 0.27 / coat 0.22",
+        "IOR 1.45 | Transmission 0.18",
+        "Full studio rig | PBR Neutral"
+      ]
+    },
+    {
+      "name": "subsurface-03-0.15",
+      "experiment": "subsurface",
+      "label": "Gummy fish subsurface weight 0.15",
+      "image": "subsurface-03-0.15.png",
+      "camera": "closeup:gummy_fish",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "gummy_fish",
+      "material_overrides": {
+        "subsurface": 0.15
+      },
+      "notes": "Subsurface weight ablation with roughness 0.27, coat 0.22 and transmission 0.18 held constant.",
+      "settings_lines": [
+        "Subsurface weight: 0.15",
+        "Roughness 0.27 / coat 0.22",
+        "IOR 1.45 | Transmission 0.18",
+        "Full studio rig | PBR Neutral"
+      ]
+    },
+    {
+      "name": "subsurface-04-0.30",
+      "experiment": "subsurface",
+      "label": "Gummy fish subsurface weight 0.30",
+      "image": "subsurface-04-0.30.png",
+      "camera": "closeup:gummy_fish",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "gummy_fish",
+      "material_overrides": {
+        "subsurface": 0.3
+      },
+      "notes": "Subsurface weight ablation with roughness 0.27, coat 0.22 and transmission 0.18 held constant.",
+      "settings_lines": [
+        "Subsurface weight: 0.30",
+        "Roughness 0.27 / coat 0.22",
+        "IOR 1.45 | Transmission 0.18",
+        "Full studio rig | PBR Neutral"
+      ]
+    },
+    {
+      "name": "color-01-standard",
+      "experiment": "color",
+      "label": "View transform: Standard",
+      "image": "color-01-standard.png",
+      "camera": "lineup",
+      "resolution": [
+        840,
+        360
+      ],
+      "samples": 32,
+      "view_transform": "Standard",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Same production materials and full studio rig; only the view transform changes.",
+      "settings_lines": [
+        "View transform: Standard",
+        "Exposure 0.0 EV | Gamma 1.0",
+        "Production materials | Full studio rig"
+      ]
+    },
+    {
+      "name": "color-02-agx",
+      "experiment": "color",
+      "label": "View transform: AgX",
+      "image": "color-02-agx.png",
+      "camera": "lineup",
+      "resolution": [
+        840,
+        360
+      ],
+      "samples": 32,
+      "view_transform": "AgX",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Same production materials and full studio rig; only the view transform changes.",
+      "settings_lines": [
+        "View transform: AgX",
+        "Exposure 0.0 EV | Gamma 1.0",
+        "Production materials | Full studio rig"
+      ]
+    },
+    {
+      "name": "color-03-khronos-pbr-neutral",
+      "experiment": "color",
+      "label": "View transform: Khronos PBR Neutral",
+      "image": "color-03-khronos-pbr-neutral.png",
+      "camera": "lineup",
+      "resolution": [
+        840,
+        360
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Same production materials and full studio rig; only the view transform changes.",
+      "settings_lines": [
+        "View transform: Khronos PBR Neutral",
+        "Exposure 0.0 EV | Gamma 1.0",
+        "Production materials | Full studio rig"
+      ]
+    },
+    {
+      "name": "hero-lineup",
+      "experiment": "hero",
+      "label": "Production preset lineup",
+      "image": "hero-lineup.png",
+      "camera": "lineup",
+      "resolution": [
+        840,
+        360
+      ],
+      "samples": 48,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Canonical studio scene with production starting materials and full three-light rig.",
+      "settings_lines": [
+        "Cycles | 48 samples | Khronos PBR Neutral",
+        "Camera: orthographic 12.6 units",
+        "Key 600 W + fill 180 W + rim 120 W",
+        "World gray 0.15 | transparent film"
+      ]
+    },
+    {
+      "name": "production-01-hard_candy",
+      "experiment": "hero_closeups",
+      "label": "Hard candy (red) \u2014 Cycles production start",
+      "image": "production-01-hard_candy.png",
+      "camera": "closeup:hard_candy",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 48,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Production starting material from the lookdev preset in the shared studio rig.",
+      "settings_lines": [
+        "Cycles | 48 samples | Khronos PBR Neutral",
+        "Orthographic 2.45 units | transparent film",
+        "Full studio rig | world gray 0.15"
+      ]
+    },
+    {
+      "name": "production-02-gummy_fish",
+      "experiment": "hero_closeups",
+      "label": "Gummy fish (blue) \u2014 Cycles production start",
+      "image": "production-02-gummy_fish.png",
+      "camera": "closeup:gummy_fish",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 48,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Production starting material from the lookdev preset in the shared studio rig.",
+      "settings_lines": [
+        "Cycles | 48 samples | Khronos PBR Neutral",
+        "Orthographic 2.45 units | transparent film",
+        "Full studio rig | world gray 0.15"
+      ]
+    },
+    {
+      "name": "production-03-chocolate",
+      "experiment": "hero_closeups",
+      "label": "Chocolate + sugar sprinkles \u2014 Cycles production start",
+      "image": "production-03-chocolate.png",
+      "camera": "closeup:chocolate",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 48,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Production starting material from the lookdev preset in the shared studio rig.",
+      "settings_lines": [
+        "Cycles | 48 samples | Khronos PBR Neutral",
+        "Orthographic 2.45 units | transparent film",
+        "Full studio rig | world gray 0.15"
+      ]
+    },
+    {
+      "name": "production-04-frosting",
+      "experiment": "hero_closeups",
+      "label": "Piped frosting \u2014 Cycles production start",
+      "image": "production-04-frosting.png",
+      "camera": "closeup:frosting",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 48,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Production starting material from the lookdev preset in the shared studio rig.",
+      "settings_lines": [
+        "Cycles | 48 samples | Khronos PBR Neutral",
+        "Orthographic 2.45 units | transparent film",
+        "Full studio rig | world gray 0.15"
+      ]
+    },
+    {
+      "name": "production-05-licorice",
+      "experiment": "hero_closeups",
+      "label": "Licorice coil \u2014 Cycles production start",
+      "image": "production-05-licorice.png",
+      "camera": "closeup:licorice",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 48,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Production starting material from the lookdev preset in the shared studio rig.",
+      "settings_lines": [
+        "Cycles | 48 samples | Khronos PBR Neutral",
+        "Orthographic 2.45 units | transparent film",
+        "Full studio rig | world gray 0.15"
+      ]
+    },
+    {
+      "name": "production-06-jelly",
+      "experiment": "hero_closeups",
+      "label": "Jelly tile \u2014 Cycles production start",
+      "image": "production-06-jelly.png",
+      "camera": "closeup:jelly",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 48,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "material_target": "hard_candy",
+      "material_overrides": {},
+      "notes": "Production starting material from the lookdev preset in the shared studio rig.",
+      "settings_lines": [
+        "Cycles | 48 samples | Khronos PBR Neutral",
+        "Orthographic 2.45 units | transparent film",
+        "Full studio rig | world gray 0.15"
+      ]
+    }
+  ],
+  "renderDir": "/Users/patrickeriksson/dev/candy-match-puzzle/docs/artwork/lookdev/renders"
+}
