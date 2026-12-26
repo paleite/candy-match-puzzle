@@ -21,6 +21,7 @@ export type EditorState = Readonly<{
   future: readonly Level[]
   error: string
   jsonText: string
+  inputRevision: number
 }>
 
 export type ImportResult =
@@ -85,12 +86,12 @@ export function defaultEditorLevel(): Level {
 }
 
 export function initialEditorState(level: Level): EditorState {
-  return { level, tool: 'jelly', past: [], future: [], error: '', jsonText: formatLevel(level) }
+  return { level, tool: 'jelly', past: [], future: [], error: '', jsonText: formatLevel(level), inputRevision: 0 }
 }
 
 function commit(state: EditorState, candidate: Level): EditorState {
   const parsed = LevelSchema.safeParse(candidate)
-  if (!parsed.success) return { ...state, error: formatIssues(parsed.error.issues) }
+  if (!parsed.success) return { ...state, error: formatIssues(parsed.error.issues), inputRevision: state.inputRevision + 1 }
   const level = parsed.data
   if (formatLevel(level) === formatLevel(state.level)) return state.error ? { ...state, error: '' } : state
   return {

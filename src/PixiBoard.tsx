@@ -7,6 +7,7 @@ import { BoardBackdrop, CellLayerArt, EMPTY_CELL_LAYERS, OccupantArt } from './a
 import { type Game, size } from './domain/core'
 import type { OccupantReference, SwapCommand } from './domain/interaction'
 import type { PresentationEffectEvent, PresentationLog, PresentationSwapEvent } from './domain/presentation'
+import { isPageSuspended } from './lifecycle/page-lifecycle'
 import { type AnimationHandle, getActivePresentationDriver, PresentationDriver, type PresentationHost, type PresentationSnapshot, setActivePresentationDriver } from './presentation/driver'
 
 const cellSize = 64, extent = size * cellSize
@@ -169,6 +170,7 @@ export function PixiBoard(props: Props) {
       })
       app.stage.on('pointerupoutside', () => { origin = null }); app.stage.on('pointercancel', () => { origin = null })
       const created = new PresentationDriver(host)
+      if (isPageSuspended()) created.suspend()
       driver = created
       setActivePresentationDriver(created)
       updateRef.current = () => {

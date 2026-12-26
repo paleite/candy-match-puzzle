@@ -44,9 +44,9 @@ export function spendBooster(inventory: BoosterInventory, booster: BoosterId): B
 }
 
 export function submitBooster(resolution: Resolution, command: BoosterCommand, inventory: BoosterInventory, rules: ResolutionRules): BoosterSubmission {
-  if (inventory[command.booster] <= 0) return { accepted: false, resolution, reason: 'no-inventory' }
   const rejection = validateBooster(resolution, command)
   if (rejection) return { accepted: false, resolution, reason: rejection }
+  if (inventory[command.booster] <= 0) return { accepted: false, resolution, reason: 'no-inventory' }
   switch (command.booster) {
     case 'extraMoves':
       return { accepted: true, resolution: { ...resolution, game: { ...resolution.game, moves: resolution.game.moves + EXTRA_MOVES } }, reason: null }

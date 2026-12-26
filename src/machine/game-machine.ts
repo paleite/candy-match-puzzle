@@ -22,13 +22,14 @@ type Context = {
   selected: OccupantReference | null
   generation: number
   boosters: BoosterInventory
-  boosterReceipt: BoosterReceipt | null
+  boosterReceipts: readonly BoosterReceipt[]
   boosterError: BoosterRejection | null
 }
 type Event =
   | { type: 'SWAP'; command: SwapCommand }
   | { type: 'PRESS'; reference: OccupantReference }
   | { type: 'USE_BOOSTER'; command: BoosterCommand }
+  | { type: 'SYNC_BOOSTERS'; boosters: BoosterInventory }
   | { type: 'TICK' }
   | { type: 'RESTART'; seed: number }
 
@@ -47,7 +48,7 @@ export const gameMachine = setup({ types: { context: {} as Context, events: {} a
     selected: null,
     generation: 0,
     boosters: input.boosters ?? emptyBoosterInventory,
-    boosterReceipt: null,
+    boosterReceipts: [],
     boosterError: null,
   }),
   on: {
@@ -97,12 +98,18 @@ export const gameMachine = setup({ types: { context: {} as Context, events: {} a
           selected: null,
           boosters: spendBooster(context.boosters, event.command.booster),
           boosterError: null,
-          boosterReceipt: {
-            sequence: (context.boosterReceipt?.sequence ?? 0) + 1,
-            booster: event.command.booster,
-          },
+          boosterReceipts: [
+            ...context.boosterReceipts,
+            {
+              sequence: (context.boosterReceipts.at(-1)?.sequence ?? 0) + 1,
+              booster: event.command.booster,
+            },
+          ],
         }
       }),
+    },
+    SYNC_BOOSTERS: {
+      actions: assign(({ event }) => ({ boosters: event.boosters })),
     },
   },
 })

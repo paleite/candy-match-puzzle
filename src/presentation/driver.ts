@@ -55,6 +55,7 @@ export class PresentationDriver {
 
   constructor(host: PresentationHost) {
     this.host = host
+    this.suspended = typeof document !== 'undefined' && document.hidden
     this.motionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
     this.reducedMotion = this.motionQuery?.matches ?? false
     this.motionQuery?.addEventListener('change', this.motionListener)

@@ -250,6 +250,7 @@ export class AudioManager {
     this.paused = false
     const context = this.context
     if (this.unlocked && context && context.state === 'suspended') void context.resume().catch(() => undefined)
+    this.startMusicIfReady()
   }
 
   restartMusic(id: MusicId): void {

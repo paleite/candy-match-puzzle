@@ -44,13 +44,13 @@ function cellOptionLabel(index: number): string {
   return `${index} (row ${Math.floor(index / BOARD_SIZE) + 1}, column ${index % BOARD_SIZE + 1})`
 }
 
-type TextFieldProps = Readonly<{ label: string; value: string; onCommit: (value: string) => void }>
+type TextFieldProps = Readonly<{ label: string; value: string; onCommit: (value: string) => void; revision: number }>
 
-function TextField({ label, value, onCommit }: TextFieldProps) {
+function TextField({ label, value, onCommit, revision }: TextFieldProps) {
   return <label className="editor-field">
     <span>{label}</span>
     <input
-      key={value}
+      key={`${revision}:${value}`}
       type="text"
       defaultValue={value}
       onBlur={event => onCommit(event.currentTarget.value)}
@@ -63,16 +63,17 @@ type NumberFieldProps = Readonly<{
   label: string
   value: number
   onCommit: (value: number) => void
+  revision: number
   min?: number
   max?: number
   step?: number
 }>
 
-function NumberField({ label, value, onCommit, min, max, step = 1 }: NumberFieldProps) {
+function NumberField({ label, value, onCommit, revision, min, max, step = 1 }: NumberFieldProps) {
   return <label className="editor-field">
     <span>{label}</span>
     <input
-      key={String(value)}
+      key={`${revision}:${value}`}
       type="number"
       defaultValue={String(value)}
       min={min}
@@ -172,9 +173,9 @@ export function LevelEditor() {
     <section aria-label="Level settings">
       <h2>Level settings</h2>
       <div className="editor-fields">
-        <TextField label="Level ID" value={state.level.id} onCommit={value => dispatch({ type: 'SET_TEXT', field: 'id', value })} />
-        <TextField label="Title" value={state.level.title} onCommit={value => dispatch({ type: 'SET_TEXT', field: 'title', value })} />
-        <NumberField label="Moves" value={state.level.moves} min={1} max={100} onCommit={value => dispatch({ type: 'SET_NUMBER', field: 'moves', value })} />
+        <TextField label="Level ID" value={state.level.id} revision={state.inputRevision} onCommit={value => dispatch({ type: 'SET_TEXT', field: 'id', value })} />
+        <TextField label="Title" value={state.level.title} revision={state.inputRevision} onCommit={value => dispatch({ type: 'SET_TEXT', field: 'title', value })} />
+        <NumberField label="Moves" value={state.level.moves} revision={state.inputRevision} min={1} max={100} onCommit={value => dispatch({ type: 'SET_NUMBER', field: 'moves', value })} />
         <label className="editor-field">
           <span>Target color</span>
           <select
@@ -187,14 +188,15 @@ export function LevelEditor() {
             {ColorSchema.options.map(color => <option key={color} value={color}>{color}</option>)}
           </select>
         </label>
-        <NumberField label="Target count" value={state.level.targetCount} min={0} max={500} onCommit={value => dispatch({ type: 'SET_NUMBER', field: 'targetCount', value })} />
-        <NumberField label="Refill seed" value={state.level.seed} min={0} max={4294967295} onCommit={value => dispatch({ type: 'SET_NUMBER', field: 'seed', value })} />
-        <NumberField label="1-star score" value={state.level.starThresholds[0]} min={1} onCommit={value => dispatch({ type: 'SET_STAR_THRESHOLD', index: 0, value })} />
-        <NumberField label="2-star score" value={state.level.starThresholds[1]} min={1} onCommit={value => dispatch({ type: 'SET_STAR_THRESHOLD', index: 1, value })} />
+        <NumberField label="Target count" value={state.level.targetCount} revision={state.inputRevision} min={0} max={500} onCommit={value => dispatch({ type: 'SET_NUMBER', field: 'targetCount', value })} />
+        <NumberField label="Refill seed" value={state.level.seed} revision={state.inputRevision} min={0} max={4294967295} onCommit={value => dispatch({ type: 'SET_NUMBER', field: 'seed', value })} />
+        <NumberField label="2-star score" value={state.level.starThresholds[0]} revision={state.inputRevision} min={1} onCommit={value => dispatch({ type: 'SET_STAR_THRESHOLD', index: 0, value })} />
+        <NumberField label="3-star score" value={state.level.starThresholds[1]} revision={state.inputRevision} min={1} onCommit={value => dispatch({ type: 'SET_STAR_THRESHOLD', index: 1, value })} />
         {WEIGHT_FIELDS.map(([color, index]) => <NumberField
           key={color}
           label={`Weight ${color}`}
           value={state.level.weights[index]}
+          revision={state.inputRevision}
           min={0.000001}
           step={0.1}
           onCommit={value => dispatch({ type: 'SET_WEIGHT', index, value })}
@@ -248,8 +250,8 @@ export function LevelEditor() {
       <h2>Calibration</h2>
       <p>Calibration seeds start at {seedForRun(state.level.seed, 'calibration', 0)}. Evaluation seeds start at {seedForRun(state.level.seed, 'evaluation', 0)}. Both ranges use consecutive seeds and stay separate.</p>
       <div className="editor-fields">
-        <NumberField label="Calibration runs" value={calibrationRuns} min={1} max={100} onCommit={setCalibrationRuns} />
-        <NumberField label="Evaluation runs" value={evaluationRuns} min={1} max={100} onCommit={setEvaluationRuns} />
+        <NumberField label="Calibration runs" value={calibrationRuns} revision={state.inputRevision} min={1} max={100} onCommit={setCalibrationRuns} />
+        <NumberField label="Evaluation runs" value={evaluationRuns} revision={state.inputRevision} min={1} max={100} onCommit={setEvaluationRuns} />
       </div>
       <div className="editor-tools">
         <button type="button" onClick={handleCalibrate}>Run calibration</button>

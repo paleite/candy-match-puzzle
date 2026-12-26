@@ -4,6 +4,7 @@ import { schedule } from './event-queue'
 import { executeEffects } from './execute-effects'
 import { activeWave, storeWave } from './match-wave'
 import { emitPresentation, type Resolution } from './resolution'
+import { awardScore, scorePoints } from './scoring'
 
 export function scheduleWrappedEffect(state: Resolution, occupantId: number, radius: number, delayTicks: number, waveId: number): Resolution {
   return { ...state, queue: schedule(state.queue, state.queue.tick + delayTicks, 'effect', { kind: 'effect', occupantId, radius, causes: state.activeCauses, waveId }) }
@@ -16,7 +17,8 @@ export function resolveWrappedEffect(state: Resolution, occupantId: number, radi
   if (state.moving.has(occupantId)) return scheduleWrappedEffect(state, occupantId, radius, 1, wave.id)
   const game = { ...state.game, board: state.game.board.map(occupant => occupant?.id === occupantId ? { id: occupant.id, color: occupant.color } : occupant) }
   const executed = executeEffects(game, [{ cells: areaCells(8, anchor, radius).filter(index => state.game.level.topology.playable[index]) }], wave)
-  let next = recordDamage(state, executed.game, state.activeCauses)
+  const scored = executed.removedIds.has(occupantId) ? awardScore(executed.game, scorePoints.specialRemoval - scorePoints.candyRemoval) : executed.game
+  let next = recordDamage(state, scored, state.activeCauses)
   next = storeWave(next, executed.wave)
   const moving = new Set([...next.moving].filter(id => !executed.removedIds.has(id)))
   next = emitPresentation({ ...next, moving }, { kind: 'special', special: 'wrapped', anchor }, ...executed.presentation)

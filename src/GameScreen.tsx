@@ -38,7 +38,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   onBoosterUsed?: (booster: BoosterId) => void
 }) {
   const [snapshot, send] = useMachine(gameMachine, { input: { level, boosters } })
-  const { resolution, selected, generation, boosterReceipt, boosterError } = snapshot.context
+  const { resolution, selected, generation, boosterReceipts, boosterError } = snapshot.context
   const { game, moving, queue } = resolution
   const busy = moving.size > 0 || queue.pending.length > 0
   const objectives = objectiveState(game)
@@ -49,6 +49,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const [muted, setMuted] = useState(audioManager.isMuted)
   const [muteWarning, setMuteWarning] = useState(false)
   const lastReceiptRef = useRef(0)
+  const syncedBoostersRef = useRef(boosters)
   const reportedRef = useRef<number | null>(null)
   const lastTerminalRef = useRef('')
   const soundSequenceRef = useRef(-1)
@@ -62,10 +63,19 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   }, [])
 
   useEffect(() => {
-    if (!boosterReceipt || boosterReceipt.sequence <= lastReceiptRef.current) return
-    lastReceiptRef.current = boosterReceipt.sequence
-    onBoosterUsed?.(boosterReceipt.booster)
-  }, [boosterReceipt, onBoosterUsed])
+    const pending = boosterReceipts.filter(receipt => receipt.sequence > lastReceiptRef.current)
+    if (pending.length === 0) return
+    for (const receipt of pending) {
+      lastReceiptRef.current = receipt.sequence
+      onBoosterUsed?.(receipt.booster)
+    }
+  }, [boosterReceipts, onBoosterUsed])
+
+  useEffect(() => {
+    if (syncedBoostersRef.current === boosters) return
+    syncedBoostersRef.current = boosters
+    send({ type: 'SYNC_BOOSTERS', boosters })
+  }, [boosters, send])
 
   useEffect(() => {
     setAttemptActive(true)
