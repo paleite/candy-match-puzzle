@@ -1,0 +1,1238 @@
+{
+  "project": "Candy Match Puzzle",
+  "specification": "Candy Match Puzzle \u2014 Artwork Generation Specification (67 production assets)",
+  "renderer": "Blender 5.3.0, EEVEE, 256\u00d7256 RGBA PNG, generated via Blender MCP",
+  "productionDirectory": "public/assets/images/",
+  "assetCount": 67,
+  "assets": [
+    {
+      "filename": "candy-red-normal.png",
+      "category": "regular-candies",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        62,
+        22,
+        194,
+        234
+      ],
+      "bytes": 47970
+    },
+    {
+      "filename": "candy-orange-normal.png",
+      "category": "regular-candies",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        74,
+        234,
+        182
+      ],
+      "bytes": 39876
+    },
+    {
+      "filename": "candy-yellow-normal.png",
+      "category": "regular-candies",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        39,
+        22,
+        217,
+        234
+      ],
+      "bytes": 53394
+    },
+    {
+      "filename": "candy-green-normal.png",
+      "category": "regular-candies",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        22,
+        234,
+        234
+      ],
+      "bytes": 57081
+    },
+    {
+      "filename": "candy-blue-normal.png",
+      "category": "regular-candies",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        22,
+        234,
+        234
+      ],
+      "bytes": 57213
+    },
+    {
+      "filename": "candy-purple-normal.png",
+      "category": "regular-candies",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        24,
+        234,
+        232
+      ],
+      "bytes": 76817
+    },
+    {
+      "filename": "candy-red-horizontal.png",
+      "category": "horizontal-striped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        62,
+        22,
+        194,
+        234
+      ],
+      "bytes": 47629
+    },
+    {
+      "filename": "candy-orange-horizontal.png",
+      "category": "horizontal-striped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        74,
+        234,
+        182
+      ],
+      "bytes": 39109
+    },
+    {
+      "filename": "candy-yellow-horizontal.png",
+      "category": "horizontal-striped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        39,
+        22,
+        217,
+        234
+      ],
+      "bytes": 52123
+    },
+    {
+      "filename": "candy-green-horizontal.png",
+      "category": "horizontal-striped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        22,
+        234,
+        234
+      ],
+      "bytes": 56827
+    },
+    {
+      "filename": "candy-blue-horizontal.png",
+      "category": "horizontal-striped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        22,
+        234,
+        234
+      ],
+      "bytes": 56729
+    },
+    {
+      "filename": "candy-purple-horizontal.png",
+      "category": "horizontal-striped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        24,
+        234,
+        232
+      ],
+      "bytes": 76383
+    },
+    {
+      "filename": "candy-red-vertical.png",
+      "category": "vertical-striped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        62,
+        22,
+        194,
+        234
+      ],
+      "bytes": 49023
+    },
+    {
+      "filename": "candy-orange-vertical.png",
+      "category": "vertical-striped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        74,
+        234,
+        182
+      ],
+      "bytes": 41731
+    },
+    {
+      "filename": "candy-yellow-vertical.png",
+      "category": "vertical-striped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        39,
+        22,
+        217,
+        234
+      ],
+      "bytes": 53305
+    },
+    {
+      "filename": "candy-green-vertical.png",
+      "category": "vertical-striped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        22,
+        234,
+        234
+      ],
+      "bytes": 56423
+    },
+    {
+      "filename": "candy-blue-vertical.png",
+      "category": "vertical-striped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        22,
+        234,
+        234
+      ],
+      "bytes": 58286
+    },
+    {
+      "filename": "candy-purple-vertical.png",
+      "category": "vertical-striped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        24,
+        234,
+        232
+      ],
+      "bytes": 79164
+    },
+    {
+      "filename": "candy-red-wrapped.png",
+      "category": "wrapped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy core with semi-translucent cellophane wrapper; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        19,
+        41,
+        237,
+        215
+      ],
+      "bytes": 80079
+    },
+    {
+      "filename": "candy-orange-wrapped.png",
+      "category": "wrapped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy core with semi-translucent cellophane wrapper; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        19,
+        41,
+        237,
+        215
+      ],
+      "bytes": 78927
+    },
+    {
+      "filename": "candy-yellow-wrapped.png",
+      "category": "wrapped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy core with semi-translucent cellophane wrapper; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        19,
+        41,
+        237,
+        215
+      ],
+      "bytes": 79737
+    },
+    {
+      "filename": "candy-green-wrapped.png",
+      "category": "wrapped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy core with semi-translucent cellophane wrapper; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        19,
+        41,
+        237,
+        215
+      ],
+      "bytes": 76694
+    },
+    {
+      "filename": "candy-blue-wrapped.png",
+      "category": "wrapped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy core with semi-translucent cellophane wrapper; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        19,
+        41,
+        237,
+        215
+      ],
+      "bytes": 79408
+    },
+    {
+      "filename": "candy-purple-wrapped.png",
+      "category": "wrapped",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque candy core with semi-translucent cellophane wrapper; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        19,
+        41,
+        237,
+        215
+      ],
+      "bytes": 84419
+    },
+    {
+      "filename": "candy-red-fish.png",
+      "category": "fish",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Semi-translucent gummy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        45,
+        234,
+        211
+      ],
+      "bytes": 62301
+    },
+    {
+      "filename": "candy-orange-fish.png",
+      "category": "fish",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Semi-translucent gummy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        45,
+        234,
+        211
+      ],
+      "bytes": 63748
+    },
+    {
+      "filename": "candy-yellow-fish.png",
+      "category": "fish",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Semi-translucent gummy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        45,
+        234,
+        211
+      ],
+      "bytes": 64245
+    },
+    {
+      "filename": "candy-green-fish.png",
+      "category": "fish",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Semi-translucent gummy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        45,
+        234,
+        211
+      ],
+      "bytes": 63832
+    },
+    {
+      "filename": "candy-blue-fish.png",
+      "category": "fish",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Semi-translucent gummy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        45,
+        234,
+        211
+      ],
+      "bytes": 63777
+    },
+    {
+      "filename": "candy-purple-fish.png",
+      "category": "fish",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Semi-translucent gummy body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        45,
+        234,
+        211
+      ],
+      "bytes": 64333
+    },
+    {
+      "filename": "candy-color-bomb.png",
+      "category": "color-bomb",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque chocolate body; transparent RGBA corners",
+      "intendedLayer": "occupant",
+      "alphaBoundingBox": [
+        22,
+        31,
+        234,
+        225
+      ],
+      "bytes": 77025
+    },
+    {
+      "filename": "blocker-frosting-1.png",
+      "category": "frosting",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque piped frosting with transparent RGBA corners",
+      "intendedLayer": "blocker",
+      "alphaBoundingBox": [
+        12,
+        12,
+        244,
+        244
+      ],
+      "bytes": 102738
+    },
+    {
+      "filename": "blocker-frosting-2.png",
+      "category": "frosting",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque piped frosting with transparent RGBA corners",
+      "intendedLayer": "blocker",
+      "alphaBoundingBox": [
+        12,
+        12,
+        244,
+        244
+      ],
+      "bytes": 103456
+    },
+    {
+      "filename": "blocker-frosting-3.png",
+      "category": "frosting",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque piped frosting with transparent RGBA corners",
+      "intendedLayer": "blocker",
+      "alphaBoundingBox": [
+        12,
+        12,
+        244,
+        244
+      ],
+      "bytes": 106761
+    },
+    {
+      "filename": "blocker-frosting-4.png",
+      "category": "frosting",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque piped frosting with transparent RGBA corners",
+      "intendedLayer": "blocker",
+      "alphaBoundingBox": [
+        12,
+        12,
+        244,
+        244
+      ],
+      "bytes": 106254
+    },
+    {
+      "filename": "blocker-frosting-5.png",
+      "category": "frosting",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque piped frosting with transparent RGBA corners",
+      "intendedLayer": "blocker",
+      "alphaBoundingBox": [
+        12,
+        12,
+        244,
+        244
+      ],
+      "bytes": 107938
+    },
+    {
+      "filename": "underlay-jelly-1.png",
+      "category": "jelly",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Translucent jelly center with RGBA alpha; transparent corners",
+      "intendedLayer": "underlay",
+      "alphaBoundingBox": [
+        9,
+        9,
+        247,
+        247
+      ],
+      "bytes": 118750
+    },
+    {
+      "filename": "underlay-jelly-2.png",
+      "category": "jelly",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Translucent jelly center with RGBA alpha; transparent corners",
+      "intendedLayer": "underlay",
+      "alphaBoundingBox": [
+        9,
+        9,
+        247,
+        247
+      ],
+      "bytes": 118463
+    },
+    {
+      "filename": "blocker-chocolate.png",
+      "category": "chocolate-blocker",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque chocolate blocker; transparent RGBA corners",
+      "intendedLayer": "blocker",
+      "alphaBoundingBox": [
+        9,
+        9,
+        247,
+        247
+      ],
+      "bytes": 74678
+    },
+    {
+      "filename": "blocker-licorice.png",
+      "category": "licorice-blocker",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque dark rope; transparent RGBA background",
+      "intendedLayer": "blocker",
+      "alphaBoundingBox": [
+        12,
+        12,
+        244,
+        244
+      ],
+      "bytes": 79486
+    },
+    {
+      "filename": "overlay-lock-1.png",
+      "category": "lock-overlays",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque ropes with transparent gaps and corners",
+      "intendedLayer": "overlay",
+      "alphaBoundingBox": [
+        9,
+        17,
+        247,
+        239
+      ],
+      "bytes": 54844
+    },
+    {
+      "filename": "overlay-lock-2.png",
+      "category": "lock-overlays",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Opaque ropes with transparent gaps and corners",
+      "intendedLayer": "overlay",
+      "alphaBoundingBox": [
+        9,
+        12,
+        247,
+        244
+      ],
+      "bytes": 71840
+    },
+    {
+      "filename": "board-tile.png",
+      "category": "board-infrastructure",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA; selection and portals have transparent centers; tile has transparent corners",
+      "intendedLayer": "board/marker",
+      "alphaBoundingBox": [
+        4,
+        4,
+        252,
+        252
+      ],
+      "bytes": 70806
+    },
+    {
+      "filename": "board-selection.png",
+      "category": "board-infrastructure",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA; selection and portals have transparent centers; tile has transparent corners",
+      "intendedLayer": "board/marker",
+      "alphaBoundingBox": [
+        7,
+        7,
+        250,
+        249
+      ],
+      "bytes": 28369
+    },
+    {
+      "filename": "board-dispenser.png",
+      "category": "board-infrastructure",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA; selection and portals have transparent centers; tile has transparent corners",
+      "intendedLayer": "board/marker",
+      "alphaBoundingBox": [
+        19,
+        33,
+        237,
+        223
+      ],
+      "bytes": 54413
+    },
+    {
+      "filename": "board-portal-entrance.png",
+      "category": "board-infrastructure",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA; selection and portals have transparent centers; tile has transparent corners",
+      "intendedLayer": "board/marker",
+      "alphaBoundingBox": [
+        28,
+        17,
+        228,
+        239
+      ],
+      "bytes": 49115
+    },
+    {
+      "filename": "board-portal-exit.png",
+      "category": "board-infrastructure",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA; selection and portals have transparent centers; tile has transparent corners",
+      "intendedLayer": "board/marker",
+      "alphaBoundingBox": [
+        28,
+        17,
+        228,
+        239
+      ],
+      "bytes": 48733
+    },
+    {
+      "filename": "booster-hammer.png",
+      "category": "boosters",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparent background",
+      "intendedLayer": "ui-icon",
+      "alphaBoundingBox": [
+        37,
+        17,
+        219,
+        239
+      ],
+      "bytes": 54433
+    },
+    {
+      "filename": "booster-free-switch.png",
+      "category": "boosters",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparent background",
+      "intendedLayer": "ui-icon",
+      "alphaBoundingBox": [
+        17,
+        32,
+        239,
+        224
+      ],
+      "bytes": 64368
+    },
+    {
+      "filename": "booster-stripe-brush.png",
+      "category": "boosters",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparent background",
+      "intendedLayer": "ui-icon",
+      "alphaBoundingBox": [
+        55,
+        17,
+        201,
+        239
+      ],
+      "bytes": 46403
+    },
+    {
+      "filename": "booster-extra-moves.png",
+      "category": "boosters",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparent background",
+      "intendedLayer": "ui-icon",
+      "alphaBoundingBox": [
+        17,
+        17,
+        239,
+        239
+      ],
+      "bytes": 84840
+    },
+    {
+      "filename": "booster-start-color-bomb.png",
+      "category": "boosters",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparent background",
+      "intendedLayer": "ui-icon",
+      "alphaBoundingBox": [
+        17,
+        19,
+        239,
+        237
+      ],
+      "bytes": 72331
+    },
+    {
+      "filename": "booster-start-striped-wrapped.png",
+      "category": "boosters",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparent background",
+      "intendedLayer": "ui-icon",
+      "alphaBoundingBox": [
+        17,
+        30,
+        239,
+        226
+      ],
+      "bytes": 69112
+    },
+    {
+      "filename": "effect-sparkle.png",
+      "category": "effects",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparency; emissive glows and gradients use alpha",
+      "intendedLayer": "fx",
+      "alphaBoundingBox": [
+        14,
+        14,
+        242,
+        242
+      ],
+      "bytes": 51691
+    },
+    {
+      "filename": "effect-fragment.png",
+      "category": "effects",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparency; emissive glows and gradients use alpha",
+      "intendedLayer": "fx",
+      "alphaBoundingBox": [
+        44,
+        40,
+        212,
+        216
+      ],
+      "bytes": 53915
+    },
+    {
+      "filename": "effect-beam.png",
+      "category": "effects",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparency; emissive glows and gradients use alpha",
+      "intendedLayer": "fx",
+      "alphaBoundingBox": [
+        9,
+        78,
+        247,
+        178
+      ],
+      "bytes": 22223
+    },
+    {
+      "filename": "effect-shockwave.png",
+      "category": "effects",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparency; emissive glows and gradients use alpha",
+      "intendedLayer": "fx",
+      "alphaBoundingBox": [
+        8,
+        8,
+        248,
+        248
+      ],
+      "bytes": 41928
+    },
+    {
+      "filename": "effect-electric-arc.png",
+      "category": "effects",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparency; emissive glows and gradients use alpha",
+      "intendedLayer": "fx",
+      "alphaBoundingBox": [
+        9,
+        82,
+        247,
+        174
+      ],
+      "bytes": 31066
+    },
+    {
+      "filename": "effect-fish-trail.png",
+      "category": "effects",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparency; emissive glows and gradients use alpha",
+      "intendedLayer": "fx",
+      "alphaBoundingBox": [
+        38,
+        38,
+        218,
+        218
+      ],
+      "bytes": 63311
+    },
+    {
+      "filename": "effect-armed-glow.png",
+      "category": "effects",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparency; emissive glows and gradients use alpha",
+      "intendedLayer": "fx",
+      "alphaBoundingBox": [
+        13,
+        13,
+        243,
+        243
+      ],
+      "bytes": 56174
+    },
+    {
+      "filename": "ui-star-filled.png",
+      "category": "ui",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparent background; star empty/filled share silhouette; level markers have blank centers",
+      "intendedLayer": "ui",
+      "alphaBoundingBox": [
+        14,
+        20,
+        242,
+        236
+      ],
+      "bytes": 55683
+    },
+    {
+      "filename": "ui-star-empty.png",
+      "category": "ui",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparent background; star empty/filled share silhouette; level markers have blank centers",
+      "intendedLayer": "ui",
+      "alphaBoundingBox": [
+        14,
+        20,
+        242,
+        236
+      ],
+      "bytes": 53669
+    },
+    {
+      "filename": "ui-level-locked.png",
+      "category": "ui",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparent background; star empty/filled share silhouette; level markers have blank centers",
+      "intendedLayer": "ui",
+      "alphaBoundingBox": [
+        12,
+        12,
+        244,
+        244
+      ],
+      "bytes": 72394
+    },
+    {
+      "filename": "ui-level-available.png",
+      "category": "ui",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparent background; star empty/filled share silhouette; level markers have blank centers",
+      "intendedLayer": "ui",
+      "alphaBoundingBox": [
+        12,
+        12,
+        244,
+        244
+      ],
+      "bytes": 84521
+    },
+    {
+      "filename": "ui-level-completed.png",
+      "category": "ui",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparent background; star empty/filled share silhouette; level markers have blank centers",
+      "intendedLayer": "ui",
+      "alphaBoundingBox": [
+        12,
+        12,
+        244,
+        244
+      ],
+      "bytes": 86453
+    },
+    {
+      "filename": "ui-victory.png",
+      "category": "ui",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparent background; star empty/filled share silhouette; level markers have blank centers",
+      "intendedLayer": "ui",
+      "alphaBoundingBox": [
+        21,
+        9,
+        235,
+        247
+      ],
+      "bytes": 67277
+    },
+    {
+      "filename": "ui-failure.png",
+      "category": "ui",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "RGBA transparent background; star empty/filled share silhouette; level markers have blank centers",
+      "intendedLayer": "ui",
+      "alphaBoundingBox": [
+        18,
+        17,
+        238,
+        239
+      ],
+      "bytes": 69291
+    }
+  ],
+  "atlas": {
+    "image": "docs/artwork/atlas/candy-match-atlas.png",
+    "metadata": "docs/artwork/atlas/candy-match-atlas.json",
+    "frameCount": 67,
+    "frameSize": [
+      256,
+      256
+    ],
+    "atlasSize": [
+      2340,
+      2080
+    ],
+    "padding": 2
+  },
+  "reviewDeliverables": [
+    "docs/artwork/regular-candies-contact-sheet.png",
+    "docs/artwork/candy-family-matrix.png",
+    "docs/artwork/blockers-contact-sheet.png",
+    "docs/artwork/boosters-ui-contact-sheet.png",
+    "docs/artwork/board-preview.png",
+    "docs/artwork/effects-comparison-sheet.png",
+    "docs/artwork/readability-check.png"
+  ]
+}
