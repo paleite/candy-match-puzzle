@@ -1,5 +1,5 @@
 import type { Game } from './core'
-import { areaCells, stripeCells } from './effects'
+import { areaCells, type DamageEffect, stripeCells } from './effects'
 import type { Special } from './specials'
 
 export function specialCells(game: Game, anchor: number, special: Exclude<Special, 'fish'>, color?: Game['level']['targetColor']): number[] {
@@ -19,13 +19,18 @@ export function fishCandidates(game: Game, excluded: ReadonlySet<number>): numbe
   return objectives.length ? objectives : blockers.length ? blockers : available
 }
 
-export function matchDamageCells(game: Game, matched: readonly number[]): number[] {
-  const cells = new Set(matched)
-  for (const index of matched) {
-    for (const neighbor of [index - 8, index + 8, index - 1, index + 1]) {
-      if (neighbor < 0 || neighbor >= game.board.length || Math.abs(neighbor % 8 - index % 8) + Math.abs(Math.floor(neighbor / 8) - Math.floor(index / 8)) !== 1) continue
-      if (game.frosting[neighbor] || game.chocolate[neighbor] || game.board[neighbor]?.licorice) cells.add(neighbor)
+/** Direct hits cover matched cells. Adjacent hits cover blockers next to matched cells. */
+export function matchDamageEffect(game: Game, matched: readonly number[]): DamageEffect {
+  const cells = [...new Set(matched)]
+  const direct = new Set(cells)
+  const adjacent = new Set<number>()
+  for (const index of cells) {
+    for (const neighbor of [index - 1, index + 1, index - 8, index + 8]) {
+      if (neighbor < 0 || neighbor >= game.board.length) continue
+      if (Math.abs(neighbor % 8 - index % 8) + Math.abs(Math.floor(neighbor / 8) - Math.floor(index / 8)) !== 1) continue
+      if (direct.has(neighbor)) continue
+      if (game.frosting[neighbor] || game.chocolate[neighbor] || game.board[neighbor]?.licorice) adjacent.add(neighbor)
     }
   }
-  return [...cells]
+  return { cells, adjacent: [...adjacent] }
 }

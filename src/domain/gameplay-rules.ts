@@ -3,6 +3,7 @@ import type { Game } from './core'
 import { resolveWrappedEffect } from './delayed-effects'
 import { validateCommand } from './interaction'
 import { resolveMatches } from './match-resolution'
+import { clearWaves } from './match-wave'
 import { nextRandom } from './random'
 import type { Resolution, ResolutionRules } from './resolution'
 import { spawnDispensers } from './spawn'
@@ -49,7 +50,7 @@ function completeCommands(state: Resolution): Resolution {
 function evaluateTerminal(state: Resolution): Resolution {
   state = completeCommands(state)
   const game = state.game
-  state = { ...state, chocolateCommands: [], cellCauses: new Map(), activeCauses: [] }
+  state = clearWaves({ ...state, chocolateCommands: [], cellCauses: new Map(), activeCauses: [] })
   if (game.status !== 'playing') return state
   if (game.remaining === 0 && !game.jelly.some(Boolean) && !game.frosting.some(Boolean)) return { ...state, game: { ...game, status: 'won' } }
   if (game.moves <= 0) return { ...state, game: { ...game, status: 'lost' } }

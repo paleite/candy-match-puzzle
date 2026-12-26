@@ -3,8 +3,9 @@ import type { Candy } from './core'
 import { scheduleWrappedEffect } from './delayed-effects'
 import { schedule } from './event-queue'
 import { executeEffects } from './execute-effects'
+import { chooseCreationAnchor, startWave, storeWave } from './match-wave'
 import type { Resolution } from './resolution'
-import { matchDamageCells } from './special-effects'
+import { matchDamageEffect } from './special-effects'
 import { groups } from './specials'
 
 export function resolveMatches(state: Resolution, preferredAnchors: readonly number[] = []): Resolution {
@@ -12,18 +13,26 @@ export function resolveMatches(state: Resolution, preferredAnchors: readonly num
   const patterns = groups(settled, 8)
   if (!patterns.length) return state
   const creations = new Map<number, Candy>()
+  const reserved = new Set<number>()
   let nextId = state.game.nextId
   for (const pattern of patterns) {
     if (!pattern.special) continue
-    const anchor = [...preferredAnchors, ...pattern.intersections, ...pattern.cells].find(index => pattern.cells.includes(index) && settled[index] && !settled[index].special && !state.game.overlay[index])
-    if (anchor !== undefined) creations.set(anchor, { id: nextId++, color: settled[anchor]!.color, special: pattern.special })
+    const anchor = chooseCreationAnchor(pattern, preferredAnchors, settled, state.game.overlay, reserved)
+    if (anchor === undefined) continue
+    reserved.add(anchor)
+    creations.set(anchor, { id: nextId++, color: settled[anchor]!.color, special: pattern.special })
   }
-  let next: Resolution = state
+  const started = startWave(state, 'match', new Set([...creations.values()].map(creation => creation.id)))
+  let wave = started.wave
+  let next = started.state
   for (const pattern of patterns) {
     const causes = mergeCauses(...pattern.cells.map(index => state.cellCauses.get(index) ?? []))
-    const damage = executeEffects(next.game, [{ cells: matchDamageCells(next.game, pattern.cells) }])
-    next = { ...recordDamage(next, damage.game, causes), activeCauses: causes, presentation: [...next.presentation, ...damage.presentation], moving: new Set([...next.moving].filter(id => !damage.removedIds.has(id))) }
-    for (const effect of damage.delayed) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1)
+    const damage = executeEffects(next.game, [matchDamageEffect(next.game, pattern.cells)], wave)
+    wave = damage.wave
+    next = recordDamage(next, damage.game, causes)
+    next = storeWave(next, wave)
+    next = { ...next, activeCauses: causes, presentation: [...next.presentation, ...damage.presentation], moving: new Set([...next.moving].filter(id => !damage.removedIds.has(id))) }
+    for (const effect of damage.delayed) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, wave.id)
   }
   const board = next.game.board.map((occupant, index) => occupant ?? creations.get(index) ?? null)
   const cellCauses = new Map(next.cellCauses)

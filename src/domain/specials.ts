@@ -1,7 +1,8 @@
 import type { Board, Color } from './core'
 export type Special = 'horizontal' | 'vertical' | 'wrapped' | 'bomb' | 'fish'
+export type MatchGroup = Readonly<{ cells: number[]; special?: Special; intersections: number[] }>
 type Pattern = { cells: number[]; kind: 'horizontal' | 'vertical' | 'square' }
-export function groups(board: Board, size: number) {
+export function groups(board: Board, size: number): MatchGroup[] {
   const patterns: Pattern[] = []
   const colorAt = (index: number) => board[index]?.armed || board[index]?.licorice || board[index]?.special === 'bomb' ? undefined : board[index]?.color
   for (let index = 0; index < board.length; index++) {
@@ -26,7 +27,7 @@ export function groups(board: Board, size: number) {
     const cells = [...new Set(group.flatMap(pattern => pattern.cells))].sort((a, b) => a - b)
     const horizontal = group.filter(pattern => pattern.kind === 'horizontal')
     const vertical = group.filter(pattern => pattern.kind === 'vertical')
-    const intersections = horizontal.flatMap(pattern => pattern.cells.filter(cell => vertical.some(other => other.cells.includes(cell))))
+    const intersections = [...new Set(horizontal.flatMap(pattern => pattern.cells.filter(cell => vertical.some(other => other.cells.includes(cell)))))].sort((first, second) => first - second)
     let special: Special | undefined
     if (group.some(pattern => pattern.kind !== 'square' && pattern.cells.length >= 5)) special = 'bomb'
     else if (intersections.length) special = 'wrapped'

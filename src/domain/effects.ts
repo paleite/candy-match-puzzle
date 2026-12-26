@@ -2,6 +2,8 @@ import type { Board } from './core'
 
 export type Axis = 'horizontal' | 'vertical'
 
+export type DamageEffect = Readonly<{ cells: readonly number[]; adjacent?: readonly number[] }>
+
 export function stripeCells(board: Board, size: number, anchor: number, axis: Axis): number[] {
   const cells = [anchor]
   const stride = axis === 'horizontal' ? 1 : size
@@ -21,13 +23,17 @@ export function areaCells(boardSize: number, anchor: number, radius: number): nu
     Math.abs(index % boardSize - anchor % boardSize) <= radius)
 }
 
-export function countEffectHits(effects: readonly (readonly number[])[], cellCount: number): number[] {
-  const hits = Array<number>(cellCount).fill(0)
-  for (const effect of effects) {
-    for (const index of new Set(effect)) {
-      if (!Number.isInteger(index) || index < 0 || index >= cellCount) throw new RangeError('Invalid effect cell: ' + index)
-      hits[index] = hits[index]! + 1
-    }
+/** Normalize one effect. Each cell is hit at most once per effect and direct cells win over adjacent cells. */
+export function effectTargets(effect: DamageEffect, cellCount: number): Readonly<{ cells: readonly number[]; adjacent: readonly number[] }> {
+  const cells = new Set<number>()
+  for (const index of effect.cells) {
+    if (!Number.isInteger(index) || index < 0 || index >= cellCount) throw new RangeError('Invalid effect cell: ' + index)
+    cells.add(index)
   }
-  return hits
+  const adjacent = new Set<number>()
+  for (const index of effect.adjacent ?? []) {
+    if (!Number.isInteger(index) || index < 0 || index >= cellCount) throw new RangeError('Invalid adjacent effect cell: ' + index)
+    if (!cells.has(index)) adjacent.add(index)
+  }
+  return { cells: [...cells], adjacent: [...adjacent] }
 }
