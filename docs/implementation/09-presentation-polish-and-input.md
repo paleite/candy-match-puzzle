@@ -52,7 +52,7 @@ Frame 277.75 s of the analyzed `gameplay-2025-1080.mp4` recording (see [animatio
 | `src/assets/art-loader.ts` | Artwork preload and texture creation | Decodes every asset once, reports progress, retries failures, reuses settled textures. |
 | `src/assets/ArtPreloadGate.tsx` | Blocking artwork gate | Mounts game/editor screens only after all artwork is ready; accessible loading/progress/error/retry UI. |
 | `src/assets/resolution.ts` | Resolution-tier selection | `standard` (half-size derivatives, DPR <= 2) vs `full` (masters, DPR > 2), selected once per page load. |
-| `src/levels/campaign.ts` | Campaign level topology builder | Emits vertical transport edges only; each playable column segment refills from its top dispenser without sideways moves. |
+| `src/levels/campaign.ts` | Campaign level topology builder | Emits vertical transport edges only; `transport.ts` adds vertical-first diagonal fallback into pockets with no straight-down supply. |
 | `src/GameScreen.tsx` | HUD, status copy and board host props | Color Bomb target status, animated HUD keys, jelly buttons, confirmations, attempt persistence. |
 | `src/campaign/Overworld.tsx` | Campaign progression UI | Winding map-style 20-level path with unlocked/completed markers and resume support. |
 | `src/campaign/progress.ts` | Progress validation and storage | Existing v2 progress retained; adds strict `attempt:v1` resumable attempt schema. |
@@ -72,7 +72,7 @@ Frame 277.75 s of the analyzed `gameplay-2025-1080.mp4` recording (see [animatio
 - No King font, texture, level data or proprietary asset is introduced. Selection/target rings are procedural Pixi graphics; the fish sprite is the repository's original `special-fish.png`. Standard-resolution artwork is generated solely as half-size derivatives of repository-owned originals.
 - Artwork consumers never mount before the preload gate reports `ready`; a failed asset shows an error/retry state instead of exposing procedural fallbacks. The evidence workbench remains independent and makes no artwork requests.
 - Confirmations are presentation-only: authoritative machine actions and booster inventory writes run only after the dialog is confirmed. Persisted attempt records are validated with Zod and checked against campaign levels before the machine accepts them.
-- Campaign gravity is purely a domain topology change: all transport edges increase board row by one within the same column, so the graph remains acyclic and every playable cell remains reachable from its column dispenser. Explicit diagonal/portal edges remain valid editor topology but are never auto-generated for campaign play.
+- Campaign gravity uses vertical one-row edges plus a vertical-first diagonal fallback in `planTransport`: only an empty pocket with no straight-down source (typically below a blocker) can receive a candy diagonally from an adjacent upper cell whose own downward path is blocked. Explicit diagonal/portal edges remain valid editor topology and are never auto-generated in campaign topology.
 
 ## Implemented UI stylization roadmap
 
@@ -105,15 +105,16 @@ These items close the UI-stylization gap without copying King assets or changing
 
 ### Campaign gravity correction
 
-- An earlier change added deterministic `diagonal` edges to campaign topology so gravity could route around blockers and shaped-board voids. That made candies slide sideways into neighbouring columns and produced irregular, jumpy falls (notably on Level 3).
-- `buildTopology()` in `src/levels/campaign.ts` now emits vertical one-row-down edges only. Each playable column segment refills straight down from its top dispenser, and pockets under frosting wait until the frosting path is cleared; explicit diagonal/portal edges remain valid editor topology but are never auto-generated for campaign levels.
-- Deterministic headless verification on all 20 campaign levels: zero non-vertical edges; across 2,228 simulated moves and 140 seed runs there were zero sideways gravity moves and the maximum vertical step was one row per tick. On Level 3's 20 independent seeds no run failed to settle; Level 2 won 20/20 seeds used for the pocket-fill probe.
+- An earlier change added deterministic `diagonal` edges to campaign topology for every cell. That let candies slide sideways even when a straight-down path or refill stream existed, producing irregular, jumpy falls (notably on Level 3).
+- `buildTopology()` in `src/levels/campaign.ts` therefore emits vertical one-row-down edges only. Each playable column segment refills straight down from its top dispenser, and primary vertical supply always wins.
+- Closer review of Candy Crush level 2 gameplay (1:40.2–1:41.0 local reference recording) shows a green candy falling down column 3, then sliding diagonally left into an empty pocket below a blocker in column 2; a second stream later fills the right-hand pocket. This is the standard fallback where a pocket has no straight-down source. `planTransport` now permits a one-cell diagonal move only when (a) the destination is empty and has no straight-down source from a candy or unblocked dispenser above, and (b) the source candy is blocked directly below and is not already moving or reserved. Destination scanning is row-major for determinism; exact competing-source tie-breaks remain provisional because the King implementation chooses a stream side in ways not established by the recording.
+- Deterministic headless verification after the change: all 20 campaign topologies still contain zero non-vertical edges; 1,896 simulated moves across 140 seed runs produced 1,473 diagonal fallback moves, every one a one-row adjacent-column move, every run settled and max row step remained one. Targeted probes confirm vertical fall/dispenser supply suppresses diagonal moves and a source with an empty cell below falls straight down. Pockets under unresolved frostings remain empty while no adjacent source exists.
 
 ## Verification for this revision
 
 - `pnpm typecheck`, `pnpm lint`, `pnpm build` pass after integration (Vite reports only the existing large-chunk advisory).
 - Domain checks: unmatched special + normal rejected; matched special + normal accepted; special + special accepted; Color Bomb + regular accepted; Color Bomb + licorice rejected; single tap special rejected; Color Bomb swap emits `special` event with target color and target cells.
-- Campaign gravity: all campaign topology edges are vertical one-row steps; deterministic simulator probe above reports zero sideways moves, max one-row step, and all runs settle (Level 2 20/20 wins, Level 3 16/20 wins, 0 failed).
+- Campaign gravity: all campaign topology edges remain vertical one-row steps; the deterministic probe reports one-row maximum steps, bounded fallback settlement with zero unsettled runs, and targeted vertical-priority checks pass.
 - Browser checks: artwork gate blocks screen mount until ready and resolves standard/full URLs; map renders 20 nodes; Level 2 opens; Campaign confirmation dialog appears and Cancel preserves the board; reload restores the same Level 2 attempt; standard derivative images load in `<img>`; reduced-motion and failure/retry behavior were checked with headless Chromium during the slice implementations.
 - Prior input/motion checks: circular selection ring behind candy, edge-to-edge drag release outside canvas, crush ghosts, fish travel delay and Color Bomb target rings; fish/swing/stripe/wrapped choreography is driven by presentation events and needs no domain changes.
 

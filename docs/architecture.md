@@ -39,7 +39,7 @@ The [implemented architecture schematic](diagrams/implemented-architecture.svg) 
 | Path | Ownership |
 |---|---|
 | src/domain/core.ts | `Game`, `Candy`, `Board`, `createGame`, board size and colors |
-| src/domain/topology.ts | `TopologySchema` and validated transport topology; campaign builder emits vertical edges only so columns fall straight down without sideways drift |
+| src/domain/topology.ts | `TopologySchema` and validated transport topology; campaign builder emits vertical edges only, while `transport.ts` adds bounded diagonal fallback into pockets with no vertical supply |
 | src/domain/event-queue.ts | Integer logical ticks, phase/sequence ordering and bounded `advance` |
 | src/domain/random.ts | `nextRandom` seeded Mulberry32 transition |
 | src/domain/resolution.ts | `Resolution`, `createResolution`, `enqueueCommand`, `emitPresentation`, `advanceResolution`, `ResolutionRules` |
