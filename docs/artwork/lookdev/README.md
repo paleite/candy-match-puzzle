@@ -21,6 +21,9 @@ The experiments follow the rendering study supplied on 2026-12-26. They test cam
 | [geometry/geometry-reference-weight.png](geometry/geometry-reference-weight.png) | Geometry result: selected decomp-aligned forms rendered at board-sample optical weights, compared with current production coverage. |
 | [geometry/green-geometry.png](geometry/green-geometry.png), [blue](geometry/blue-geometry.png), [orange](geometry/orange-geometry.png), [red](geometry/red-geometry.png), [purple](geometry/purple-geometry.png), [yellow](geometry/yellow-geometry.png) | Per-family geometry ablation sheets: current-like form plus decomp-aligned topology/proportion variants under one fixed shader and studio rig. |
 | [geometry/geometry-experiments.json](geometry/geometry-experiments.json), [geometry/current-optical-weight.json](geometry/current-optical-weight.json) | Complete geometry-shot settings, selected candidates, reference-weight factors and measured current alpha coverage. |
+| [turtle-candy/turtle-candy-sheet.png](turtle-candy/turtle-candy-sheet.png) | Procedural turtle candy 3D model: hero, top, three-quarter, side and shell-detail renders. |
+| [turtle-candy/turtle-candy.blend](turtle-candy/turtle-candy.blend), [turtle-candy/turtle-candy.glb](turtle-candy/turtle-candy.glb) | Editable Blender scene and portable glTF binary for the turtle candy model. |
+| [turtle-candy/metadata.json](turtle-candy/metadata.json), [turtle-candy/](turtle-candy/) | Model dimensions, material values, camera settings and individual 64-sample RGBA renders. |
 
 ## Scene and rig
 
@@ -112,6 +115,18 @@ Remaining differences after revision:
 
 **Agreement nuance:** the geometry critique is partially supported against the decomp originals. The biggest real gains are blue's ball depth + seam, orange's ring/aspect, purple's 6-lobe cluster, and red's plump upright bean; green and yellow were already close and only needed proportion/curvature refinement. Multiple isolated reflections remain a lighting/material issue, not geometry.
 
+## Turtle candy 3D model
+
+The user-provided reference photo of a turtle-shaped candy motivated an original procedural Blender model (`tools/blender/turtle_candy.py`):
+
+- **White marshmallow body:** six fused lobes (head, tail, four legs) plus a central cushion, built from 13 metaball elements, fused into one mesh and normalized to 2.56 × 2.82 × 0.72 units. The underside is rounded with no clamp artifacts.
+- **Lime gummy shell:** an oval dome (1.70 × 2.00 units, top at z = 1.01) nestled into the white body, using a subsurface/transmission Principled material (`#c4cb4d`, roughness 0.20, coat 0.30/0.15, SSS 0.26, transmission 0.28).
+- **Tortoise scutes:** seven raised hexagonal plates (one central + six ring) generated as patches conforming to the dome, with beveled edges and narrow grooves; relief 0.030 units, hex radius 0.24, anisotropic 1.12 × 1.30 pattern.
+- **Studio renders:** hero 1024×768 on procedural dark fabric, top 800×800, three-quarter 900×700, side 900×600 and shell detail 900×700 (Cycles CPU, 64 samples, orthographic cameras, Khronos PBR Neutral).
+- **Deliverables:** `turtle-candy.blend`, `turtle-candy.glb`, five RGBA PNG renders, `metadata.json` and `turtle-candy-sheet.png` under `docs/artwork/lookdev/turtle-candy/`.
+
+This is an original product-direction model built from the shape language of the reference photo; the reference image and decompiled sprites are not committed. The scutes use raised surface plates over a smooth dome (not boolean-carved grooves), and the model is not yet wired into runtime assets or the game manifest.
+
 ## Reproduce
 
 ```bash
@@ -132,6 +147,11 @@ blender -b --python tools/blender/lookdev_geometry.py -- \
   --out docs/artwork/lookdev/geometry/renders --samples 32
 python3 tools/blender/build_geometry_sheets.py \
   --renders docs/artwork/lookdev/geometry/renders --out docs/artwork/lookdev/geometry
+
+# Procedural turtle candy model, renders, .blend/.glb and contact sheet:
+blender -b --python tools/blender/turtle_candy.py -- \
+  --out docs/artwork/lookdev/turtle-candy --samples 64
+python3 tools/blender/build_turtle_sheet.py --dir docs/artwork/lookdev/turtle-candy
 ```
 
 The `.blend` is generated from `tools/blender/lookdev_experiments.py`; edit the script rather than only the binary so the scene stays reproducible.
@@ -142,5 +162,6 @@ The `.blend` is generated from `tools/blender/lookdev_experiments.py`; edit the 
 - Decompiled Candy Crush reference sprites were used only as local geometry overlays for measurement; those reference crops and overlay sheets are excluded from the repository and are not shipped assets.
 - Cycles physical transmission is not equivalent to PixiJS alpha sprites; the jelly caveat is unresolved for production.
 - No runtime game code consumes these renders; the shipped artwork and asset manifest are unchanged.
- - The experiment geometry is deliberately simple representative lookdev geometry, not final production asset geometry.
+- The experiment geometry is deliberately simple representative lookdev geometry, not final production asset geometry.
 - The geometry-first study reconstructs silhouettes from decompiled sprite proportions and surface features; the actual source Blender meshes were not in the repository, so exact topology could not be compared or reused.
+- The turtle candy model is an original lookdev reconstruction from a user-provided candy photo; it is not a recovered source mesh or a shipped/runtime asset. Its gummy shell uses a hybrid SSS + transmission approximation under Cycles, and its scutes are raised plates over a smooth dome rather than carved geometry.
