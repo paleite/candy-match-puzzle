@@ -6,7 +6,7 @@ import { preloadArt, subscribeArt } from './assets/art-loader'
 import { BoardBackdrop, type BoardMarker, CellLayerArt, EMPTY_CELL_LAYERS, OccupantArt } from './assets/pixi-art'
 import { createBoardEffect, FISH_TRAVEL_DURATION } from './assets/pixi-effects'
 import { type Game, size } from './domain/core'
-import type { OccupantReference, SwapCommand } from './domain/interaction'
+import { type OccupantReference, type SwapCommand, validateCommand } from './domain/interaction'
 import type { PresentationEffectEvent, PresentationLog, PresentationSwapEvent } from './domain/presentation'
 import { bombTargetColor } from './domain/special-effects'
 import { isPageSuspended } from './lifecycle/page-lifecycle'
@@ -16,9 +16,29 @@ const cellSize = 64, extent = size * cellSize
 const swapDuration = 0.14
 const invalidNudge = 0.08, invalidReturn = 0.18
 const dragThreshold = cellSize / 3
+const cascadeStagger = 0.045, cascadeMaxDelay = 0.2
+const hintIdleDelay = 2500
+const emptyMoving: ReadonlySet<number> = new Set()
 type CrushEntry = Readonly<{ container: Container; timeline: gsap.core.Timeline }>
 type FishImpact = Readonly<{ delay: number; occupantId: number | null }>
+type SpriteEntry = { art: OccupantArt; appearanceKey: string; spawn?: gsap.core.Timeline }
 type Props = Readonly<{ presentation: PresentationLog; attempt: number; game: Game; moving: ReadonlySet<number>; selected: OccupantReference | null; onPress: (reference: OccupantReference) => void; onSwap: (command: SwapCommand) => void; onTerminalPresented: (attempt: number, status: Game['status']) => void }>
+
+function findHint(game: Game): readonly [number, number] | null {
+  if (game.status !== 'playing' || game.moves <= 0) return null
+  for (let index = 0; index < game.board.length; index++) {
+    const first = game.board[index]
+    if (!first) continue
+    const neighbors = [index % size < size - 1 ? index + 1 : -1, index + size < game.board.length ? index + size : -1]
+    for (const second of neighbors) {
+      if (second < 0) continue
+      const other = game.board[second]
+      if (!other) continue
+      if (validateCommand(game, emptyMoving, { first: { index, id: first.id }, second: { index: second, id: other.id } }, size)) return [index, second]
+    }
+  }
+  return null
+}
 
 export function PixiBoard(props: Props) {
   const hostRef = useRef<HTMLDivElement>(null), latestRef = useRef(props), updateRef = useRef<(() => void) | null>(null)
@@ -29,30 +49,141 @@ export function PixiBoard(props: Props) {
     const app = new Application(), underLayer = new Container(), overLayer = new Container(), crushLayer = new Container()
     const backdrop = new BoardBackdrop(extent)
     const cellArts = Array.from({ length: size * size }, (_, index) => new CellLayerArt(index % size * cellSize, Math.floor(index / size) * cellSize, cellSize))
-    const sprites = new Map<number, { art: OccupantArt }>()
+    const sprites = new Map<number, SpriteEntry>()
     const spriteCells = new Map<number, number>()
     const effectLayers = new Set<Container>()
     const crushEntries = new Set<CrushEntry>()
     const fishImpacts = new Map<number, FishImpact>()
     const lifecycle = { disposed: false }
+    const motionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
+    let reducedMotion = motionQuery?.matches ?? false
     let initialized = false
+    let hasReconciled = false
     let driver: PresentationDriver | null = null
+    let cascadeCursor = 0
+    let hintCells: readonly number[] = []
+    let hintPulse: gsap.core.Tween | null = null
+    let hintTimer: number | null = null
     const render = () => { if (!lifecycle.disposed && !document.hidden) app.render() }
     const center = (index: number) => ({ x: index % size * cellSize + 32, y: Math.floor(index / size) * cellSize + 32 })
-    const resetTransform = (art: OccupantArt) => { art.container.scale.set(1, 1); art.container.rotation = 0 }
+    const resetTransform = (art: OccupantArt) => { art.container.scale.set(1, 1); art.container.rotation = 0; art.container.alpha = 1 }
     const animationHandle = (animation: gsap.core.Tween | gsap.core.Timeline, onCancel?: () => void): AnimationHandle => ({
       pause: () => { animation.pause() },
       resume: () => { animation.resume() },
       cancel: () => { animation.kill(); onCancel?.() },
     })
+    const cancelSpawn = (sprite: SpriteEntry): void => {
+      if (!sprite.spawn) return
+      sprite.spawn.kill()
+      sprite.spawn = undefined
+    }
+    const spawnPop = (sprite: SpriteEntry, special = false): void => {
+      if (reducedMotion) return
+      cancelSpawn(sprite)
+      const { container } = sprite.art
+      gsap.killTweensOf(container.scale)
+      resetTransform(sprite.art)
+      const base = special ? 0.4 : 0.5
+      const peak = special ? 1.24 : 1.12
+      container.scale.set(base, base)
+      const timeline = gsap.timeline({
+        onUpdate: render,
+        onComplete: () => { sprite.spawn = undefined; resetTransform(sprite.art); render() },
+      })
+      timeline.to(container.scale, { x: peak, y: peak, duration: 0.13, ease: 'back.out(2.2)' }, 0)
+      timeline.to(container.scale, { x: 0.95, y: 0.95, duration: 0.075, ease: 'sine.inOut' }, 0.13)
+      timeline.to(container.scale, { x: 1, y: 1, duration: 0.115, ease: 'back.out(1.8)' }, 0.205)
+      sprite.spawn = timeline
+    }
+    const killHintPulse = (): void => {
+      if (!hintPulse) return
+      hintPulse.kill()
+      hintPulse = null
+    }
+    const startHintPulse = (): void => {
+      killHintPulse()
+      if (!hintCells.length) return
+      if (reducedMotion) {
+        for (const index of hintCells) cellArts[index]?.setHintPulse(0.7)
+        render()
+        return
+      }
+      const pulse = { value: 0 }
+      hintPulse = gsap.to(pulse, {
+        value: 1,
+        duration: 0.55,
+        ease: 'sine.inOut',
+        repeat: -1,
+        yoyo: true,
+        onUpdate: () => {
+          for (const index of hintCells) cellArts[index]?.setHintPulse(pulse.value)
+          render()
+        },
+      })
+    }
+    const hideHint = (): void => {
+      killHintPulse()
+      if (!hintCells.length) return
+      for (const index of hintCells) cellArts[index]?.setHinted(false)
+      hintCells = []
+      render()
+    }
+    const showHint = (pair: readonly [number, number]): void => {
+      killHintPulse()
+      for (const index of hintCells) cellArts[index]?.setHinted(false)
+      hintCells = [...pair]
+      for (const index of hintCells) cellArts[index]?.setHinted(true)
+      startHintPulse()
+      render()
+    }
+    const scheduleHint = (): void => {
+      if (hintTimer !== null) {
+        window.clearTimeout(hintTimer)
+        hintTimer = null
+      }
+      hideHint()
+      const current = latestRef.current
+      if (lifecycle.disposed || isPageSuspended() || current.game.status !== 'playing' || current.game.moves <= 0 || current.moving.size > 0 || current.selected) return
+      hintTimer = window.setTimeout(() => {
+        hintTimer = null
+        const latest = latestRef.current
+        if (lifecycle.disposed || isPageSuspended() || document.hidden || latest.game.status !== 'playing' || latest.game.moves <= 0 || latest.moving.size > 0 || latest.selected) return
+        const pair = findHint(latest.game)
+        if (pair) showHint(pair)
+      }, hintIdleDelay)
+    }
+    const handleMotionChange = (event: MediaQueryListEvent): void => {
+      reducedMotion = event.matches
+      if (!reducedMotion) {
+        if (hintCells.length) startHintPulse()
+        return
+      }
+      for (const sprite of sprites.values()) {
+        if (!sprite.spawn) continue
+        cancelSpawn(sprite)
+        resetTransform(sprite.art)
+      }
+      for (const entry of [...crushEntries]) {
+        entry.timeline.kill()
+        entry.container.destroy({ children: true })
+        crushEntries.delete(entry)
+      }
+      fishImpacts.clear()
+      killHintPulse()
+      for (const index of hintCells) cellArts[index]?.setHintPulse(0.7)
+      render()
+    }
+    motionQuery?.addEventListener('change', handleMotionChange)
     const crushOccupant = (occupantId: number, delay = 0): void => {
       const sprite = sprites.get(occupantId)
       if (!sprite) return
       sprites.delete(occupantId)
       spriteCells.delete(occupantId)
+      cancelSpawn(sprite)
       const container = sprite.art.container
       gsap.killTweensOf(container)
       gsap.killTweensOf(container.scale)
+      resetTransform(sprite.art)
       crushLayer.addChild(container)
       const spin = ((occupantId * 37) % 100 / 100 - 0.5) * 0.7
       const entry: CrushEntry = {
@@ -70,10 +201,11 @@ export function PixiBoard(props: Props) {
     }
     const host: PresentationHost = {
       reconcile(snapshot: PresentationSnapshot) {
+        const initialLoad = !hasReconciled
         backdrop.sync()
         const ids = new Set<number>()
         for (const candy of snapshot.game.board) if (candy) ids.add(candy.id)
-        for (const [id, sprite] of sprites) if (!ids.has(id)) { sprite.art.destroy(); sprites.delete(id); spriteCells.delete(id) }
+        for (const [id, sprite] of sprites) if (!ids.has(id)) { cancelSpawn(sprite); sprite.art.destroy(); sprites.delete(id); spriteCells.delete(id) }
         const selectedCandy = snapshot.selected ? snapshot.game.board[snapshot.selected.index] : undefined
         const selectedBombColor = snapshot.selected && selectedCandy?.id === snapshot.selected.id && selectedCandy.special === 'bomb' ? bombTargetColor(snapshot.game) : null
         const topology = snapshot.game.level.topology
@@ -108,25 +240,35 @@ export function PixiBoard(props: Props) {
         snapshot.game.board.forEach((candy, index) => {
           if (!candy) return
           const { x, y } = center(index)
+          const nextKey = `${candy.color}:${candy.special ?? ''}:${candy.licorice ?? false}:${candy.armed ?? false}`
           let sprite = sprites.get(candy.id)
           if (!sprite) {
             const art = new OccupantArt()
             art.container.position.set(x, snapshot.moving.has(candy.id) ? y - cellSize : y)
-            sprite = { art }
+            sprite = { art, appearanceKey: nextKey }
             sprites.set(candy.id, sprite)
             app.stage.addChild(art.container)
+            sprite.art.sync(candy)
+            if (!initialLoad && !snapshot.moving.has(candy.id)) spawnPop(sprite, candy.special !== undefined || candy.armed === true)
+          } else {
+            const container = sprite.art.container
+            const upgraded = !initialLoad && nextKey !== sprite.appearanceKey && (candy.special !== undefined || candy.armed === true) && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
+            sprite.art.sync(candy)
+            sprite.appearanceKey = nextKey
+            if (upgraded) spawnPop(sprite, true)
           }
           spriteCells.set(candy.id, index)
-          sprite.art.sync(candy)
         })
         app.stage.setChildIndex(overLayer, app.stage.children.length - 1)
         app.stage.setChildIndex(crushLayer, app.stage.children.length - 1)
         for (const effect of effectLayers) app.stage.setChildIndex(effect, app.stage.children.length - 1)
+        hasReconciled = true
         render()
       },
       snapOccupant(occupantId, cell) {
         const sprite = sprites.get(occupantId)
         if (!sprite) return
+        cancelSpawn(sprite)
         const { x, y } = center(cell)
         gsap.killTweensOf(sprite.art.container)
         gsap.killTweensOf(sprite.art.container.scale)
@@ -141,6 +283,8 @@ export function PixiBoard(props: Props) {
         const container = sprite.art.container
         const distance = Math.hypot(container.x - x, container.y - y)
         if (distance <= 0.5) return null
+        cancelSpawn(sprite)
+        resetTransform(sprite.art)
         const timeline = gsap.timeline({ onUpdate: render, onComplete: () => { resetTransform(sprite.art); render(); onComplete() } })
         timeline.to(container, { x, y, duration, ease: 'power2.out' }, 0)
         if (distance >= cellSize * 0.75) {
@@ -153,6 +297,10 @@ export function PixiBoard(props: Props) {
         const first = sprites.get(event.command.first.id)
         const second = sprites.get(event.command.second.id)
         if (!first || !second) return null
+        cancelSpawn(first)
+        cancelSpawn(second)
+        resetTransform(first.art)
+        resetTransform(second.art)
         const firstHome = center(event.command.first.index), secondHome = center(event.command.second.index)
         const firstOther = center(event.command.second.index), secondOther = center(event.command.first.index)
         const firstContainer = first.art.container, secondContainer = second.art.container
@@ -181,25 +329,28 @@ export function PixiBoard(props: Props) {
         return animationHandle(timeline, () => { resetTransform(first.art); resetTransform(second.art) })
       },
       showEffect(event: PresentationEffectEvent, onComplete) {
-        let effectDelay = 0
+        const cascadeDelay = Math.min(cascadeCursor * cascadeStagger, cascadeMaxDelay)
+        cascadeCursor++
+        let effectDelay = cascadeDelay
         if (event.kind === 'damage') {
-          const fishImpact = event.cells.map(cell => fishImpacts.get(cell)).find((impact): impact is FishImpact => impact !== undefined)
-          if (fishImpact) {
-            effectDelay = fishImpact.delay
-            for (const cell of event.cells) fishImpacts.delete(cell)
+          for (const cell of event.cells) {
+            const impact = fishImpacts.get(cell)
+            if (impact) effectDelay = Math.max(effectDelay, impact.delay)
           }
           for (const occupantId of event.removedIds) {
             const cell = spriteCells.get(occupantId)
-            const delayed = fishImpact && cell !== undefined && event.cells.includes(cell) && (fishImpact.occupantId === null || fishImpact.occupantId === occupantId)
-            crushOccupant(occupantId, delayed ? effectDelay : 0)
+            const impact = cell === undefined ? undefined : fishImpacts.get(cell)
+            const crushDelay = impact && (impact.occupantId === null || impact.occupantId === occupantId) ? Math.max(cascadeDelay, impact.delay) : cascadeDelay
+            crushOccupant(occupantId, crushDelay)
           }
+          for (const cell of event.cells) fishImpacts.delete(cell)
         } else if (event.special === 'fish' && event.target !== undefined) {
           let occupantId: number | null = null
           for (const [id, cell] of spriteCells) if (cell === event.target && sprites.has(id)) { occupantId = id; break }
-          fishImpacts.set(event.target, { delay: FISH_TRAVEL_DURATION, occupantId })
+          fishImpacts.set(event.target, { delay: cascadeDelay + FISH_TRAVEL_DURATION, occupantId })
         }
         let cleanup = () => {}
-        const playback = createBoardEffect(event, { extent, center }, render, () => { cleanup(); onComplete() }, effectDelay)
+        const playback = createBoardEffect(event, { extent, gridSize: size, center }, render, () => { cleanup(); onComplete() }, effectDelay)
         cleanup = () => { effectLayers.delete(playback.container); playback.container.destroy({ children: true }); render() }
         effectLayers.add(playback.container)
         app.stage.addChild(playback.container)
@@ -275,12 +426,22 @@ export function PixiBoard(props: Props) {
       setActivePresentationDriver(created)
       updateRef.current = () => {
         const current = latestRef.current
+        cascadeCursor = 0
         created.update({ generation: current.attempt, log: current.presentation, snapshot: { game: current.game, moving: current.moving, selected: current.selected } })
+        scheduleHint()
       }
       updateRef.current()
     })()
     return () => {
       lifecycle.disposed = true
+      if (hintTimer !== null) {
+        window.clearTimeout(hintTimer)
+        hintTimer = null
+      }
+      killHintPulse()
+      for (const index of hintCells) cellArts[index]?.setHinted(false)
+      hintCells = []
+      motionQuery?.removeEventListener('change', handleMotionChange)
       unsubscribeArt()
       if (driver) {
         if (getActivePresentationDriver() === driver) setActivePresentationDriver(null)
@@ -291,7 +452,7 @@ export function PixiBoard(props: Props) {
       effectLayers.clear()
       for (const entry of crushEntries) { entry.timeline.kill(); entry.container.destroy({ children: true }) }
       crushEntries.clear()
-      for (const sprite of sprites.values()) sprite.art.destroy()
+      for (const sprite of sprites.values()) { cancelSpawn(sprite); sprite.art.destroy() }
       sprites.clear()
       spriteCells.clear()
       fishImpacts.clear()

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import { ArtPreloadGate } from './assets/ArtPreloadGate'
 import { Overworld } from './campaign/Overworld'
 import { LevelEditor } from './editor/LevelEditor'
 import { type Evidence,EvidenceListSchema, missingRules } from './evidence'
@@ -34,10 +35,11 @@ function App() {
 }
 function Root() {
   const params = new URLSearchParams(location.search)
+  const screen = params.has('editor') ? <LevelEditor /> : <Overworld />
   return (
     <>
       <div className="ambient-backdrop" aria-hidden="true" />
-      {params.has('evidence') ? <App /> : params.has('editor') ? <LevelEditor /> : <Overworld />}
+      {params.has('evidence') ? <App /> : <ArtPreloadGate>{screen}</ArtPreloadGate>}
       <UpdatePrompt />
     </>
   )

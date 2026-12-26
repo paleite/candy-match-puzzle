@@ -166,6 +166,7 @@ export class CellLayerArt {
   private readonly tileFallback = new Graphics()
   private readonly layerFallback = new Graphics()
   private readonly overFallback = new Graphics()
+  private readonly hintRing = new Graphics()
   private readonly selectionRing = new Graphics()
   private readonly targetRing = new Graphics()
   private readonly tileSprite = new Sprite()
@@ -189,7 +190,11 @@ export class CellLayerArt {
     this.overFallback.visible = false
     this.selectionRing.visible = false
     this.targetRing.visible = false
-    this.under.addChild(this.tileFallback, this.tileSprite, this.markerSprite, this.jellySprite, this.layerFallback, this.targetRing, this.selectionRing)
+    this.hintRing.visible = false
+    this.hintRing.position.set(center, center)
+    this.hintRing.circle(0, 0, this.cellSize * 0.43).fill({ color: 0xffe98a, alpha: 0.14 }).stroke({ color: 0xfff8d1, width: 4, alpha: 0.95 })
+    this.hintRing.circle(0, 0, this.cellSize * 0.34).stroke({ color: 0xffdd66, width: 2, alpha: 0.55 })
+    this.under.addChild(this.tileFallback, this.tileSprite, this.markerSprite, this.jellySprite, this.layerFallback, this.hintRing, this.targetRing, this.selectionRing)
     this.over.addChild(this.overFallback)
     for (const sprite of Object.values(this.overSprites)) this.over.addChild(sprite)
   }
@@ -304,6 +309,23 @@ export class CellLayerArt {
       this.selectionRing.circle(center, center, this.cellSize * 0.31).stroke({ color: 0x8fe7ff, width: 2, alpha: 0.5 })
       this.selectionRing.visible = true
     }
+  }
+
+  setHinted(hinted: boolean): void {
+    if (this.hintRing.visible === hinted) return
+    this.hintRing.visible = hinted
+    if (!hinted) {
+      this.hintRing.alpha = 1
+      this.hintRing.scale.set(1, 1)
+    }
+  }
+
+  setHintPulse(value: number): void {
+    if (!this.hintRing.visible) return
+    const clamped = Math.min(1, Math.max(0, value))
+    this.hintRing.alpha = 0.55 + 0.45 * clamped
+    const scale = 0.92 + 0.09 * clamped
+    this.hintRing.scale.set(scale, scale)
   }
 
   destroy(): void {

@@ -7,11 +7,12 @@ import { getArtState } from './art-loader'
 import type { ImageId } from './manifest'
 
 export type EffectPoint = Readonly<{ x: number; y: number }>
-export type EffectGeometry = Readonly<{ extent: number; center: (index: number) => EffectPoint }>
+export type EffectGeometry = Readonly<{ extent: number; gridSize: number; center: (index: number) => EffectPoint }>
 export type BoardEffectPlayback = Readonly<{ container: Container; pause: () => void; resume: () => void; cancel: () => void }>
 
 export const FISH_TRAVEL_DURATION = 0.48
 const COLOR_HEX: Record<Color, number> = { red: 0xe83c53, blue: 0x3297ee, green: 0x45b953, yellow: 0xffd13b, purple: 0xa450d7, orange: 0xff922f }
+const MAX_BOMB_TARGET_VISUALS = 18
 
 type SpriteHandle = Readonly<{ sprite: Sprite; baseScaleX: number; baseScaleY: number }>
 
@@ -35,12 +36,13 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
   const timeline = gsap.timeline({ delay: effectDelay, onUpdate, onComplete: () => { onUpdate(); onComplete() } })
   const center = geometry.center
   const extent = geometry.extent
+  const gridSize = geometry.gridSize
 
-  const addSprite = (id: ImageId, x: number, y: number, width: number, height: number, alpha = 1): SpriteHandle | null => {
+  const addSprite = (id: ImageId, x: number, y: number, width: number, height: number, alpha = 1, anchorX = 0.5, anchorY = 0.5): SpriteHandle | null => {
     const texture: Texture | undefined = textures.get(id)
     if (!texture) return null
     const sprite = new Sprite(texture)
-    sprite.anchor.set(0.5)
+    sprite.anchor.set(anchorX, anchorY)
     sprite.position.set(x, y)
     const baseScaleX = width / texture.width
     const baseScaleY = height / texture.height
@@ -57,6 +59,15 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
     sparkle.sprite.scale.set(sparkle.baseScaleX * 0.35, sparkle.baseScaleY * 0.35)
     timeline.to(sparkle.sprite.scale, { x: sparkle.baseScaleX * 1.15, y: sparkle.baseScaleY * 1.15, duration: 0.3, ease: 'power2.out' }, delay)
     timeline.to(sparkle.sprite, { alpha: 0, duration: 0.3, ease: 'power1.in' }, delay)
+  }
+
+  const addCellFlash = (x: number, y: number, size: number, delay: number, tint?: number): void => {
+    const flash = addSprite('effect-shockwave', x, y, size, size, 0.6)
+    if (!flash) return
+    if (tint !== undefined) flash.sprite.tint = tint
+    flash.sprite.scale.set(flash.baseScaleX * 0.45, flash.baseScaleY * 0.45)
+    timeline.to(flash.sprite.scale, { x: flash.baseScaleX * 1.2, y: flash.baseScaleY * 1.2, duration: 0.2, ease: 'power2.out' }, delay)
+    timeline.to(flash.sprite, { alpha: 0, duration: 0.2, ease: 'power1.out' }, delay)
   }
 
   if (event.kind === 'damage') {
@@ -97,67 +108,131 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
   } else if (event.special === 'horizontal' || event.special === 'vertical') {
     const { x: anchorX, y: anchorY } = center(event.anchor)
     const horizontal = event.special === 'horizontal'
-    const beam = addSprite('effect-beam', horizontal ? extent / 2 : anchorX, horizontal ? anchorY : extent / 2, extent * 1.08, 62, 0.95)
+    const travelDuration = 0.22
+    const beam = addSprite('effect-beam', anchorX, anchorY, extent * 1.08, 62, 0.95)
     if (beam) {
       if (!horizontal) beam.sprite.rotation = Math.PI / 2
-      beam.sprite.scale.set(beam.baseScaleX * 0.06, beam.baseScaleY * 0.7)
-      timeline.to(beam.sprite.scale, { x: beam.baseScaleX * 1.04, y: beam.baseScaleY, duration: 0.34, ease: 'power2.out' }, 0)
-      timeline.to(beam.sprite, { alpha: 0, duration: 0.22, ease: 'power1.in' }, 0.16)
+      beam.sprite.scale.set(beam.baseScaleX * 0.06, beam.baseScaleY * 0.62)
+      timeline.to(beam.sprite, { x: horizontal ? extent / 2 : anchorX, y: horizontal ? anchorY : extent / 2, duration: travelDuration, ease: 'power2.out' }, 0)
+      timeline.to(beam.sprite.scale, { x: beam.baseScaleX * 1.04, y: beam.baseScaleY, duration: travelDuration, ease: 'power2.out' }, 0)
+      timeline.to(beam.sprite, { alpha: 0, duration: 0.18, ease: 'power1.in' }, travelDuration - 0.06)
     } else {
       if (horizontal) fallback.rect(0, anchorY - 10, extent, 20).fill({ color: 0xffffff, alpha: 0.82 })
       else fallback.rect(anchorX - 10, 0, 20, extent).fill({ color: 0xffffff, alpha: 0.82 })
       timeline.to(fallback, { alpha: 0, duration: 0.3, ease: 'power1.out' }, 0.05)
     }
+    const cellExtent = extent / gridSize
+    const row = Math.floor(event.anchor / gridSize)
+    const column = event.anchor % gridSize
+    const anchorLine = horizontal ? column : row
+    const span = Math.max(1, gridSize - 1)
+    for (let cell = 0; cell < gridSize; cell++) {
+      const ratio = Math.min(1, Math.abs(cell - anchorLine) / span)
+      const delay = 0.04 + ratio * 0.2
+      const x = horizontal ? cell * cellExtent + cellExtent / 2 : anchorX
+      const y = horizontal ? anchorY : cell * cellExtent + cellExtent / 2
+      addCellFlash(x, y, 34, delay)
+      if (cell !== anchorLine) addSparkle(x, y, 26, delay + 0.03, (randomAt(event.sequence, cell, 3) - 0.5) * 0.8)
+    }
     addSparkle(anchorX, anchorY, 58, 0, horizontal ? 0 : Math.PI / 2)
-    addSparkle(horizontal ? 32 : anchorX, horizontal ? anchorY : 32, 36, 0.08)
-    addSparkle(horizontal ? extent - 32 : anchorX, horizontal ? anchorY : extent - 32, 36, 0.12)
   } else if (event.special === 'wrapped') {
     const { x, y } = center(event.anchor)
-    const ring = addSprite('effect-shockwave', x, y, 96, 96, 0.95)
+    const secondBeat = 0.2
+    const firstRing = addSprite('effect-shockwave', x, y, 84, 84, 0.9)
+    if (firstRing) {
+      firstRing.sprite.scale.set(firstRing.baseScaleX * 0.3, firstRing.baseScaleY * 0.3)
+      timeline.to(firstRing.sprite.scale, { x: firstRing.baseScaleX * 1.1, y: firstRing.baseScaleY * 1.1, duration: 0.16, ease: 'power2.out' }, 0)
+      timeline.to(firstRing.sprite, { alpha: 0, duration: 0.16, ease: 'power1.in' }, 0.02)
+    }
+    const ring = addSprite('effect-shockwave', x, y, 126, 126, 0.95)
     if (ring) {
       ring.sprite.scale.set(ring.baseScaleX * 0.4, ring.baseScaleY * 0.4)
-      timeline.to(ring.sprite.scale, { x: ring.baseScaleX * 2, y: ring.baseScaleY * 2, duration: 0.4, ease: 'power2.out' }, 0)
-      timeline.to(ring.sprite, { alpha: 0, duration: 0.4, ease: 'power1.out' }, 0)
-      const second = addSprite('effect-shockwave', x, y, 84, 84, 0.65)
+      timeline.to(ring.sprite.scale, { x: ring.baseScaleX * 2.4, y: ring.baseScaleY * 2.4, duration: 0.28, ease: 'power2.out' }, secondBeat)
+      timeline.to(ring.sprite, { alpha: 0, duration: 0.28, ease: 'power1.out' }, secondBeat)
+      const second = addSprite('effect-shockwave', x, y, 96, 96, 0.7)
       if (second) {
-        second.sprite.scale.set(second.baseScaleX * 0.3, second.baseScaleY * 0.3)
-        timeline.to(second.sprite.scale, { x: second.baseScaleX * 1.75, y: second.baseScaleY * 1.75, duration: 0.38, ease: 'power2.out' }, 0.1)
-        timeline.to(second.sprite, { alpha: 0, duration: 0.38, ease: 'power1.out' }, 0.1)
+        second.sprite.scale.set(second.baseScaleX * 0.35, second.baseScaleY * 0.35)
+        timeline.to(second.sprite.scale, { x: second.baseScaleX * 2, y: second.baseScaleY * 2, duration: 0.26, ease: 'power2.out' }, secondBeat + 0.04)
+        timeline.to(second.sprite, { alpha: 0, duration: 0.26, ease: 'power1.out' }, secondBeat + 0.04)
       }
     } else {
       fallback.circle(x, y, 34).fill({ color: 0xffdc70, alpha: 0.55 }).stroke({ color: 0xffffff, width: 5 })
-      timeline.to(fallback, { alpha: 0, duration: 0.25, ease: 'power1.out' }, 0)
+      timeline.to(fallback, { alpha: 0, duration: 0.4, ease: 'power1.out' }, secondBeat)
     }
     for (let index = 0; index < 4; index++) {
       const angle = Math.PI / 4 + index * Math.PI / 2
-      addSparkle(x + Math.cos(angle) * 26, y + Math.sin(angle) * 26, 34, 0.04 + index * 0.025, angle)
+      addSparkle(x + Math.cos(angle) * 22, y + Math.sin(angle) * 22, 32, 0.02 + index * 0.02, angle)
+    }
+    for (let index = 0; index < 4; index++) {
+      const angle = index * Math.PI / 2 + Math.PI / 4
+      const arc = addSprite('effect-electric-arc', x + Math.cos(angle) * 30, y + Math.sin(angle) * 30, 62, 62, 0.9)
+      if (!arc) continue
+      arc.sprite.rotation = angle
+      arc.sprite.scale.set(arc.baseScaleX * 0.55, arc.baseScaleY * 0.55)
+      const delay = secondBeat + index * 0.03
+      timeline.to(arc.sprite.scale, { x: arc.baseScaleX * 1.1, y: arc.baseScaleY * 1.1, duration: 0.22, ease: 'power2.out' }, delay)
+      timeline.to(arc.sprite, { alpha: 0, duration: 0.22, ease: 'power1.in' }, delay)
+    }
+    const row = Math.floor(event.anchor / gridSize), column = event.anchor % gridSize
+    let order = 0
+    for (let rowOffset = -1; rowOffset <= 1; rowOffset++) {
+      for (let columnOffset = -1; columnOffset <= 1; columnOffset++) {
+        const nextRow = row + rowOffset, nextColumn = column + columnOffset
+        if (nextRow < 0 || nextRow >= gridSize || nextColumn < 0 || nextColumn >= gridSize) continue
+        const point = center(nextRow * gridSize + nextColumn)
+        addCellFlash(point.x, point.y, 38, secondBeat + order * 0.012)
+        order++
+      }
     }
   } else if (event.special === 'bomb') {
     const { x, y } = center(event.anchor)
-    if (event.targetColor && event.targetCells?.length) {
-      const tint = COLOR_HEX[event.targetColor]
-      event.targetCells.forEach((cell, index) => {
+    const tint = event.targetColor ? COLOR_HEX[event.targetColor] : undefined
+    const targetCells = event.targetCells
+    if (tint !== undefined && event.targetColor && targetCells && targetCells.length > 0) {
+      const visuals = targetCells.length <= MAX_BOMB_TARGET_VISUALS
+        ? targetCells
+        : Array.from({ length: MAX_BOMB_TARGET_VISUALS }, (_, index) => targetCells[Math.min(targetCells.length - 1, Math.floor(index * targetCells.length / MAX_BOMB_TARGET_VISUALS))]!)
+      const seen = new Set<number>()
+      visuals.forEach((cell, index) => {
+        if (cell === event.anchor || seen.has(cell)) return
+        seen.add(cell)
         const point = center(cell)
+        const beamStart = 0.02 + index * 0.012
+        const ringStart = beamStart + 0.12
+        const dx = point.x - x, dy = point.y - y
+        const distance = Math.hypot(dx, dy)
+        if (distance > 1) {
+          const beam = addSprite('effect-beam', x, y, distance, 18, 0.85, 0, 0.5)
+          if (beam) {
+            beam.sprite.tint = tint
+            beam.sprite.rotation = Math.atan2(dy, dx)
+            beam.sprite.scale.set(beam.baseScaleX * 0.08, beam.baseScaleY * 0.65)
+            timeline.to(beam.sprite.scale, { x: beam.baseScaleX, y: beam.baseScaleY, duration: 0.16, ease: 'power2.out' }, beamStart)
+            timeline.to(beam.sprite, { alpha: 0, duration: 0.12, ease: 'power1.in' }, beamStart + 0.1)
+          }
+        }
         const targetRing = addSprite('effect-shockwave', point.x, point.y, 62, 62, 0.95)
         if (targetRing) {
           targetRing.sprite.tint = tint
           targetRing.sprite.scale.set(targetRing.baseScaleX * 0.25, targetRing.baseScaleY * 0.25)
-          const start = 0.02 + index * 0.018
-          timeline.to(targetRing.sprite.scale, { x: targetRing.baseScaleX * 1.2, y: targetRing.baseScaleY * 1.2, duration: 0.32, ease: 'power2.out' }, start)
-          timeline.to(targetRing.sprite, { alpha: 0, duration: 0.32, ease: 'power1.out' }, start + 0.08)
+          timeline.to(targetRing.sprite.scale, { x: targetRing.baseScaleX * 1.25, y: targetRing.baseScaleY * 1.25, duration: 0.3, ease: 'power2.out' }, ringStart)
+          timeline.to(targetRing.sprite, { alpha: 0, duration: 0.3, ease: 'power1.out' }, ringStart + 0.08)
         }
-        addSparkle(point.x, point.y, 34, 0.04 + index * 0.018)
+        addSparkle(point.x, point.y, 34, ringStart + 0.03)
+        addCellFlash(point.x, point.y, 44, ringStart + 0.02, tint)
       })
       fallback.circle(x, y, 30).fill({ color: tint, alpha: 0.45 })
       timeline.to(fallback, { alpha: 0, duration: 0.42, ease: 'power1.out' }, 0)
     }
     const ring = addSprite('effect-shockwave', x, y, 140, 140, 0.95)
     if (ring) {
+      if (tint !== undefined) ring.sprite.tint = tint
       ring.sprite.scale.set(ring.baseScaleX * 0.35, ring.baseScaleY * 0.35)
       timeline.to(ring.sprite.scale, { x: ring.baseScaleX * 2.5, y: ring.baseScaleY * 2.5, duration: 0.52, ease: 'power2.out' }, 0)
       timeline.to(ring.sprite, { alpha: 0, duration: 0.52, ease: 'power1.out' }, 0)
       const second = addSprite('effect-shockwave', x, y, 112, 112, 0.7)
       if (second) {
+        if (tint !== undefined) second.sprite.tint = tint
         second.sprite.scale.set(second.baseScaleX * 0.3, second.baseScaleY * 0.3)
         timeline.to(second.sprite.scale, { x: second.baseScaleX * 2, y: second.baseScaleY * 2, duration: 0.46, ease: 'power2.out' }, 0.08)
         timeline.to(second.sprite, { alpha: 0, duration: 0.46, ease: 'power1.out' }, 0.08)

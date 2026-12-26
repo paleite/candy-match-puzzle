@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { type ImageId, imageUrl } from './assets/manifest'
 import { audioManager } from './audio/audio-manager'
 import { playPresentationSounds } from './audio/sound-events'
+import { clearAttempt, loadUiPreferences, saveAttempt } from './campaign/progress'
 import {
   BOOSTER_IDS,
   type BoosterId,
@@ -14,18 +15,20 @@ import {
   emptyBoosterInventory,
 } from './domain/boosters'
 import type { Game } from './domain/core'
-import { type AttemptResult, attemptResult, objectiveState } from './domain/scoring'
+import type { OccupantReference } from './domain/interaction'
+import { type AttemptResult, attemptResult, objectivesComplete,objectiveState } from './domain/scoring'
 import { bombTargetColor } from './domain/special-effects'
 import type { Level } from './levels/schema'
 import { isPageSuspended, setAttemptActive } from './lifecycle/page-lifecycle'
 import { gameMachine } from './machine/game-machine'
 import { PixiBoard } from './PixiBoard'
+import { ConfirmDialog } from './ui/ConfirmDialog'
+import { GameHud } from './ui/GameHud'
+import { JellyButton } from './ui/JellyButton'
+import { StarRating } from './ui/StarRating'
 
 const boosterLabels: Record<BoosterId, string> = { hammer: 'Hammer', shuffle: 'Shuffle', extraMoves: '+3 Moves' }
 const boosterIcons: Record<BoosterId, ImageId> = { hammer: 'booster-hammer', shuffle: 'booster-free-switch', extraMoves: 'booster-extra-moves' }
-function StarRating({ stars }: { stars: number }) {
-  return <span className="star-rating" aria-hidden="true">{[0, 1, 2].map(index => <img key={index} src={imageUrl(index < stars ? 'ui-star-filled' : 'ui-star-empty')} alt="" />)}</span>
-}
 const rejectionMessages: Record<BoosterRejection, string> = {
   'no-inventory': 'No booster remaining.',
   'not-playing': 'Boosters are unavailable after the level ends.',
@@ -34,15 +37,78 @@ const rejectionMessages: Record<BoosterRejection, string> = {
   'unsafe-shuffle': 'The board could not be shuffled safely. No booster was used.',
 }
 
-export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoosterInventory, onBoosterUsed }: {
+type PendingAction =
+  | Readonly<{ kind: 'exit' }>
+  | Readonly<{ kind: 'restart'; seed: number }>
+  | Readonly<{ kind: 'next' }>
+  | Readonly<{ kind: 'booster'; booster: 'shuffle' | 'extraMoves' }>
+  | Readonly<{ kind: 'booster'; booster: 'hammer'; target: OccupantReference }>
+
+type DialogCopy = Readonly<{ title: string; message: string; confirmLabel: string; destructive: boolean }>
+
+function dialogCopy(action: PendingAction, boosters: BoosterInventory, status: Game['status']): DialogCopy {
+  switch (action.kind) {
+    case 'exit':
+      return {
+        title: 'Leave this level?',
+        message: status === 'playing'
+          ? 'Your current board, score, and moves will be discarded. Completed levels and rewards stay saved.'
+          : 'Return to the campaign map? Completed levels and rewards stay saved.',
+        confirmLabel: 'Leave level',
+        destructive: status === 'playing',
+      }
+    case 'restart':
+      return {
+        title: 'Restart this level?',
+        message: 'The board resets from the beginning and your current score and moves are lost.',
+        confirmLabel: 'Restart',
+        destructive: true,
+      }
+    case 'next':
+      return {
+        title: 'Start the next level?',
+        message: 'Your result is saved. Head on to the next level?',
+        confirmLabel: 'Next level',
+        destructive: false,
+      }
+    case 'booster':
+      if (action.booster === 'hammer') {
+        return {
+          title: 'Use Hammer?',
+          message: `Spend 1 Hammer booster to remove this candy? You have ${boosters.hammer} Hammer.`,
+          confirmLabel: 'Use Hammer',
+          destructive: false,
+        }
+      }
+      if (action.booster === 'shuffle') {
+        return {
+          title: 'Use Shuffle?',
+          message: `Spend 1 Shuffle booster to reshuffle the board? You have ${boosters.shuffle} Shuffle.`,
+          confirmLabel: 'Use Shuffle',
+          destructive: false,
+        }
+      }
+      return {
+        title: 'Use +3 Moves?',
+        message: `Spend 1 +3 Moves booster to add three moves? You have ${boosters.extraMoves} +3 Moves.`,
+        confirmLabel: 'Use +3 Moves',
+        destructive: false,
+      }
+  }
+}
+
+export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoosterInventory, onBoosterUsed, initialGame = null, persistAttempt = false }: {
   level: Level
   onWin: (result: AttemptResult) => void
   onExit: () => void
   onNext?: () => void
   boosters?: BoosterInventory
   onBoosterUsed?: (booster: BoosterId) => void
+  initialGame?: Game | null
+  persistAttempt?: boolean
 }) {
-  const [snapshot, send] = useMachine(gameMachine, { input: { level, boosters } })
+  const restoredGame = initialGame && initialGame.level.id === level.id && initialGame.status === 'playing' ? initialGame : undefined
+  const [snapshot, send] = useMachine(gameMachine, { input: { level, boosters, game: restoredGame } })
   const { resolution, selected, generation, boosterReceipts, boosterError } = snapshot.context
   const { game, moving, queue } = resolution
   const busy = moving.size > 0 || queue.pending.length > 0
@@ -53,6 +119,10 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const [targeting, setTargeting] = useState<BoosterId | null>(null)
   const [muted, setMuted] = useState(audioManager.isMuted)
   const [muteWarning, setMuteWarning] = useState(false)
+  const [confirmActions] = useState(() => loadUiPreferences().confirmActions)
+  const [attemptWarning, setAttemptWarning] = useState(false)
+  const [pending, setPending] = useState<PendingAction | null>(null)
+  const pendingRef = useRef<PendingAction | null>(null)
   const lastReceiptRef = useRef(0)
   const syncedBoostersRef = useRef(boosters)
   const reportedRef = useRef<number | null>(null)
@@ -69,9 +139,9 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   }, [])
 
   useEffect(() => {
-    const pending = boosterReceipts.filter(receipt => receipt.sequence > lastReceiptRef.current)
-    if (pending.length === 0) return
-    for (const receipt of pending) {
+    const pendingReceipts = boosterReceipts.filter(receipt => receipt.sequence > lastReceiptRef.current)
+    if (pendingReceipts.length === 0) return
+    for (const receipt of pendingReceipts) {
       lastReceiptRef.current = receipt.sequence
       onBoosterUsed?.(receipt.booster)
     }
@@ -118,22 +188,81 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     onWin(attemptResult(game))
   }, [game, generation, onWin])
 
+  useEffect(() => {
+    if (!persistAttempt || busy) return
+    if (game.status === 'playing') {
+      const failed = !saveAttempt(game)
+      queueMicrotask(() => setAttemptWarning(failed))
+      return
+    }
+    clearAttempt()
+    queueMicrotask(() => setAttemptWarning(false))
+  }, [busy, game, persistAttempt])
+
   const selectedCandy = selected ? game.board[selected.index] : undefined
   const bombTarget = selected && selectedCandy?.id === selected.id && selectedCandy.special === 'bomb' ? bombTargetColor(game) : null
   const canUseBooster = game.status === 'playing' && !busy
+  const objectivesDone = objectivesComplete(objectives)
+
+  const runAction = (action: PendingAction) => {
+    switch (action.kind) {
+      case 'exit':
+        setTargeting(null)
+        if (persistAttempt) clearAttempt()
+        onExit()
+        return
+      case 'restart':
+        setTargeting(null)
+        if (persistAttempt) clearAttempt()
+        audioManager.restartMusic('music-gameplay')
+        audioManager.playAmbient('ambient-loop')
+        send({ type: 'RESTART', seed: action.seed })
+        return
+      case 'next':
+        setTargeting(null)
+        if (persistAttempt) clearAttempt()
+        onNext?.()
+        return
+      case 'booster': {
+        setTargeting(null)
+        if (game.status !== 'playing' || busy || snapshot.context.boosters[action.booster] <= 0) return
+        if (action.booster === 'hammer') {
+          const occupant = game.board[action.target.index]
+          if (!occupant || occupant.armed || occupant.id !== action.target.id) return
+          send({ type: 'USE_BOOSTER', command: { booster: 'hammer', target: action.target } })
+        } else {
+          send({ type: 'USE_BOOSTER', command: { booster: action.booster } })
+        }
+        return
+      }
+    }
+  }
+  const requestAction = (action: PendingAction) => {
+    if (!confirmActions) {
+      runAction(action)
+      return
+    }
+    if (pendingRef.current) return
+    pendingRef.current = action
+    setPending(action)
+  }
+  const cancelPending = () => {
+    pendingRef.current = null
+    setPending(null)
+  }
+  const confirmPending = () => {
+    const action = pendingRef.current
+    if (!action) return
+    pendingRef.current = null
+    setPending(null)
+    runAction(action)
+  }
   const toggleHammer = () => {
     if (!canUseBooster || snapshot.context.boosters.hammer <= 0) return
     setTargeting(current => current === 'hammer' ? null : 'hammer')
   }
   const activateBooster = (booster: 'shuffle' | 'extraMoves') => {
-    setTargeting(null)
-    send({ type: 'USE_BOOSTER', command: { booster } })
-  }
-  const restart = () => {
-    setTargeting(null)
-    audioManager.restartMusic('music-gameplay')
-    audioManager.playAmbient('ambient-loop')
-    send({ type: 'RESTART', seed: Date.now() })
+    requestAction({ kind: 'booster', booster })
   }
   const toggleMute = () => {
     const next = !muted
@@ -146,7 +275,9 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
       ? 'Select a settled candy to remove.'
       : bombTarget
         ? `Color Bomb targets ${bombTarget} candies. Swap it with a neighbor to blast them.`
-        : 'Select adjacent settled candies to swap.'
+        : objectivesDone
+          ? 'Objectives complete! Finishing the level...'
+          : 'Select adjacent settled candies to swap.'
     : !terminalPresented
       ? 'Resolving...'
       : game.status === 'won'
@@ -154,45 +285,94 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
         : game.status === 'lost'
           ? 'Out of moves'
           : 'Resolution failed. Restart to retry.'
+  const dialog = pending ? dialogCopy(pending, snapshot.context.boosters, game.status) : null
 
   return <main className="game">
     <h1>{level.title}</h1>
     <div className="top-actions">
-      <button onClick={onExit}>Campaign</button>
-      <button className="mute-toggle" aria-pressed={muted} onClick={toggleMute}>
+      <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
+      <JellyButton className="mute-toggle" aria-pressed={muted} onClick={toggleMute}>
         <span aria-hidden="true" className="sound-icon" style={{ backgroundImage: `url("${imageUrl(muted ? 'ui-sound-off' : 'ui-sound-on')}")` }} />
         Sound: {muted ? 'off' : 'on'}
-      </button>
+      </JellyButton>
     </div>
     {muteWarning && <p role="alert">Audio preference could not be saved.</p>}
-    <div className="hud"><span key={`score-${game.score}`} className="hud-value">Score: {game.score}</span><span key={`moves-${game.moves}`} className="hud-value">Moves: {game.moves}</span><span>{objectives.targetColor} candies left: {objectives.targetRemaining}</span><span>Jelly: {objectives.jellyRemaining}</span><span>Frosting: {objectives.frostingRemaining}</span><span className="hud-stars" role="img" aria-label={`Stars: ${result.stars} / 3`}><StarRating stars={result.stars} /></span></div>
+    {attemptWarning && <p role="alert">Current attempt could not be saved. It stays in memory until you leave.</p>}
+    <GameHud key={generation} level={level} game={game} objectives={objectives} result={result} />
     <div className="boosters" role="group" aria-label="Boosters">
-      {BOOSTER_IDS.map(booster => <button key={booster} disabled={!canUseBooster || snapshot.context.boosters[booster] <= 0 || (targeting !== null && booster !== 'hammer')} aria-pressed={booster === 'hammer' ? targeting === 'hammer' : undefined} onClick={() => booster === 'hammer' ? toggleHammer() : activateBooster(booster)}><img className="booster-icon" src={imageUrl(boosterIcons[booster])} alt="" />{boosterLabels[booster]} ({snapshot.context.boosters[booster]})</button>)}
+      {BOOSTER_IDS.map(booster => <JellyButton
+        key={booster}
+        disabled={!canUseBooster || snapshot.context.boosters[booster] <= 0 || (targeting !== null && booster !== 'hammer')}
+        aria-pressed={booster === 'hammer' ? targeting === 'hammer' : undefined}
+        onClick={() => booster === 'hammer' ? toggleHammer() : activateBooster(booster)}
+      >
+        <img className="booster-icon" src={imageUrl(boosterIcons[booster])} alt="" draggable={false} />
+        {boosterLabels[booster]} ({snapshot.context.boosters[booster]})
+      </JellyButton>)}
     </div>
     {targeting === 'hammer' && <p role="status">Select a settled candy to remove. Press Hammer again to cancel.</p>}
     {boosterError && <p role="alert">{rejectionMessages[boosterError]}</p>}
     <div className="board-shell">
-      <PixiBoard presentation={resolution.presentation} attempt={generation} key={generation} game={game} moving={moving} selected={game.status === 'playing' && !targeting ? selected : null} onSwap={command => { if (!targeting) send({ type: 'SWAP', command }) }} onPress={reference => { if (targeting === 'hammer') { setTargeting(null); send({ type: 'USE_BOOSTER', command: { booster: 'hammer', target: reference } }) } else if (!targeting) send({ type: 'PRESS', reference }) }} onTerminalPresented={(attempt, presentedStatus) => setPresented({ attempt, status: presentedStatus })} />
-      {terminalPresented && game.status === 'won' && <section className="victory" role="status" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
-        <img className="victory-art" src={imageUrl('ui-victory')} alt="" />
+      <PixiBoard
+        presentation={resolution.presentation}
+        attempt={generation}
+        key={generation}
+        game={game}
+        moving={moving}
+        selected={game.status === 'playing' && !targeting ? selected : null}
+        onSwap={command => { if (!targeting) send({ type: 'SWAP', command }) }}
+        onPress={reference => {
+          if (targeting === 'hammer') {
+            if (!canUseBooster || snapshot.context.boosters.hammer <= 0) return
+            const occupant = game.board[reference.index]
+            if (!occupant || occupant.armed || occupant.id !== reference.id) return
+            setTargeting(null)
+            requestAction({ kind: 'booster', booster: 'hammer', target: reference })
+          } else if (!targeting) {
+            send({ type: 'PRESS', reference })
+          }
+        }}
+        onTerminalPresented={(attempt, presentedStatus) => setPresented({ attempt, status: presentedStatus })}
+      />
+      {terminalPresented && game.status === 'won' && <section className="victory victory-won" role="status" aria-label="Level complete" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
+        <img className="victory-art" src={imageUrl('ui-victory')} alt="" draggable={false} />
         <h2>Level complete!</h2>
-        <p>All objectives completed</p>
+        <p className="victory-subtitle">All objectives completed</p>
         <div className="victory-stars" role="img" aria-label={`Stars: ${result.stars} of 3`}><StarRating stars={result.stars} /></div>
-        <p>Score: {result.score}</p>
-        <p>2 stars: {level.starThresholds[0]} score, 3 stars: {level.starThresholds[1]} score</p>
-        <strong>{result.movesRemaining} moves remaining</strong>
-        {onNext && <button className="next-level" onClick={onNext}>Next level</button>}
-        <div><button onClick={restart}>Replay</button> <button onClick={onExit}>Campaign</button></div>
+        <p className="result-score">Score: {result.score}</p>
+        <p className="result-thresholds">2 stars: {level.starThresholds[0]} score, 3 stars: {level.starThresholds[1]} score</p>
+        <strong className="result-moves">{result.movesRemaining} moves remaining</strong>
+        <div className="victory-actions">
+          {onNext && <JellyButton className="next-level" onClick={() => requestAction({ kind: 'next' })}>Next level</JellyButton>}
+          <div className="result-secondary">
+            <JellyButton onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Replay</JellyButton>
+            <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
+          </div>
+        </div>
       </section>}
-      {terminalPresented && game.status === 'lost' && <section className="victory defeat" role="status">
-        <img className="victory-art" src={imageUrl('ui-failure')} alt="" />
+      {terminalPresented && game.status === 'lost' && <section className="victory defeat" role="status" aria-label="Out of moves">
+        <img className="victory-art" src={imageUrl('ui-failure')} alt="" draggable={false} />
         <h2>Out of moves</h2>
         <p>The objectives remain. Try this level again.</p>
-        <div><button onClick={restart}>Replay</button> <button onClick={onExit}>Campaign</button></div>
+        <div className="victory-actions">
+          <div className="result-secondary">
+            <JellyButton className="next-level retry-level" onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Replay</JellyButton>
+            <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
+          </div>
+        </div>
       </section>}
     </div>
     <p className="game-status" role="status">{status}</p>
-    <button className="restart-button" onClick={restart}>Restart</button>
+    <JellyButton className="restart-button" onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Restart</JellyButton>
     <p><a href="?evidence">Mechanical evidence workbench</a></p>
+    {dialog && <ConfirmDialog
+      open
+      title={dialog.title}
+      message={dialog.message}
+      confirmLabel={dialog.confirmLabel}
+      destructive={dialog.destructive}
+      onConfirm={confirmPending}
+      onCancel={cancelPending}
+    />}
   </main>
 }

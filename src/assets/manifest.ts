@@ -1,3 +1,5 @@
+import { type ArtTier, getArtTier } from './resolution'
+
 export type ImageAssetSpec = {
   readonly file: string
   readonly width: number
@@ -82,6 +84,29 @@ export const IMAGE_ASSETS = {
 
 export type ImageId = keyof typeof IMAGE_ASSETS
 
+/**
+ * Artwork that is displayed larger than a half-size derivative could serve at 2x CSS
+ * pixels, so it has no `images/standard/` file and always loads from the full master.
+ * Every other manifest entry expects a half-size derivative under
+ * `public/assets/images/standard/<name>`; if that file is missing or fails, the
+ * preload gate falls back to the full master for that asset and pins its URL.
+ */
+const FULL_TIER_ONLY: Readonly<Partial<Record<ImageId, true>>> = {
+  'board-background': true,
+  'ui-panel': true,
+  'ui-victory': true,
+  'ui-failure': true,
+  'special-fish': true,
+}
+
+/** File and intrinsic size for an image in the selected resolution tier. */
+export function imageVariant(id: ImageId, tier: ArtTier = getArtTier()): ImageAssetSpec {
+  const spec = IMAGE_ASSETS[id]
+  if (tier === 'full' || FULL_TIER_ONLY[id] === true) return spec
+  const name = spec.file.startsWith('images/') ? spec.file.slice('images/'.length) : spec.file
+  return { ...spec, file: `images/standard/${name}`, width: spec.width / 2, height: spec.height / 2 }
+}
+
 export type AudioCategory = 'music' | 'ambient' | 'effects' | 'ui'
 
 export type AudioAssetSpec = {
@@ -117,8 +142,21 @@ export function assetUrl(file: string): string {
   return `${base}assets/${file}`
 }
 
-export function imageUrl(id: ImageId): string {
-  return assetUrl(IMAGE_ASSETS[id].file)
+const resolvedUrls = new Map<ImageId, string>()
+
+/**
+ * Records the URL the preload gate actually decoded for an asset, so DOM `<img>`
+ * sources match the loaded/decoded resource (including full-tier fallbacks when a
+ * standard derivative was unavailable). Pass `null` to clear the pin.
+ */
+export function setResolvedImageUrl(id: ImageId, url: string | null): void {
+  if (url === null) resolvedUrls.delete(id)
+  else resolvedUrls.set(id, url)
+}
+
+export function imageUrl(id: ImageId, tier?: ArtTier): string {
+  if (tier === undefined) return resolvedUrls.get(id) ?? assetUrl(imageVariant(id, getArtTier()).file)
+  return assetUrl(imageVariant(id, tier).file)
 }
 
 export function audioUrl(id: SoundId): string {

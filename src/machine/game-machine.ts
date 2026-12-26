@@ -9,13 +9,13 @@ import {
   spendBooster,
   submitBooster,
 } from '../domain/boosters'
-import { createGame } from '../domain/core'
+import { createGame, type Game } from '../domain/core'
 import { gameplayRules } from '../domain/gameplay-rules'
 import type { OccupantReference, SwapCommand } from '../domain/interaction'
 import { advanceResolution, createResolution, enqueueCommand, type Resolution } from '../domain/resolution'
 import type { Level } from '../levels/schema'
 
-export type GameMachineInput = Readonly<{ level: Level; boosters?: BoosterInventory }>
+export type GameMachineInput = Readonly<{ level: Level; boosters?: BoosterInventory; game?: Game }>
 type BoosterReceipt = Readonly<{ sequence: number; booster: BoosterId }>
 type Context = {
   resolution: Resolution
@@ -44,7 +44,7 @@ function selectable(resolution: Resolution, reference: OccupantReference): boole
 
 export const gameMachine = setup({ types: { context: {} as Context, events: {} as Event, input: {} as GameMachineInput } }).createMachine({
   context: ({ input }) => ({
-    resolution: createResolution(createGame(Date.now(), input.level)),
+    resolution: createResolution(input.game ?? createGame(Date.now(), input.level)),
     selected: null,
     generation: 0,
     boosters: input.boosters ?? emptyBoosterInventory,

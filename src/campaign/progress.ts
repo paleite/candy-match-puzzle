@@ -1,10 +1,15 @@
 import { z } from 'zod'
 
 import { type BoosterId, type BoosterInventory, emptyBoosterInventory } from '../domain/boosters'
+import type { Game } from '../domain/core'
 import type { AttemptResult } from '../domain/scoring'
+import { levels } from '../levels/campaign'
+import type { Level } from '../levels/schema'
 
 const v2Key = 'candy-match-puzzle:progress:v2'
 const v1Key = 'candy-match-puzzle:progress:v1'
+const uiKey = 'candy-match-puzzle:ui:v1'
+const attemptKey = 'candy-match-puzzle:attempt:v1'
 
 const BoosterCountSchema = z.number().int().nonnegative()
 const BoosterInventorySchema = z.object({
@@ -65,15 +70,15 @@ function addReward(progress: Progress, reward: Reward): Progress {
 
 export function migrateV1(progress: z.infer<typeof ProgressV1Schema>): Progress {
   const completed = [...new Set(progress.completed)]
-  const levels: Progress['levels'] = {}
+  const levelProgress: Progress['levels'] = {}
   const rewardedStars: Progress['rewardedStars'] = {}
   for (const id of completed) {
-    levels[id] = { completed: true, bestScore: 0, bestStars: 0 }
+    levelProgress[id] = { completed: true, bestScore: 0, bestStars: 0 }
     rewardedStars[id] = 0
   }
   return {
     version: 2,
-    levels,
+    levels: levelProgress,
     rewardPoints: progress.rewardPoints,
     boosters: { ...emptyBoosterInventory },
     rewardedCompletions: completed,
@@ -135,6 +140,153 @@ export function consumeBooster(progress: Progress, booster: BoosterId): Progress
 export function saveProgress(progress: Progress): boolean {
   try {
     localStorage.setItem(v2Key, JSON.stringify(progress))
+    return true
+  } catch {
+    return false
+  }
+}
+
+const UiPreferencesSchema = z.object({
+  version: z.literal(1),
+  confirmActions: z.boolean(),
+}).strict()
+
+export type UiPreferences = z.infer<typeof UiPreferencesSchema>
+
+const defaultUiPreferences: UiPreferences = { version: 1, confirmActions: true }
+
+export function loadUiPreferences(): UiPreferences {
+  try {
+    const raw = localStorage.getItem(uiKey)
+    if (raw === null) return defaultUiPreferences
+    const parsed = UiPreferencesSchema.safeParse(JSON.parse(raw))
+    return parsed.success ? parsed.data : defaultUiPreferences
+  } catch {
+    return defaultUiPreferences
+  }
+}
+
+export function saveUiPreferences(preferences: UiPreferences): boolean {
+  try {
+    localStorage.setItem(uiKey, JSON.stringify(UiPreferencesSchema.parse(preferences)))
+    return true
+  } catch {
+    return false
+  }
+}
+
+const SpecialSchema = z.enum(['horizontal', 'vertical', 'wrapped', 'bomb', 'fish'])
+const CandySchema = z.object({
+  id: z.number().int().positive(),
+  color: z.enum(['red', 'blue', 'green', 'yellow', 'purple', 'orange']),
+  special: SpecialSchema.optional(),
+  licorice: z.literal(true).optional(),
+  armed: z.literal(true).optional(),
+}).strict().refine(candy => {
+  const kinds = [candy.special !== undefined, candy.licorice !== undefined, candy.armed !== undefined].filter(Boolean).length
+  return kinds <= 1
+}, { message: 'Candy may only have one kind of special state' })
+
+const AttemptSchema = z.object({
+  version: z.literal(1),
+  levelId: z.string().min(1),
+  board: z.array(CandySchema.nullable()).length(64),
+  jelly: z.array(z.number().int().min(0).max(2)).length(64),
+  frosting: z.array(z.number().int().min(0).max(5)).length(64),
+  chocolate: z.array(z.boolean()).length(64),
+  overlay: z.array(z.number().int().min(0).max(2)).length(64),
+  seed: z.number().int().min(0).max(4294967295),
+  nextId: z.number().int().positive(),
+  moves: z.number().int().min(0).max(1000),
+  remaining: z.number().int().min(0).max(500),
+  score: z.number().int().min(0),
+  shuffles: z.number().int().min(0),
+}).strict().superRefine((attempt, context) => {
+  const ids = new Set<number>()
+  for (const candy of attempt.board) {
+    if (!candy) continue
+    if (candy.id >= attempt.nextId) context.addIssue({ code: 'custom', path: ['board'], message: 'Candy id must be below nextId' })
+    if (ids.has(candy.id)) context.addIssue({ code: 'custom', path: ['board'], message: 'Candy ids must be unique' })
+    ids.add(candy.id)
+  }
+})
+
+export function loadAttempt(): Readonly<{ game: Game; level: Level }> | null {
+  try {
+    const raw = localStorage.getItem(attemptKey)
+    if (raw === null) return null
+    const parsed = AttemptSchema.safeParse(JSON.parse(raw))
+    if (!parsed.success) {
+      localStorage.removeItem(attemptKey)
+      return null
+    }
+    const level = levels.find(candidate => candidate.id === parsed.data.levelId)
+    if (!level) {
+      localStorage.removeItem(attemptKey)
+      return null
+    }
+    const attempt = parsed.data
+    if (attempt.remaining > level.targetCount) {
+      localStorage.removeItem(attemptKey)
+      return null
+    }
+    return {
+      level,
+      game: {
+        board: attempt.board.map(candy => {
+          if (!candy) return null
+          if (candy.special !== undefined) return { id: candy.id, color: candy.color, special: candy.special }
+          if (candy.licorice !== undefined) return { id: candy.id, color: candy.color, licorice: true }
+          if (candy.armed !== undefined) return { id: candy.id, color: candy.color, armed: true }
+          return { id: candy.id, color: candy.color }
+        }),
+        level,
+        jelly: [...attempt.jelly],
+        frosting: [...attempt.frosting],
+        chocolate: [...attempt.chocolate],
+        overlay: [...attempt.overlay],
+        seed: attempt.seed,
+        nextId: attempt.nextId,
+        moves: attempt.moves,
+        remaining: attempt.remaining,
+        score: attempt.score,
+        result: null,
+        shuffles: attempt.shuffles,
+        status: 'playing',
+      },
+    }
+  } catch {
+    return null
+  }
+}
+
+export function saveAttempt(game: Game): boolean {
+  if (game.status !== 'playing' || game.result !== null) return false
+  try {
+    localStorage.setItem(attemptKey, JSON.stringify(AttemptSchema.parse({
+      version: 1,
+      levelId: game.level.id,
+      board: game.board,
+      jelly: game.jelly,
+      frosting: game.frosting,
+      chocolate: game.chocolate,
+      overlay: game.overlay,
+      seed: game.seed,
+      nextId: game.nextId,
+      moves: game.moves,
+      remaining: game.remaining,
+      score: game.score,
+      shuffles: game.shuffles,
+    })))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function clearAttempt(): boolean {
+  try {
+    localStorage.removeItem(attemptKey)
     return true
   } catch {
     return false

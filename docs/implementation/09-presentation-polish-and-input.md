@@ -4,7 +4,7 @@
 
 Close the concrete presentation and input gaps found while comparing the current build with Candy Crush Saga, and record the remaining UI-stylization work as an explicit design plan. Authoritative game outcomes remain in the domain engine and are independent of animation callbacks, timers or pointer rendering.
 
-Status: input, selection, crush, fish and Color Bomb targeting fixes are implemented in source in this revision. Broader UI stylization (custom display typography, map-like Overworld, deeper board choreography and celebratory HUD treatment) is planned below and must not be confused with completed parity.
+Status: input, selection, crush, fish and Color Bomb targeting, artwork preload/resolution delivery, jelly button feedback, confirmations, persistence, map-style Overworld, HUD/result motion, board spawn/cascade/hint motion, special-effect choreography and the Level 2 gravity routing defect are implemented in source in this revision. These are original product-direction improvements, not a claim of visual or mechanical parity.
 
 ## Reference findings
 
@@ -40,17 +40,24 @@ Frame 277.75 s of the analyzed `gameplay-2025-1080.mp4` recording (see [animatio
 | Path | Current responsibility | Effect of this revision |
 |---|---|---|
 | `src/domain/interaction.ts` | `validateCommand()` input authority | Classic special-swap rule; tap/self commands rejected. |
-| `src/machine/game-machine.ts` | Selection and command submission | `PRESS` only selects/arms or submits the selected pair; no special tap activation. |
+| `src/machine/game-machine.ts` | Selection and command submission | `PRESS` only selects/arms or submits the selected pair; no special tap activation. Optional validated `Game` input restores a persisted attempt. |
 | `src/domain/special-effects.ts` | Special cell footprints and helpers | Adds `bombTargetColor()` deterministic target-color selection. |
 | `src/domain/execute-effects.ts` | Effect execution and presentation payload creation | Bomb special events include `targetColor`/`targetCells`; fish events unchanged target field. |
 | `src/domain/command-resolution.ts` | Accepted swap resolution | Color Bomb + regular emits a `special` presentation event with target color/cells before damage events. |
 | `src/domain/presentation.ts` | Sequenced lossless event log | Carries extended special payload through the existing log without changing sequence rules. |
-| `src/PixiBoard.tsx` | Retained scene, input capture and host animation | Circular selection comes from cell layers; crush ghosts, fish impact delay, Color Bomb preview and edge-safe drag handling added. |
-| `src/assets/pixi-art.ts` | Textured/procedural cell layers and occupants | Selection ring moved to under-layer; Color Bomb target rings added; no overhead selection square. |
-| `src/assets/pixi-effects.ts` | GSAP board effect playback | Fish swim/trail sequence, delayed effects and Color Bomb target highlights. |
-| `src/assets/manifest.ts` | Typed image asset inventory | Adds `special-fish` for swimming fish travel. |
-| `src/GameScreen.tsx` | HUD, status copy and board host props | Color Bomb target status, animated HUD keys. |
-| `src/game.css` | Display typography, glossy controls, screen/overlay transitions | Stylization pass and reduced-motion guards. |
+| `src/PixiBoard.tsx` | Retained scene, input capture and host animation | Circular selection comes from cell layers; crush ghosts, fish impact delay, Color Bomb preview, edge-safe drag, spawn pop/bounce, idle hint glow, cascade stagger and effect choreography. |
+| `src/assets/pixi-art.ts` | Textured/procedural cell layers and occupants | Selection ring and hint glow in under-layer; Color Bomb target rings added; no overhead selection square. |
+| `src/assets/pixi-effects.ts` | GSAP board effect playback | Fish swim/trail sequence, delayed effects, Color Bomb target beams, stripe beam traversal and staged wrapped blasts. |
+| `src/assets/manifest.ts` | Typed image asset inventory | `special-fish`; resolution-tier variants and resolved-URL pinning for decoded assets. |
+| `src/assets/art-loader.ts` | Artwork preload and texture creation | Decodes every asset once, reports progress, retries failures, reuses settled textures. |
+| `src/assets/ArtPreloadGate.tsx` | Blocking artwork gate | Mounts game/editor screens only after all artwork is ready; accessible loading/progress/error/retry UI. |
+| `src/assets/resolution.ts` | Resolution-tier selection | `standard` (half-size derivatives, DPR <= 2) vs `full` (masters, DPR > 2), selected once per page load. |
+| `src/levels/campaign.ts` | Campaign level topology builder | Adds deterministic down-left/down-right diagonal transport edges alongside vertical edges so gravity routes around blockers and shaped-board voids. |
+| `src/GameScreen.tsx` | HUD, status copy and board host props | Color Bomb target status, animated HUD keys, jelly buttons, confirmations, attempt persistence. |
+| `src/campaign/Overworld.tsx` | Campaign progression UI | Winding map-style 20-level path with unlocked/completed markers and resume support. |
+| `src/campaign/progress.ts` | Progress validation and storage | Existing v2 progress retained; adds strict `ui:v1` preferences and `attempt:v1` resumable attempt schemas. |
+| `src/ui/` | Reusable interaction components | `JellyButton`, `ConfirmDialog`, `GameHud`, `StarRating`. |
+| `src/game.css` | Display typography, glossy controls, screen/overlay transitions | Jelly press/release motion, map, HUD, confirmation and result styling with reduced-motion guards. |
 | `src/simulation/simulator.ts` | Headless calibration policy | Removes obsolete tap-special candidate command. |
 
 ## Implemented invariants
@@ -62,42 +69,54 @@ Frame 277.75 s of the analyzed `gameplay-2025-1080.mp4` recording (see [animatio
 - Fish target crush is delayed only in presentation; the authoritative target is already selected and removed by the same domain resolution. No animation callback changes logic.
 - Color Bomb target color selection follows the existing deterministic most-common eligible color rule; partner-color swaps use the partner color.
 - Input still rejects stale/moving/armed/overlaid references; edge-drag handling changes only how a valid gesture reaches the existing `onSwap`/`onPress` callbacks.
-- No King font, texture, level data or proprietary asset is introduced. Selection/target rings are procedural Pixi graphics; the fish sprite is the repository's original `special-fish.png`.
+- No King font, texture, level data or proprietary asset is introduced. Selection/target rings are procedural Pixi graphics; the fish sprite is the repository's original `special-fish.png`. Standard-resolution artwork is generated solely as half-size derivatives of repository-owned originals.
+- Artwork consumers never mount before the preload gate reports `ready`; a failed asset shows an error/retry state instead of exposing procedural fallbacks. The evidence workbench remains independent and makes no artwork requests.
+- Confirmations are presentation-only: authoritative machine actions and booster inventory writes run only after the dialog is confirmed. Persisted attempt records are validated with Zod and checked against campaign levels before the machine accepts them.
+- Gravity routing is purely a domain topology change: all transport edges still increase board row, so the graph remains acyclic and every playable cell remains reachable from a dispenser.
 
-## Planned UI stylization roadmap (not all implemented in this revision)
+## Implemented UI stylization roadmap
 
-These items close the remaining "is our UI as stylized as Candy Crush?" gap without copying King assets or changing mechanics.
+These items close the UI-stylization gap without copying King assets or changing mechanics.
 
-1. **Original display type and visual tokens.**
-   - Replace the platform-dependent rounded fallback with a locally bundled, original/open-licensed rounded display face (or a generated project wordmark/display treatment), body text face, and explicit type scale.
-   - Define shared tokens for candy-jam gradient surfaces, beveled depth (`inset` highlight + solid offset shadow), focus ring, and reduced-motion variants.
-2. **Board choreography.**
-   - Add spawn-pop/bounce for new candies and newly-created specials; keep swap settle and fall landing distinct.
-   - Latch visual feedback to presentation events: cascade wave stagger (not one global barrier), objective counter pulses, score popups anchored to cleared cells and slight screen shake for large blasts.
-   - Add valid-move hint glow and blocked/invalid swap wobble matching the existing nudge timing.
-3. **Special effects parity pass.**
-   - Separate striped beam travel from cell flashes; staged wrapped two-beat explosion; fish sway/trail variants per color; Color Bomb target beams from bomb to each target cell.
-   - Keep all timings reactive to `prefers-reduced-motion` and independent of logical tick advancement.
-4. **Overworld and campaign framing.**
-   - Turn the flat 20-button list into a winding level path/map with alternating node offsets, current-level pulse, completed/locked states, chapter grouping and animated reward/booster chips.
-   - Add a screen transition between Overworld and level board; preserve current level keys and progress semantics.
-5. **HUD and result screens.**
-   - Animated objective icons/capsules, moves low-state warning, star threshold progress, victory star stamping, defeat prompt, and animated Next/Replay controls.
-   - Keep `terminalPresented` gating and `onWin` once-per-generation persistence unchanged.
-6. **Accessibility and performance checks.**
-   - Verify focus order, text contrast, touch target size, 60 fps on mobile viewport, and reduced-motion snap behavior after each polish pass.
-   - No canvas re-allocation or per-frame React state; Pixi/GSAP presentation stays in the existing driver ownership boundary.
+1. **Display typography and visual tokens.** Rounded display treatment and shared candy-jam/bevel/focus/reduced-motion CSS tokens are applied across the map, HUD, controls, dialogs and result screens. Fonts remain platform-safe system stacks rather than bundled third-party files, keeping the repository free of copied assets.
+2. **Board choreography.** Spawn-pop/bounce is applied to new non-moving candies and upgraded specials while spawned falling candies keep the fall/landing animation; cascade effects stagger in presentation order; blocked/invalid swaps retain the nudge; an idle valid-move hint glow appears after 2.5 s and clears on activity. Initial board load stays settled.
+3. **Special-effect pass.** Striped specials travel outward along their axis with timed cell flashes and residual sparkles; wrapped specials use a staged two-beat blast; Color Bomb uses tinted anchor-to-target beams and target rings/flashes (target visuals capped for performance). Fish travel/impact delay remains preserved.
+4. **Overworld and campaign framing.** The flat list is replaced with a winding 20-node map trail with alternating lanes, unlocked/completed/locked states, best score/stars, current-level emphasis, accessible labels and a persisted confirmation preference toggle. Progress keys and reward semantics are unchanged.
+5. **HUD and result screens.** Score deltas, move/objective cues, low-moves warning, objective-complete state, victory star stamping and defeat/result transitions use presentation-only animations. `terminalPresented` gating and once-per-generation reward persistence remain unchanged.
+6. **Accessibility and performance guardrails.** Jelly feedback, hint pulse, spawn/effect timelines and CSS transitions snap or disable under `prefers-reduced-motion`; focus-visible outlines and keyboard dialog handling remain; GSAP handles/timers/layers are cleaned up on unmount; no per-frame React state is introduced. No automated frame-rate benchmark exists in the repository, so 60 fps is not claimed as measured evidence.
+
+## Additional implementation in this revision
+
+### Blocking artwork preload and resolution delivery
+
+- `ArtPreloadGate` wraps the game campaign and editor screens in `src/main.tsx`; the mechanical evidence workbench stays outside the gate and makes zero artwork requests.
+- `preloadArt()` fetches and `decode()`s all manifest images as browser images, builds Pixi textures from the already-decoded bitmaps, tracks progress and keeps settled textures across remounts. `retryFailedArt()` retries only failures.
+- `src/assets/resolution.ts` selects `standard` for `devicePixelRatio <= 2` and `full` for higher densities once per page load. `public/assets/images/standard/` contains 67 half-size derivatives of original repository artwork; five assets displayed larger than a 2x half-size derivative remain full-tier only. A failed standard derivative falls back to the full master and pins that resolved URL so DOM `<img>` and Pixi use the same decoded resource.
+- Loading/error screens expose `role="status"`/`role="alert"`, progressbar semantics and a retry action; animations respect `prefers-reduced-motion`.
+
+### Jelly controls, confirmations and persistence
+
+- `JellyButton` provides pointer/keyboard press squash and release bounce through CSS; reduced-motion disables the transform animation. All GameScreen/Overworld controls, result actions and dialog buttons use it where practical.
+- `ConfirmDialog` is a native modal `<dialog>` with focus restoration, Escape/backdrop cancel, default focus on Cancel and a ref guard against duplicate confirmation. It gates Campaign/leave, Restart/Replay, Next level, Shuffle, +3 Moves and Hammer placement; sound mute, preference toggle and evidence link do not prompt.
+- `candy-match-puzzle:ui:v1` persists `confirmActions`; `candy-match-puzzle:attempt:v1` persists a settled playing attempt (`board`, blockers, seed, ids, moves, counters). `loadAttempt()` validates with Zod, verifies the pending objective count and resolves the campaign level before the machine restores it; terminal/exit/restart paths clear it. Existing v2 progress schema/migration/reward idempotency are unchanged.
+
+### Level 2 gravity routing fix
+
+- `buildTopology()` in `src/levels/campaign.ts` previously emitted only vertical edges. Layered frosting on Level 2 cut off playable bottom pockets that could only be reached by routing around blocked cells.
+- It now adds deterministic `diagonal` edges from playable above-left and above-right cells to playable cells below row 0, while keeping vertical edges first. `planTransport()` already prioritizes `vertical` before `diagonal`, reserves disjoint endpoints and skips frosting/chocolate destinations; all edges still increase row, so topology remains acyclic and reachable. Vertical fall preference, seeded order and `applyTransport` invariants are preserved.
+- Deterministic headless verification on Level 2 (`TopologySchema` valid; 114 edges, 74 diagonal): simulator `chooseMove` play won seeds `102` (10 moves), `1000102` (8 moves) and `103` (6 moves), all with zero frosting remaining; calibration/evaluation win rates were 1.0 in a 10-run probe, with bottom-pocket cells filled.
 
 ## Verification for this revision
 
-- `pnpm typecheck`, `pnpm lint`, `pnpm build` must pass after all edits.
+- `pnpm typecheck`, `pnpm lint`, `pnpm build` pass after integration (Vite reports only the existing large-chunk advisory).
 - Domain checks: unmatched special + normal rejected; matched special + normal accepted; special + special accepted; Color Bomb + regular accepted; Color Bomb + licorice rejected; single tap special rejected; Color Bomb swap emits `special` event with target color and target cells.
-- Browser checks: selection renders as circular ring behind candy; level list still opens; a valid drag from the second-to-last row to the last row commits even when pointer release leaves the canvas; match clear shows crushing sprites; no console errors.
-- Fish playback should be manually checked on a board state with a fish special; the target candy remains visible until the fish arrives, then crushes.
+- Level 2 gravity: deterministic simulator seeds above win; topology validation and calibration/evaluation probes pass.
+- Browser checks: artwork gate blocks screen mount until ready and resolves standard/full URLs; map renders 20 nodes; Level 2 opens; Campaign confirmation dialog appears and Cancel preserves the board; reload restores the same Level 2 attempt; standard derivative images load in `<img>`; reduced-motion and failure/retry behavior were checked with headless Chromium during the slice implementations.
+- Prior input/motion checks: circular selection ring behind candy, edge-to-edge drag release outside canvas, crush ghosts, fish travel delay and Color Bomb target rings; fish/swing/stripe/wrapped choreography is driven by presentation events and needs no domain changes.
 
 ## Limits
 
 - The selection observation comes from a 2025 public recording of an unknown client variant, not the 2026 APK bundle used for level research. Frame timings and visual shape are recording-specific evidence.
 - King's Tap & Swipe Specials article describes a limited test feature; this project deliberately adopts the classic rule requested by the maintainer. Do not claim the limited feature as universal Candy Crush behavior.
-- Full visual parity is not claimed and cannot be verified from source inspection alone. UI styling work planned above is a product direction, not a mechanical parity claim.
-- No automated UI test runner exists in the repository; manual browser evidence and typecheck/lint/build are the available gates.
+- Full visual parity is not claimed and cannot be verified from source inspection alone. The UI styling above is a product direction, not a mechanical parity claim. A bundled custom font, chapter grouping, anchored per-cell score popups and mobile frame-rate measurement remain optional future enhancements, not blockers for this revision.
+- No automated UI test runner exists in the repository; manual browser evidence, deterministic domain probes and typecheck/lint/build are the available gates.

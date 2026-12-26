@@ -19,7 +19,7 @@ The linked plans under `docs/implementation/` remain the implementation record. 
 | 06 | [Campaign rewards and boosters](implementation/06-campaign-and-boosters.md) | Implemented in source |
 | 07 | [Original artwork and audio](implementation/07-artwork-and-audio.md) | Implemented in source |
 | 08 | [PWA and lifecycle](implementation/08-pwa-and-lifecycle.md) | Implemented in source |
-| 09 | [Presentation polish and direct-input parity](implementation/09-presentation-polish-and-input.md) | Input/presentation fixes implemented in source; broader UI stylization roadmapped |
+| 09 | [Presentation polish and direct-input parity](implementation/09-presentation-polish-and-input.md) | Implemented in source, including preload/UI/persistence polish and Level 2 gravity routing |
 
 The linked plans were applied in numeric order, each assuming earlier packages. Each package contains exact file paths, symbols, implementation code, invariants, failure behavior, verification and acceptance criteria. Do not create parallel engines or replace existing modules merely to match historical proposed paths. Keep documentation-only changes separate from runtime implementation.
 
