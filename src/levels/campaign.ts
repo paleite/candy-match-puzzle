@@ -210,7 +210,7 @@ export const levels: readonly Level[] = [
       '00000000',
     ],
   }),
-  // Light-up/jelly, 4 colors, short 15-move intro.
+  // Light-up/jelly, 4 colors, short 15-move intro; rows 3-4 form a central bridge so every jelly cell is normally matchable.
   makeLevel(5, {
     moves: 15,
     colors: 4,
@@ -219,8 +219,8 @@ export const levels: readonly Level[] = [
       '...##...',
       '..####..',
       '.##..##.',
-      '##.##.##',
-      '##.##.##',
+      '########',
+      '########',
       '.##..##.',
       '..####..',
       '...##...',

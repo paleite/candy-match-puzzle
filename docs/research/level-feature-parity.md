@@ -90,6 +90,7 @@ The first 20 reference levels use three mode families: 10 `Order`, 7 `Light up`,
 - **Move distribution:** opening levels use the reference levels' direct 15–30 move sequence, including the short 15-move `Light up` outlier and mostly mid-20s to low-30s levels.
 - **Features:** each level mirrors the direct reference level's feature family and scaled density: boards use original shaped 8×8 playable masks, jelly layers and frosting layers 1–5. The `003`/`004` → jelly and `019`–`023` → frosting mapping is an inferred inspiration aid; no shipped tile-map layout is copied. Special spawner fields (`stripedCandySpawn`, `wrappedCandySpawn`, `colorBombSpawn`, etc.) remain unsupported and are documented gaps rather than hidden mechanics.
 - **Validation:** all 20 levels pass `LevelSchema`, topology reachability and DAG validation, and opening-board generation; seeded simulator calibration runs for every level without failed openings, with the densest jelly boards expectedly harder for the heuristic policy.
+- **Level 5 correction:** difficulty assessment found the original central void moat disconnected a 4-cell island with jelly (2 components; 4 jelly cells requiring specials; 0% wins in both 100-run splits). Opening rows 3–4 into a central bridge (`##.##.##` → `########`) yields a single 36-cell component, 16/18 jelly cells on 3-match lines, zero cells requiring specials, and 62%/61% calibration/evaluation wins (about 1.6 attempts per solve) with 15 moves, 18 jelly layers and 4 colors unchanged.
 
 ## What this means for parity checking
 
