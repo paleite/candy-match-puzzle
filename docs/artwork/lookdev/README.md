@@ -17,10 +17,10 @@ The experiments follow the rendering study supplied on 2026-12-26. They test cam
 | [color-management-study.png](color-management-study.png) | Experiment E: Standard / AgX / Khronos PBR Neutral view transforms. |
 | [lookdev-experiments.json](lookdev-experiments.json) | Complete machine-readable settings, materials, light rig, shot labels and render metadata. |
 | [candy_lookdev.blend](candy_lookdev.blend) | Saved Blender 5.3 lookdev scene (six-family lineup, studio rig, production-start materials). |
- | [renders/](renders/) | Individual RGBA PNG renders and `metadata.json`; inspect diagnostic passes or re-render from here. |
- | [geometry/geometry-normalized-six.png](geometry/geometry-normalized-six.png) | Geometry-first result: selected revised forms normalized to ~38% optical coverage, compared with current production coverage. |
- | [geometry/green-geometry.png](geometry/green-geometry.png), [blue](geometry/blue-geometry.png), [orange](geometry/orange-geometry.png), [red](geometry/red-geometry.png), [purple](geometry/purple-geometry.png), [yellow](geometry/yellow-geometry.png) | Per-family geometry ablation sheets: current-like form plus proposed topology/proportion variants under one fixed shader and studio rig. |
- | [geometry/geometry-experiments.json](geometry/geometry-experiments.json), [geometry/current-optical-weight.json](geometry/current-optical-weight.json) | Complete geometry-shot settings, selected candidates, normalization factors and measured current alpha coverage. |
+| [renders/](renders/) | Individual RGBA PNG renders and `metadata.json`; inspect diagnostic passes or re-render from here. |
+| [geometry/geometry-reference-weight.png](geometry/geometry-reference-weight.png) | Geometry result: selected decomp-aligned forms rendered at board-sample optical weights, compared with current production coverage. |
+| [geometry/green-geometry.png](geometry/green-geometry.png), [blue](geometry/blue-geometry.png), [orange](geometry/orange-geometry.png), [red](geometry/red-geometry.png), [purple](geometry/purple-geometry.png), [yellow](geometry/yellow-geometry.png) | Per-family geometry ablation sheets: current-like form plus decomp-aligned topology/proportion variants under one fixed shader and studio rig. |
+| [geometry/geometry-experiments.json](geometry/geometry-experiments.json), [geometry/current-optical-weight.json](geometry/current-optical-weight.json) | Complete geometry-shot settings, selected candidates, reference-weight factors and measured current alpha coverage. |
 
 ## Scene and rig
 
@@ -85,31 +85,32 @@ The baseline comparison sheet shows the gap clearly:
 3. Re-render Experiments B–D on the accepted geometry and add composited jelly test passes plus a small-size readability sheet at 32/48/64 px.
 4. Only after geometry/material/lighting choices are accepted, add a deterministic Blender production exporter that renders 1024x1024 masters at 128 samples and downsamples to the existing 256x256 runtime inventory, with before/after sheets and checksums.
 
-## Geometry-first response (2026-12-26 follow-up)
+## Geometry-first response: overlay against decompiled originals
 
-The follow-up critique that geometry needs investigation before lighting/material settings is relevant and largely supported by the actual six production textures. Measured from their alpha bounds:
+Geometry was compared against the actual decompiled Candy Crush HD atlas sprites (`assets_hd/tex/candy_hd.webp` with `assets/tex/candy.xml` frame data from the local decompilation; reference crops are local-only and not committed). Decomp orientation was aligned for comparison: orange rotated 90° from the atlas's vertical ring to horizontal gameplay orientation, and red rotated -45° from its diagonal atlas pose to upright. A separate local gameplay board frame supplied the optical-weight hierarchy (65×65 board-cell sprites).
 
-| Family | Current bbox | Aspect | Alpha coverage | Diagnosis |
-|---|---|---|---|---|
-| Green | 212×212 | 1.00 | **66.1%** | Round-square app-icon silhouette; straight sides and broad face read as a beveled cube. |
-| Blue | 212×212 | 1.00 | **53.4%** | Very circular and thin; central surface is uniform and reflections concentrate at the rim. |
-| Orange | 212×108 | 1.96 | **27.3%** | ~2:1 width/height feels like a flattened lentil/flying saucer. |
-| Red | 132×212 | 0.62 | **32.5%** | Kidney bend is deep enough to read as a chili/crescent. |
-| Purple | 212×206 | 1.03 | **49.7%** | Flower outline exists, but lobes merge and valleys are weak. |
-| Yellow | 178×212 | 0.84 | **43.1%** | Strongest balanced form; geometry is mostly good, reflections are the bigger issue. |
+Current production silhouettes already track the decomp originals much better than the first geometry pass assumed. The initial 50% overlays against gameplay-board frames suggested over-corrections (green rounded too far, blue made squircle, orange flattened to 1.50, yellow widened) that moved away from the decomp originals. The revised shortlist below corrects that:
 
-`tools/blender/lookdev_geometry.py` holds the Cycles studio rig, fixed hard-candy shader parameters (roughness 0.21, coat 0.35/0.13, SSS 0.05, transmission 0.03), camera and base hue per family constant while only silhouette/topology changes. The selected shortlist:
+| Family | Decomp aspect | Current aspect | Current shape IoU | Revised aspect | Revised shape IoU | Selected geometry |
+|---|---|---|---|---|---|---|
+| Green | 0.90 | 1.00 | 0.954 | 0.90 | **0.960** | Tall waisted superellipsoid `barrel-6.0` (aspect 0.90, 5% waist, 46% depth) |
+| Blue | 1.05 | 1.00 | 0.945 | 1.04 | **0.976** | Near-full ball `ball-seam-0.05` with raised equatorial seam |
+| Orange | 1.34 | 1.94 | 0.964 | 1.34 | **0.977** | Aspect-1.35 ring `ring-1.35-0.50-ridge` (dimple + raised torus ridge) |
+| Red | 0.52 | 0.63 | 0.879 | 0.56 | **0.932** | Upright 80° arc bean (fuller than current) |
+| Purple | 1.07 | 1.02 | 0.889 | 1.07 | **0.947** | Fused 6-lobe balanced cluster oriented to reference lobe angles |
+| Yellow | 0.80 | 0.84 | 0.960 | 0.80 | **0.973** | Baseline teardrop rescaled to aspect 0.80 |
 
-- **Green:** superellipsoid exponent **3.4** with 48% depth instead of a rounded cube; exponent 3.0 is slightly rounder, 4.0 starts to square off again. The 3.4 form gives continuous pillow curvature and a clear glossy body highlight.
-- **Blue:** organic superellipse **2.35** with 53% depth and `elev_power 0.78`; the shallow circular disc (current-like) looks flat, while cushion 2.65 starts reading as a rounded square. The organic 2.35 form adds visible thickness and breaks the perfectly circular outline without becoming a button.
-- **Orange:** aspect **1.50** (width held at 1.90 units, height raised) adds visual weight while keeping a lozenge identity; aspect 1.35 starts reading as a generic egg/jelly bean.
-- **Red:** **90° arc** kidney is fuller and still clearly a bean; 115° is too crescent-like and 45° loses the kidney character.
-- **Purple:** lobe amplitude **0.12** defines rounded flower valleys while staying confectionery; 0.20/0.28 become starfish-like and overly sharp.
-- **Yellow:** **plumper teardrop** is a small improvement; geometry was already strong, so lighting/material work (fewer isolated reflections) matters more here.
+Shape IoU is computed after independent bounding-box normalization (isolating outline shape); aspects are reported separately so non-uniform stretching is not hidden. Current optical-weight coverage remains 27.3% (orange) to 66.1% (green), preserving the same green-heavy/orange-light hierarchy measured in the gameplay board sample; the reference-weight render pass uses those board-sample targets rather than equalizing all six.
 
-**Optical-weight normalization:** all six selected forms were scaled to ~38% projected pixel coverage (red is 37.3% due to the camera margin; the rest are 37.9–38.1%). Current coverage ranges from 27.3% (orange) to 66.1% (green) — a 2.4× visual-mass disparity despite similar maximum dimensions. The normalized lineup with target 38% avoids clipping while balancing cell presence. This is a lookdev decision only; production textures are unchanged.
+Remaining differences after revision:
 
-**Agreement nuance:** the geometry critique is directionally right, especially for green and blue. The combined geometry+lighting evidence also supports the follow-up claim that multiple isolated reflections (red/orange/yellow) are a lighting/material issue rather than geometry: the geometry-only sheet uses the fixed three-light rig, and lighting is the next variable after the geometry shortlist is accepted.
+- **Orange:** silhouette and central ring are much closer, but the decomp original has a deeper, more sharply lit torus-like groove; the representative ridge mesh is still softer under the fixed shader.
+- **Purple:** the 6-lobe cluster matches outline and main crevices, but the original has additional small bubble nodules on the surface that a 6+1 metaball cluster does not fully reproduce.
+- **Green:** waist/shoulder and aspect now match; the decomp sprite's broad cylindrical cap shading is a lighting/material difference more than silhouette.
+- **Blue/Red/Yellow:** outlines and major topology now match closely; multiple-isolated-reflection and highlight placement issues remain lighting/material work.
+- **Production untouched:** these are representative reconstructions; no runtime textures or imports changed. Next step is to accept the geometry shortlist, then re-run the material/lighting study and build a production exporter on these shapes (and model the orange groove/purple nodules explicitly at final mesh resolution).
+
+**Agreement nuance:** the geometry critique is partially supported against the decomp originals. The biggest real gains are blue's ball depth + seam, orange's ring/aspect, purple's 6-lobe cluster, and red's plump upright bean; green and yellow were already close and only needed proportion/curvature refinement. Multiple isolated reflections remain a lighting/material issue, not geometry.
 
 ## Reproduce
 
@@ -126,7 +127,7 @@ blender -b --python tools/blender/lookdev_experiments.py -- \
 python3 tools/blender/build_lookdev_sheets.py \
   --renders docs/artwork/lookdev/renders --out docs/artwork/lookdev
 
-# Geometry-first variants, normalized six-family candidates and sheets:
+# Geometry-first variants, reference-weight six-family candidates and sheets:
 blender -b --python tools/blender/lookdev_geometry.py -- \
   --out docs/artwork/lookdev/geometry/renders --samples 32
 python3 tools/blender/build_geometry_sheets.py \
@@ -138,7 +139,8 @@ The `.blend` is generated from `tools/blender/lookdev_experiments.py`; edit the 
 ## Limits
 
 - The study's and these experiments' lighting/material values are proposed starting points; no King lighting coordinates, light count or shader values were recovered.
+- Decompiled Candy Crush reference sprites were used only as local geometry overlays for measurement; those reference crops and overlay sheets are excluded from the repository and are not shipped assets.
 - Cycles physical transmission is not equivalent to PixiJS alpha sprites; the jelly caveat is unresolved for production.
 - No runtime game code consumes these renders; the shipped artwork and asset manifest are unchanged.
  - The experiment geometry is deliberately simple representative lookdev geometry, not final production asset geometry.
- - The geometry-first study reconstructs silhouettes from the inspected textures; the actual source Blender meshes were not in the repository, so exact topology could not be compared or reused.
+- The geometry-first study reconstructs silhouettes from decompiled sprite proportions and surface features; the actual source Blender meshes were not in the repository, so exact topology could not be compared or reused.

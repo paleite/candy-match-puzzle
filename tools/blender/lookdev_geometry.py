@@ -1,18 +1,18 @@
-"""Geometry-first lookdev experiments for the six regular candy families.
+"""Decomp-aligned geometry lookdev experiments for the six regular candies.
 
-This responds to the geometry review of the current regular candy textures:
-green reads as a beveled key/icon, blue as a thin glossy disc, orange as a
-flattened lentil, red as an overly concave crescent, and purple lobes merge
-into one blob. The study isolates geometry by holding the Cycles studio rig,
-camera, writing the same shader parameters and using each family's current
-median hue as its base color.
+Variants are compared by 50% overlays against decompiled Candy Crush HD atlas
+sprites (local reference, not committed) while holding the Cycles studio rig,
+camera, hard-candy shader and per-family median base hue constant. The shortlist
+tracks the decompiled originals: tall waisted green barrel (aspect 0.90), blue
+ball with equatorial seam (~1.05), orange ring lozenge (1.35), upright red
+kidney bean, six-lobe purple cluster (1.07) and yellow teardrop (0.80).
 
 Run from the repository root:
 
     blender -b --python tools/blender/lookdev_geometry.py -- \
         --out docs/artwork/lookdev/geometry/renders
 
-Outputs comparison variant PNGs, normalized-six closeups/lineup, and
+Outputs comparison variant PNGs, reference-weight closeups/lineup and
 metadata.json. Contact sheets are composed by
 tools/blender/build_geometry_sheets.py.
 """
@@ -42,7 +42,17 @@ from lookdev_experiments import (  # noqa: E402
 )
 
 DEFAULT_OUT = ROOT / "docs/artwork/lookdev/geometry/renders"
-TARGET_COVERAGE = 0.38
+# Measured projected alpha coverage of the six regular candies in a reference
+# Candy Crush board cell (65x65 crop, 8x8 board screenshot). Preserve this
+# hierarchy instead of equalizing every family to one coverage value.
+REFERENCE_COVERAGE = {
+    "green": 0.4854,
+    "blue": 0.4369,
+    "orange": 0.1988,
+    "red": 0.2540,
+    "purple": 0.3846,
+    "yellow": 0.3221,
+}
 
 # Current production texture median hues, from public/assets/images/candy-*-normal.png.
 FAMILY_COLORS = {
@@ -54,11 +64,11 @@ FAMILY_COLORS = {
     "yellow": "#f3d02b",
 }
 FAMILY_LABELS = {
-    "green": "Green chicle",
-    "blue": "Blue candy disc",
-    "orange": "Orange lozenge",
+    "green": "Green barrel pillow",
+    "blue": "Blue seam ball",
+    "orange": "Orange ring lozenge",
     "red": "Red jelly bean",
-    "purple": "Purple flower cluster",
+    "purple": "Purple 6-lobe cluster",
     "yellow": "Yellow lemon drop",
 }
 SLOTS = {"green": -5.5, "blue": -3.3, "orange": -1.1, "red": 1.1, "purple": 3.3, "yellow": 5.5}
@@ -81,7 +91,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", default=str(DEFAULT_OUT), help="Directory for geometry renders and metadata.json")
     parser.add_argument("--samples", type=int, default=32)
-    parser.add_argument("--only", default="", help="Comma-separated families or 'normalized'")
+    parser.add_argument("--only", default="", help="Comma-separated families or 'reference-weight' / 'normalized'")
     return parser.parse_args(argv)
 
 
@@ -138,7 +148,7 @@ def mesh_object(name: str, verts: list[tuple[float, float, float]], faces: list[
     return obj
 
 
-def superellipsoid(name: str, a: float, b: float, c: float, *, n_xy: float, elev_power: float, material: bpy.types.Material, lobes: tuple[int, float] | None = None, segments: int = 64, rings: int = 32) -> bpy.types.Object:
+def superellipsoid(name: str, a: float, b: float, c: float, *, n_xy: float, elev_power: float, material: bpy.types.Material, lobes: tuple[int, float] | None = None, dimple: tuple[float, float, float] | None = None, ridge: tuple[float, float, float] | None = None, waist: float = 0.0, seam: tuple[float, float] | None = None, segments: int = 64, rings: int = 32) -> bpy.types.Object:
     """Superellipsoid/pillow with optional 5-lobe flower modulation.
 
     n_xy=2 is a circle; >2 becomes a rounded-square superellipse in XY.
@@ -159,11 +169,25 @@ def superellipsoid(name: str, a: float, b: float, c: float, *, n_xy: float, elev
             lobe = 1.0 + (lobes[1] * math.cos(lobes[0] * u) if lobes else 0.0)
             x = a * lobe * r * (1.0 if cu >= 0 else -1.0) * abs(cu) ** (2.0 / n_xy)
             y = b * lobe * r * (1.0 if su >= 0 else -1.0) * abs(su) ** (2.0 / n_xy)
-            verts.append((x, y, z))
+            if waist:
+                x *= 1.0 - waist * (1.0 - (y / b) ** 2)
+            belt = 1.0
+            if seam is not None:
+                belt = 1.0 + seam[0] * math.exp(-(((y / b) / seam[1]) ** 2))
+                x *= belt
+            zv = z * belt
+            if dimple is not None:
+                rho = math.sqrt((x / a) ** 2 + (y / b) ** 2)
+                zv *= 1.0 - dimple[0] * math.exp(-((rho / dimple[1]) ** dimple[2]))
+            if ridge is not None:
+                rho = math.sqrt((x / a) ** 2 + (y / b) ** 2)
+                zv *= 1.0 + ridge[0] * math.exp(-(((rho - ridge[1]) / ridge[2]) ** 2))
+            verts.append((x, y, zv))
     bottom = len(verts)
-    verts.append((0.0, 0.0, -c))
+    pole_z = c * (1.0 - dimple[0]) if dimple is not None else c
+    verts.append((0.0, 0.0, -pole_z))
     top = len(verts)
-    verts.append((0.0, 0.0, c))
+    verts.append((0.0, 0.0, pole_z))
     for ring in range(rings - 1):
         for seg in range(segments):
             a1 = ring * segments + seg
@@ -258,8 +282,29 @@ def bean(name: str, arc_degrees: float, bend_radius: float, ball_radius: float, 
     return metaball_shape(name, elements, material, max_xy=1.84, z_ratio=depth_ratio)
 
 
-def drop(name: str, spec: list[tuple[tuple[float, float], float, float]], material: bpy.types.Material) -> bpy.types.Object:
-    return metaball_shape(name, spec, material, max_xy=1.84, z_ratio=0.56)
+def drop(name: str, spec: list[tuple[tuple[float, float], float, float]], material: bpy.types.Material, *, aspect: float | None = None) -> bpy.types.Object:
+    obj = metaball_shape(name, spec, material, max_xy=1.84, z_ratio=0.56)
+    if aspect is not None:
+        match_aspect_x(obj, aspect)
+    return obj
+
+
+def rotate_z(obj: bpy.types.Object, degrees: float) -> bpy.types.Object:
+    obj.rotation_euler[2] = math.radians(degrees)
+    return obj
+
+
+def match_aspect_x(obj: bpy.types.Object, target_aspect: float) -> bpy.types.Object:
+    xs = [vertex.co.x for vertex in obj.data.vertices]
+    ys = [vertex.co.y for vertex in obj.data.vertices]
+    cx = (min(xs) + max(xs)) / 2
+    width = max(xs) - min(xs)
+    height = max(ys) - min(ys)
+    scale_x = target_aspect * height / width
+    for vertex in obj.data.vertices:
+        vertex.co.x = cx + (vertex.co.x - cx) * scale_x
+    obj.data.update()
+    return obj
 
 
 def build_variants(materials: dict[str, bpy.types.Material]) -> dict[str, list[tuple[str, str, list[str], bpy.types.Object]]]:
@@ -268,52 +313,61 @@ def build_variants(materials: dict[str, bpy.types.Material]) -> dict[str, list[t
 
     green_mat = materials["green"]
     variants["green"] = [
-        ("baseline-rounded-cube", "Rounded cube (current-like)", ["Straight sides + beveled corners", "Depth ≈ 34% of width"], rounded_cube("GreenCube", 1.72, 0.58, 0.30, green_mat)),
-        ("super-3.0", "Superellipsoid exponent 3.0", ["n_xy = 3.0 | depth 48%", "elev_power 0.85 | continuous faces"], superellipsoid("GreenSuper30", 0.90, 0.90, 0.43, n_xy=3.0, elev_power=0.85, material=green_mat)),
-        ("super-3.4", "Superellipsoid exponent 3.4", ["n_xy = 3.4 | depth 48%", "elev_power 0.85 | continuous faces"], superellipsoid("GreenSuper34", 0.90, 0.90, 0.43, n_xy=3.4, elev_power=0.85, material=green_mat)),
-        ("super-4.0", "Superellipsoid exponent 4.0", ["n_xy = 4.0 | depth 48%", "elev_power 0.85 | continuous faces"], superellipsoid("GreenSuper40", 0.90, 0.90, 0.43, n_xy=4.0, elev_power=0.85, material=green_mat)),
+        ("baseline-rounded-cube", "Rounded cube (current silhouette)", ["Rounded-square planform | depth 34%", "Flat front face (current-like)"], rounded_cube("GreenCube", 1.72, 0.58, 0.30, green_mat)),
+        ("barrel-4.6", "Tall waisted pillow 4.6", ["Aspect 0.90 | waist 5% | depth 46%", "n_xy = 4.6 | square outline + bulge"], superellipsoid("GreenBarrel46", 0.92, 0.98, 0.42, n_xy=4.6, elev_power=0.88, waist=0.05, material=green_mat)),
+        ("barrel-5.2", "Tall waisted pillow 5.2", ["Aspect 0.90 | waist 5% | depth 46%", "n_xy = 5.2 | straighter shoulders"], superellipsoid("GreenBarrel52", 0.92, 0.98, 0.42, n_xy=5.2, elev_power=0.88, waist=0.05, material=green_mat)),
+        ("barrel-6.0", "Tall waisted pillow 6.0", ["Aspect 0.90 | waist 5% | depth 46%", "n_xy = 6.0 | crisper square corners"], superellipsoid("GreenBarrel60", 0.92, 0.98, 0.42, n_xy=6.0, elev_power=0.88, waist=0.05, material=green_mat)),
     ]
 
     blue_mat = materials["blue"]
     variants["blue"] = [
         ("thin-disc", "Shallow circular disc (current-like)", ["n_xy = 2.0 | depth 26%", "elev_power 1.0 | uniform face"], superellipsoid("BlueDisc", 0.93, 0.93, 0.24, n_xy=2.0, elev_power=1.0, material=blue_mat)),
-        ("fuller-lens", "Fuller circular lens", ["n_xy = 2.0 | depth 46%", "elev_power 0.72 | stronger front curve"], superellipsoid("BlueLens", 0.93, 0.93, 0.43, n_xy=2.0, elev_power=0.72, material=blue_mat)),
-        ("organic-super-2.35", "Organic superellipse 2.35", ["n_xy = 2.35 | depth 53%", "elev_power 0.78 | less circular outline"], superellipsoid("BlueOrganic", 0.91, 0.91, 0.48, n_xy=2.35, elev_power=0.78, material=blue_mat)),
-        ("cushion-2.65", "Cushion superellipse 2.65", ["n_xy = 2.65 | depth 59%", "elev_power 0.86 | pillowy body"], superellipsoid("BlueCushion", 0.89, 0.89, 0.52, n_xy=2.65, elev_power=0.86, material=blue_mat)),
+        ("fuller-lens", "Fuller circular lens", ["n_xy = 2.0 | depth 46%", "elev_power 0.90 | stronger front curve"], superellipsoid("BlueLens", 0.93, 0.93, 0.43, n_xy=2.0, elev_power=0.90, material=blue_mat)),
+        ("ball-seam-0.05", "Ball with equator seam 5%", ["Aspect ~1.05 | depth 96%", "Seam height 5% | seam width 14%"], superellipsoid("BlueSeam05", 0.90, 0.91, 0.86, n_xy=2.0, elev_power=0.95, seam=(0.05, 0.14), material=blue_mat)),
+        ("ball-seam-0.09", "Ball with equator seam 9%", ["Aspect ~1.08 | depth 96%", "Seam height 9% | seam width 12%"], superellipsoid("BlueSeam09", 0.90, 0.91, 0.86, n_xy=2.0, elev_power=0.95, seam=(0.09, 0.12), material=blue_mat)),
     ]
 
     orange_mat = materials["orange"]
     variants["orange"] = [
-        ("aspect-2.00", "Aspect 2.00 (current-like)", ["Width/height ≈ 2.00", "Width 1.90 | depth 0.42"], superellipsoid("Orange20", 0.95, 0.475, 0.42, n_xy=2.15, elev_power=0.9, material=orange_mat)),
-        ("aspect-1.70", "Aspect 1.70", ["Width/height ≈ 1.70", "Width 1.90 | depth 0.42"], superellipsoid("Orange17", 0.95, 0.559, 0.42, n_xy=2.15, elev_power=0.9, material=orange_mat)),
-        ("aspect-1.50", "Aspect 1.50", ["Width/height ≈ 1.50", "Width 1.90 | depth 0.42"], superellipsoid("Orange15", 0.95, 0.633, 0.42, n_xy=2.15, elev_power=0.9, material=orange_mat)),
-        ("aspect-1.35", "Aspect 1.35", ["Width/height ≈ 1.35", "Width 1.90 | depth 0.42"], superellipsoid("Orange135", 0.95, 0.704, 0.42, n_xy=2.15, elev_power=0.9, material=orange_mat)),
+        ("convex-1.35", "Convex ring lozenge (1.35)", ["Aspect 1.35 | depth 44%", "Smooth center (no ring dimple)"], superellipsoid("Orange135", 0.95, 0.704, 0.42, n_xy=2.15, elev_power=0.9, material=orange_mat)),
+        ("ring-1.35-0.35", "Ring dimple 0.35 (1.35)", ["Aspect 1.35 | central dimple 35%", "Dimple radius 0.50 | super-Gaussian 2.4"], superellipsoid("OrangeRing135_35", 0.95, 0.704, 0.42, n_xy=2.15, elev_power=0.9, material=orange_mat, dimple=(0.35, 0.50, 2.4), segments=128, rings=64)),
+        ("ring-1.35-0.50", "Ring dimple 0.50 (1.35)", ["Aspect 1.35 | central dimple 50%", "Dimple radius 0.50 | super-Gaussian 2.4"], superellipsoid("OrangeRing135_50", 0.95, 0.704, 0.42, n_xy=2.15, elev_power=0.9, material=orange_mat, dimple=(0.50, 0.50, 2.4), segments=128, rings=64)),
+        ("ring-1.35-0.50-ridge", "Ring dimple 0.50 + torus ridge", ["Aspect 1.35 | dimple 50% at r=0.42", "Raised annulus +10% at r=0.52"], superellipsoid("OrangeRing135_50Ridge", 0.95, 0.704, 0.42, n_xy=2.15, elev_power=0.9, material=orange_mat, dimple=(0.50, 0.42, 2.2), ridge=(0.10, 0.52, 0.15), segments=128, rings=64)),
     ]
 
     red_mat = materials["red"]
     variants["red"] = [
-        ("arc-115", "Deep kidney arc 115° (current-like)", ["Arc span 115° | bend radius 0.66", "Max XY 1.84 | depth ratio 0.46"], bean("RedDeep", 115.0, 0.66, 0.38, red_mat)),
-        ("arc-90", "Plumper kidney arc 90°", ["Arc span 90° | bend radius 0.78", "Max XY 1.84 | depth ratio 0.46"], bean("RedMedium", 90.0, 0.78, 0.43, red_mat)),
-        ("arc-65", "Plump kidney arc 65°", ["Arc span 65° | bend radius 0.90", "Max XY 1.84 | depth ratio 0.46"], bean("RedPlump", 65.0, 0.90, 0.49, red_mat)),
-        ("arc-45", "Oval bean arc 45°", ["Arc span 45° | bend radius 1.05", "Max XY 1.84 | depth ratio 0.46"], bean("RedOval", 45.0, 1.05, 0.52, red_mat)),
+        ("arc-115", "Vertical kidney arc 115°", ["Arc span 115° | bend radius 0.72", "Ball radius 0.56 | upright"], rotate_z(bean("RedDeep", 115.0, 0.72, 0.56, red_mat, depth_ratio=0.50), -90.0)),
+        ("arc-95", "Vertical kidney arc 95°", ["Arc span 95° | bend radius 0.78", "Ball radius 0.60 | upright"], rotate_z(bean("RedMedium", 95.0, 0.78, 0.60, red_mat, depth_ratio=0.50), -90.0)),
+        ("arc-80", "Vertical kidney arc 80°", ["Arc span 80° | bend radius 0.84", "Ball radius 0.62 | upright"], rotate_z(bean("RedPlump", 80.0, 0.84, 0.62, red_mat, depth_ratio=0.50), -90.0)),
+        ("arc-65", "Vertical kidney arc 65°", ["Arc span 65° | bend radius 0.90", "Ball radius 0.66 | upright"], rotate_z(bean("RedOval", 65.0, 0.90, 0.66, red_mat, depth_ratio=0.50), -90.0)),
     ]
 
     purple_mat = materials["purple"]
-    variants["purple"] = []
-    for suffix, amplitude in [("lobes-0.04", 0.04), ("lobes-0.12", 0.12), ("lobes-0.20", 0.20), ("lobes-0.28", 0.28)]:
-        base = 0.94 / (1.0 + amplitude)
-        variants["purple"].append((
-            suffix,
-            f"Lobe amplitude {amplitude:.2f}",
-            [f"5-lobe radial modulation {amplitude:.2f}", "Outer radius held constant at 1.88", "Depth 0.44 | elev_power 0.85"],
-            superellipsoid(f"Purple{amplitude:.2f}", base, base, 0.44, n_xy=2.0, elev_power=0.85, material=purple_mat, lobes=(5, amplitude)),
-        ))
+    # Lobe angles (element XY plane, degrees) matching the decompiled purple
+    # sprite's six perimeter bumps after 90-degree screen-axis conversion.
+    cluster_angles = (2.0, 62.0, 113.0, 181.0, 242.0, 294.0)
+
+    def cluster6(name: str, center_radius: float, ring_radius: float, outer_radii: tuple[float, ...]) -> bpy.types.Object:
+        elements: list[tuple[tuple[float, float], float, float]] = [((0.0, 0.0), center_radius, 2.0)]
+        for angle, radius in zip(cluster_angles, outer_radii):
+            rad = math.radians(angle)
+            elements.append(((ring_radius * math.cos(rad), ring_radius * math.sin(rad)), radius, 2.0))
+        obj = metaball_shape(name, elements, purple_mat, max_xy=1.84, z_ratio=0.50, resolution=0.045)
+        return match_aspect_x(obj, 1.07)
+
+    variants["purple"] = [
+        ("lobes-0.06", "Shallow radial lobes 0.06", ["5-lobe radial modulation 0.06", "Round outline | depth 0.48"], superellipsoid("PurpleRadial06", 0.88, 0.88, 0.44, n_xy=2.0, elev_power=0.85, material=purple_mat, lobes=(5, 0.06))),
+        ("cluster-6-tight", "Fused 6-lobe cluster (tight)", ["Center + 6 fused lobes | radius 0.48", "Ball 0.56 | shallow valleys | aspect 1.07"], cluster6("PurpleCluster6Tight", 0.62, 0.48, (0.56,) * 6)),
+        ("cluster-6-balanced", "Fused 6-lobe cluster (balanced)", ["Center + 6 fused lobes | radius 0.51", "Ball 0.53 | medium valleys | aspect 1.07"], cluster6("PurpleCluster6Balanced", 0.57, 0.51, (0.53,) * 6)),
+        ("cluster-6-open", "Fused 6-lobe cluster (open)", ["Center + 6 fused lobes | radius 0.55", "Ball 0.50 | deeper valleys | aspect 1.07"], cluster6("PurpleCluster6Open", 0.52, 0.55, (0.50,) * 6)),
+    ]
 
     yellow_mat = materials["yellow"]
     variants["yellow"] = [
-        ("drop-baseline", "Teardrop baseline (current-like)", ["Bottom ball 0.78 → tip 0.28", "Max XY 1.84 | depth ratio 0.56"], drop("YellowBaseline", [((0.0, -0.25), 0.78, 2.0), ((0.0, 0.08), 0.68, 2.0), ((0.0, 0.40), 0.50, 2.0), ((0.0, 0.62), 0.28, 2.0)], yellow_mat)),
-        ("drop-plumper", "Plumper teardrop", ["Broader base + rounder shoulder", "Bottom 0.82 → tip 0.32 | shorter drop"], drop("YellowPlumper", [((0.0, -0.22), 0.82, 2.0), ((0.0, 0.08), 0.74, 2.0), ((0.0, 0.36), 0.55, 2.0), ((0.0, 0.56), 0.32, 2.0)], yellow_mat)),
-        ("drop-rounder", "Rounder plump drop", ["Widest base, shorter taper", "Bottom 0.86 → tip 0.36 | uniform weight"], drop("YellowRounder", [((0.0, -0.18), 0.86, 2.0), ((0.0, 0.08), 0.78, 2.0), ((0.0, 0.32), 0.60, 2.0), ((0.0, 0.48), 0.36, 2.0)], yellow_mat)),
+        ("drop-baseline", "Teardrop baseline (aspect 0.80)", ["Bottom ball 0.78 → tip 0.28", "Scaled to reference aspect 0.80"], drop("YellowBaseline", [((0.0, -0.25), 0.78, 2.0), ((0.0, 0.08), 0.68, 2.0), ((0.0, 0.40), 0.50, 2.0), ((0.0, 0.62), 0.28, 2.0)], yellow_mat, aspect=0.80)),
+        ("drop-plumper", "Plumper teardrop (aspect 0.80)", ["Broader base + rounder shoulder", "Scaled to reference aspect 0.80"], drop("YellowPlumper", [((0.0, -0.22), 0.82, 2.0), ((0.0, 0.08), 0.74, 2.0), ((0.0, 0.36), 0.55, 2.0), ((0.0, 0.56), 0.32, 2.0)], yellow_mat, aspect=0.80)),
+        ("drop-rounder", "Rounder plump drop (aspect 0.80)", ["Widest base, shorter taper", "Scaled to reference aspect 0.80"], drop("YellowRounder", [((0.0, -0.18), 0.86, 2.0), ((0.0, 0.08), 0.78, 2.0), ((0.0, 0.32), 0.60, 2.0), ((0.0, 0.48), 0.36, 2.0)], yellow_mat, aspect=0.80)),
     ]
     return variants
 
@@ -401,30 +455,31 @@ def main() -> None:
         for suffix, label, settings_lines, obj in family_variants:
             render_variant(family, suffix, label, settings_lines, obj)
 
-    # Selected revised candidates for optical-weight normalization.
+    # Selected revised candidates for the reference-weight pass.
     selected = {
-        "green": "super-3.4",
-        "blue": "organic-super-2.35",
-        "orange": "aspect-1.50",
-        "red": "arc-90",
-        "purple": "lobes-0.12",
-        "yellow": "drop-plumper",
+        "green": "barrel-6.0",
+        "blue": "ball-seam-0.05",
+        "orange": "ring-1.35-0.50-ridge",
+        "red": "arc-80",
+        "purple": "cluster-6-balanced",
+        "yellow": "drop-baseline",
     }
     selected_objects: dict[str, bpy.types.Object] = {}
     for family, suffix in selected.items():
         match = next(item for item in variants[family] if item[0] == suffix)
         selected_objects[family] = match[3]
 
-    if not only or "normalized" in only:
+    if not only or "normalized" in only or "reference-weight" in only:
         for family, obj in selected_objects.items():
             set_closeup(obj)
             provisional = out_dir / f"__coverage-{family}.png"
             scene.render.filepath = str(provisional)
             bpy.ops.render.render(write_still=True)
             coverage = measure_alpha_coverage(provisional)
-            factor = math.sqrt(TARGET_COVERAGE / max(coverage, 1e-6))
+            target = REFERENCE_COVERAGE[family]
+            factor = math.sqrt(target / max(coverage, 1e-6))
             obj.scale = (obj.scale.x * factor, obj.scale.y * factor, obj.scale.z * factor)
-            final_path = out_dir / f"normalized-{family}.png"
+            final_path = out_dir / f"reference-weight-{family}.png"
             scene.render.filepath = str(final_path)
             scene.render.resolution_x = 420
             scene.render.resolution_y = 420
@@ -435,14 +490,14 @@ def main() -> None:
             coverage_data[family] = {
                 "provisionalCoverage": round(coverage, 4),
                 "scale": round(factor, 4),
-                "targetCoverage": TARGET_COVERAGE,
+                "referenceCoverage": target,
                 "finalCoverage": round(final_coverage, 4),
             }
             shots.append({
-                "experiment": "normalized",
-                "name": f"normalized-{family}",
-                "label": f"{FAMILY_LABELS[family]} — normalized",
-                "image": f"normalized-{family}.png",
+                "experiment": "reference-weight",
+                "name": f"reference-weight-{family}",
+                "label": f"{FAMILY_LABELS[family]} — reference weight",
+                "image": f"reference-weight-{family}.png",
                 "camera": f"closeup:{family}",
                 "resolution": [420, 420],
                 "samples": args.samples,
@@ -454,15 +509,15 @@ def main() -> None:
                 "settings_lines": [
                     f"Selected: {selected[family]}",
                     f"Optical coverage {coverage * 100:.1f}% → {final_coverage * 100:.1f}%",
-                    f"Scale ×{factor:.2f} | target {TARGET_COVERAGE * 100:.0f}%",
+                    f"Scale ×{factor:.2f} | reference coverage {target * 100:.1f}%",
                 ],
-                "notes": "All six normalized to equal projected coverage so visual mass is balanced across the cell.",
+                "notes": "Coverage scaled to the measured reference hierarchy instead of equalizing every family.",
             })
-            print(f"[geometry] normalized-{family}: {coverage*100:.1f}% -> {final_coverage*100:.1f}% (scale {factor:.2f})", flush=True)
+            print(f"[geometry] reference-weight-{family}: {coverage*100:.1f}% -> {final_coverage*100:.1f}% (scale {factor:.2f})", flush=True)
             if provisional.exists():
                 provisional.unlink()
 
-        # Lineup of all six normalized candidates.
+        # Lineup of all six reference-weight candidates.
         scene.render.resolution_x = 1020
         scene.render.resolution_y = 360
         camera.data.ortho_scale = 14.6
@@ -471,13 +526,13 @@ def main() -> None:
             obj.hide_render = False
             obj.hide_viewport = False
             obj.location = (SLOTS[family], 0.0, 0.0)
-        scene.render.filepath = str(out_dir / "normalized-lineup.png")
+        scene.render.filepath = str(out_dir / "reference-weight-lineup.png")
         bpy.ops.render.render(write_still=True)
         shots.append({
-            "experiment": "normalized",
-            "name": "normalized-lineup",
-            "label": "Normalized six-family geometry lineup",
-            "image": "normalized-lineup.png",
+            "experiment": "reference-weight",
+            "name": "reference-weight-lineup",
+            "label": "Reference-weight six-family geometry lineup",
+            "image": "reference-weight-lineup.png",
             "camera": "lineup",
             "resolution": [1020, 360],
             "samples": args.samples,
@@ -485,15 +540,15 @@ def main() -> None:
             "lighting": ["key", "fill", "rim"],
             "world_strength": 0.15,
             "family": "all",
-            "variant": "selected-normalized",
+            "variant": "selected-reference-weight",
             "settings_lines": [
-                "green 3.4 | blue organic 2.35 | orange 1.50",
-                "red arc 90° | purple lobes 0.12 | yellow plumper",
-                "All scaled to ~38% projected coverage",
+                "green barrel 6.0 | blue seam ball | orange ring 1.35/ridge",
+                "red arc 80° | purple 6-lobe balanced | yellow drop",
+                "Coverage follows board-sample hierarchy (not equalized)",
             ],
-            "notes": "Equal optical weight candidates under the fixed geometry-test shader and studio rig.",
+            "notes": "Reference-weight candidates under the fixed geometry-test shader and studio rig.",
         })
-        print("[geometry] normalized-lineup rendered", flush=True)
+        print("[geometry] reference-weight-lineup rendered", flush=True)
 
     metadata = {
         "project": "Candy Match Puzzle",
@@ -505,7 +560,7 @@ def main() -> None:
         "familyColors": FAMILY_COLORS,
         "familyLabels": FAMILY_LABELS,
         "fixedShader": GEOMETRY_SHADER,
-        "targetCoverage": TARGET_COVERAGE,
+        "referenceCoverage": REFERENCE_COVERAGE,
         "selected": selected,
         "opticalWeight": coverage_data,
         "shots": shots,
