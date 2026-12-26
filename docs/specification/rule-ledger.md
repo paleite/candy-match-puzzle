@@ -15,7 +15,7 @@ No controlled King observations are claimed. A = adopted prior art, P = project 
 | S05 | A/P: Match3 Lab ADR | Protect newly created specials in current wave. Existing specials activate at most once per wave. |
 | B01 | A/P: Match3 Lab ADR | Jelly loses layer on occupant removal or direct hit. Frosting loses layer on adjacent match or direct hit. Overlay protects occupant on first hit. Deduplicate per effect, not across effects. |
 | B02 | P | Chocolate spreads once per completed command without chocolate removal attributable to that command. Licorice stops stripe rays and is movable. |
-| G01 | A/P: Cocos BoardPhysics.ts | Directed acyclic transport, vertical before diagonal, reserve source and destination, explicit dispensers only. |
+| G01 | A/P: Cocos BoardPhysics.ts + project gravity correction | Directed acyclic transport; campaign builder emits vertical edges only so gravity stays within columns and each playable cell refills from its column dispenser. Explicit diagonal/portal edges remain allowed topology data, never auto-generated. Reserve source and destination. |
 | G02 | P | Portal is an explicit transport edge. Destination reservation prevents competing arrivals. Defer portals until core gravity works. |
 | C01 | P: Water Sort architecture | Accept only settled occupant identities at expected cells. Independent swaps may overlap. |
 | C02 | P | Moving occupant is logically at reserved destination. Blast cancels its pending arrival. |

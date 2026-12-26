@@ -37,9 +37,6 @@ function buildTopology(rows: readonly string[] | undefined): Topology {
       const above = row > 0 && playable[index - BOARD_SIZE]
       if (!above) dispensers.push(index)
       else edges.push({ source: index - BOARD_SIZE, destination: index, kind: 'vertical' })
-      if (row === 0) continue
-      if (column > 0 && playable[index - BOARD_SIZE - 1]) edges.push({ source: index - BOARD_SIZE - 1, destination: index, kind: 'diagonal' })
-      if (column + 1 < BOARD_SIZE && playable[index - BOARD_SIZE + 1]) edges.push({ source: index - BOARD_SIZE + 1, destination: index, kind: 'diagonal' })
     }
   }
   return TopologySchema.parse({ playable, dispensers, edges })

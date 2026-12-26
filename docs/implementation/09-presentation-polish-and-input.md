@@ -4,7 +4,7 @@
 
 Close the concrete presentation and input gaps found while comparing the current build with Candy Crush Saga, and record the remaining UI-stylization work as an explicit design plan. Authoritative game outcomes remain in the domain engine and are independent of animation callbacks, timers or pointer rendering.
 
-Status: input, selection, crush, fish and Color Bomb targeting, artwork preload/resolution delivery, jelly button feedback, confirmations, persistence, map-style Overworld, HUD/result motion, board spawn/cascade/hint motion, special-effect choreography and the Level 2 gravity routing defect are implemented in source in this revision. These are original product-direction improvements, not a claim of visual or mechanical parity.
+Status: input, selection, crush, fish and Color Bomb targeting, artwork preload/resolution delivery, jelly button feedback, confirmations, persistence, map-style Overworld, HUD/result motion, board spawn/cascade/hint motion, special-effect choreography and the campaign gravity correction are implemented in source in this revision. These are original product-direction improvements, not a claim of visual or mechanical parity.
 
 ## Reference findings
 
@@ -52,7 +52,7 @@ Frame 277.75 s of the analyzed `gameplay-2025-1080.mp4` recording (see [animatio
 | `src/assets/art-loader.ts` | Artwork preload and texture creation | Decodes every asset once, reports progress, retries failures, reuses settled textures. |
 | `src/assets/ArtPreloadGate.tsx` | Blocking artwork gate | Mounts game/editor screens only after all artwork is ready; accessible loading/progress/error/retry UI. |
 | `src/assets/resolution.ts` | Resolution-tier selection | `standard` (half-size derivatives, DPR <= 2) vs `full` (masters, DPR > 2), selected once per page load. |
-| `src/levels/campaign.ts` | Campaign level topology builder | Adds deterministic down-left/down-right diagonal transport edges alongside vertical edges so gravity routes around blockers and shaped-board voids. |
+| `src/levels/campaign.ts` | Campaign level topology builder | Emits vertical transport edges only; each playable column segment refills from its top dispenser without sideways moves. |
 | `src/GameScreen.tsx` | HUD, status copy and board host props | Color Bomb target status, animated HUD keys, jelly buttons, confirmations, attempt persistence. |
 | `src/campaign/Overworld.tsx` | Campaign progression UI | Winding map-style 20-level path with unlocked/completed markers and resume support. |
 | `src/campaign/progress.ts` | Progress validation and storage | Existing v2 progress retained; adds strict `attempt:v1` resumable attempt schema. |
@@ -72,7 +72,7 @@ Frame 277.75 s of the analyzed `gameplay-2025-1080.mp4` recording (see [animatio
 - No King font, texture, level data or proprietary asset is introduced. Selection/target rings are procedural Pixi graphics; the fish sprite is the repository's original `special-fish.png`. Standard-resolution artwork is generated solely as half-size derivatives of repository-owned originals.
 - Artwork consumers never mount before the preload gate reports `ready`; a failed asset shows an error/retry state instead of exposing procedural fallbacks. The evidence workbench remains independent and makes no artwork requests.
 - Confirmations are presentation-only: authoritative machine actions and booster inventory writes run only after the dialog is confirmed. Persisted attempt records are validated with Zod and checked against campaign levels before the machine accepts them.
-- Gravity routing is purely a domain topology change: all transport edges still increase board row, so the graph remains acyclic and every playable cell remains reachable from a dispenser.
+- Campaign gravity is purely a domain topology change: all transport edges increase board row by one within the same column, so the graph remains acyclic and every playable cell remains reachable from its column dispenser. Explicit diagonal/portal edges remain valid editor topology but are never auto-generated for campaign play.
 
 ## Implemented UI stylization roadmap
 
@@ -103,17 +103,17 @@ These items close the UI-stylization gap without copying King assets or changing
 - `GameScreen` uses a `100dvh` flex shell with the square board as the only flexible region (`container-type: size` sizing). The topbar/boosters are compact icon-first controls; readouts use priority sizing and artwork (target candy, jelly, frosting, stars) rather than matching pill buttons; default status is a slim footer; no page overflow is allowed at mobile or short viewports.
 - Deferred follow-up: [full-Pixi game application](10-pixi-full-application.md) records the future replacement of HTML presentation with a persistent Pixi scene graph for unrestricted level transitions.
 
-### Level 2 gravity routing fix
+### Campaign gravity correction
 
-- `buildTopology()` in `src/levels/campaign.ts` previously emitted only vertical edges. Layered frosting on Level 2 cut off playable bottom pockets that could only be reached by routing around blocked cells.
-- It now adds deterministic `diagonal` edges from playable above-left and above-right cells to playable cells below row 0, while keeping vertical edges first. `planTransport()` already prioritizes `vertical` before `diagonal`, reserves disjoint endpoints and skips frosting/chocolate destinations; all edges still increase row, so topology remains acyclic and reachable. Vertical fall preference, seeded order and `applyTransport` invariants are preserved.
-- Deterministic headless verification on Level 2 (`TopologySchema` valid; 114 edges, 74 diagonal): simulator `chooseMove` play won seeds `102` (10 moves), `1000102` (8 moves) and `103` (6 moves), all with zero frosting remaining; calibration/evaluation win rates were 1.0 in a 10-run probe, with bottom-pocket cells filled.
+- An earlier change added deterministic `diagonal` edges to campaign topology so gravity could route around blockers and shaped-board voids. That made candies slide sideways into neighbouring columns and produced irregular, jumpy falls (notably on Level 3).
+- `buildTopology()` in `src/levels/campaign.ts` now emits vertical one-row-down edges only. Each playable column segment refills straight down from its top dispenser, and pockets under frosting wait until the frosting path is cleared; explicit diagonal/portal edges remain valid editor topology but are never auto-generated for campaign levels.
+- Deterministic headless verification on all 20 campaign levels: zero non-vertical edges; across 2,228 simulated moves and 140 seed runs there were zero sideways gravity moves and the maximum vertical step was one row per tick. On Level 3's 20 independent seeds no run failed to settle; Level 2 won 20/20 seeds used for the pocket-fill probe.
 
 ## Verification for this revision
 
 - `pnpm typecheck`, `pnpm lint`, `pnpm build` pass after integration (Vite reports only the existing large-chunk advisory).
 - Domain checks: unmatched special + normal rejected; matched special + normal accepted; special + special accepted; Color Bomb + regular accepted; Color Bomb + licorice rejected; single tap special rejected; Color Bomb swap emits `special` event with target color and target cells.
-- Level 2 gravity: deterministic simulator seeds above win; topology validation and calibration/evaluation probes pass.
+- Campaign gravity: all campaign topology edges are vertical one-row steps; deterministic simulator probe above reports zero sideways moves, max one-row step, and all runs settle (Level 2 20/20 wins, Level 3 16/20 wins, 0 failed).
 - Browser checks: artwork gate blocks screen mount until ready and resolves standard/full URLs; map renders 20 nodes; Level 2 opens; Campaign confirmation dialog appears and Cancel preserves the board; reload restores the same Level 2 attempt; standard derivative images load in `<img>`; reduced-motion and failure/retry behavior were checked with headless Chromium during the slice implementations.
 - Prior input/motion checks: circular selection ring behind candy, edge-to-edge drag release outside canvas, crush ghosts, fish travel delay and Color Bomb target rings; fish/swing/stripe/wrapped choreography is driven by presentation events and needs no domain changes.
 
