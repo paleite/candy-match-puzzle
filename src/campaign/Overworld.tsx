@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { imageUrl } from '../assets/manifest'
 import type { BoosterId } from '../domain/boosters'
 import type { AttemptResult } from '../domain/scoring'
 import { GameScreen } from '../GameScreen'
@@ -55,7 +56,8 @@ export function Overworld() {
       const entry = progress.levels[level.id]
       const previous = levels[index - 1]
       const unlocked = index === 0 || (previous !== undefined && progress.levels[previous.id]?.completed === true)
-      return <p key={level.id}><button disabled={!unlocked} onClick={() => setSelected(level)}>{level.title}{entry?.completed ? ` — Completed | Best ${entry.bestScore} | Stars ${entry.bestStars}/3` : ''}</button></p>
+      const marker = entry?.completed ? 'ui-level-completed' : unlocked ? 'ui-level-available' : 'ui-level-locked'
+      return <p key={level.id}><button className="level-button" disabled={!unlocked} onClick={() => setSelected(level)}><img className="level-marker" src={imageUrl(marker)} alt="" />{level.title}{entry?.completed ? ` — Completed | Best ${entry.bestScore} | Stars ${entry.bestStars}/3` : ''}</button></p>
     })}
     <a href="?evidence">Mechanical evidence workbench</a>
   </main>

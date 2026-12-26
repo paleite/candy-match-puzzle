@@ -3,7 +3,7 @@ import './game.css'
 import { useMachine } from '@xstate/react'
 import { useEffect, useRef, useState } from 'react'
 
-import { imageUrl } from './assets/manifest'
+import { type ImageId, imageUrl } from './assets/manifest'
 import { audioManager } from './audio/audio-manager'
 import { playPresentationSounds } from './audio/sound-events'
 import {
@@ -21,6 +21,10 @@ import { gameMachine } from './machine/game-machine'
 import { PixiBoard } from './PixiBoard'
 
 const boosterLabels: Record<BoosterId, string> = { hammer: 'Hammer', shuffle: 'Shuffle', extraMoves: '+3 Moves' }
+const boosterIcons: Record<BoosterId, ImageId> = { hammer: 'booster-hammer', shuffle: 'booster-free-switch', extraMoves: 'booster-extra-moves' }
+function StarRating({ stars }: { stars: number }) {
+  return <span className="star-rating" aria-hidden="true">{[0, 1, 2].map(index => <img key={index} src={imageUrl(index < stars ? 'ui-star-filled' : 'ui-star-empty')} alt="" />)}</span>
+}
 const rejectionMessages: Record<BoosterRejection, string> = {
   'no-inventory': 'No booster remaining.',
   'not-playing': 'Boosters are unavailable after the level ends.',
@@ -153,22 +157,29 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
       </button>
     </div>
     {muteWarning && <p role="alert">Audio preference could not be saved.</p>}
-    <div className="hud"><span>Score: {game.score}</span><span>Moves: {game.moves}</span><span>{objectives.targetColor} candies left: {objectives.targetRemaining}</span><span>Jelly: {objectives.jellyRemaining}</span><span>Frosting: {objectives.frostingRemaining}</span><span>Stars: {result.stars} / 3</span></div>
+    <div className="hud"><span>Score: {game.score}</span><span>Moves: {game.moves}</span><span>{objectives.targetColor} candies left: {objectives.targetRemaining}</span><span>Jelly: {objectives.jellyRemaining}</span><span>Frosting: {objectives.frostingRemaining}</span><span className="hud-stars" role="img" aria-label={`Stars: ${result.stars} / 3`}><StarRating stars={result.stars} /></span></div>
     <div className="boosters" role="group" aria-label="Boosters">
-      {BOOSTER_IDS.map(booster => <button key={booster} disabled={!canUseBooster || snapshot.context.boosters[booster] <= 0 || (targeting !== null && booster !== 'hammer')} aria-pressed={booster === 'hammer' ? targeting === 'hammer' : undefined} onClick={() => booster === 'hammer' ? toggleHammer() : activateBooster(booster)}>{boosterLabels[booster]} ({snapshot.context.boosters[booster]})</button>)}
+      {BOOSTER_IDS.map(booster => <button key={booster} disabled={!canUseBooster || snapshot.context.boosters[booster] <= 0 || (targeting !== null && booster !== 'hammer')} aria-pressed={booster === 'hammer' ? targeting === 'hammer' : undefined} onClick={() => booster === 'hammer' ? toggleHammer() : activateBooster(booster)}><img className="booster-icon" src={imageUrl(boosterIcons[booster])} alt="" />{boosterLabels[booster]} ({snapshot.context.boosters[booster]})</button>)}
     </div>
     {targeting === 'hammer' && <p role="status">Select a settled candy to remove. Press Hammer again to cancel.</p>}
     {boosterError && <p role="alert">{rejectionMessages[boosterError]}</p>}
     <div className="board-shell">
       <PixiBoard presentation={resolution.presentation} attempt={generation} key={generation} game={game} moving={moving} selected={game.status === 'playing' && !targeting ? selected : null} onSwap={command => { if (!targeting) send({ type: 'SWAP', command }) }} onPress={reference => { if (targeting === 'hammer') { setTargeting(null); send({ type: 'USE_BOOSTER', command: { booster: 'hammer', target: reference } }) } else if (!targeting) send({ type: 'PRESS', reference }) }} onTerminalPresented={(attempt, presentedStatus) => setPresented({ attempt, status: presentedStatus })} />
       {terminalPresented && game.status === 'won' && <section className="victory" role="status" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
+        <img className="victory-art" src={imageUrl('ui-victory')} alt="" />
         <h2>Level complete!</h2>
         <p>All objectives completed</p>
-        <p>Stars: {result.stars} of 3</p>
+        <div className="victory-stars" role="img" aria-label={`Stars: ${result.stars} of 3`}><StarRating stars={result.stars} /></div>
         <p>Score: {result.score}</p>
         <p>2 stars: {level.starThresholds[0]} score, 3 stars: {level.starThresholds[1]} score</p>
         <strong>{result.movesRemaining} moves remaining</strong>
         {onNext && <button className="next-level" onClick={onNext}>Next level</button>}
+        <div><button onClick={restart}>Replay</button> <button onClick={onExit}>Campaign</button></div>
+      </section>}
+      {terminalPresented && game.status === 'lost' && <section className="victory defeat" role="status">
+        <img className="victory-art" src={imageUrl('ui-failure')} alt="" />
+        <h2>Out of moves</h2>
+        <p>The objectives remain. Try this level again.</p>
         <div><button onClick={restart}>Replay</button> <button onClick={onExit}>Campaign</button></div>
       </section>}
     </div>
