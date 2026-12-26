@@ -3,6 +3,9 @@ import './game.css'
 import { useMachine } from '@xstate/react'
 import { useEffect, useRef, useState } from 'react'
 
+import { imageUrl } from './assets/manifest'
+import { audioManager } from './audio/audio-manager'
+import { playPresentationSounds } from './audio/sound-events'
 import {
   BOOSTER_IDS,
   type BoosterId,
@@ -11,7 +14,7 @@ import {
   emptyBoosterInventory,
 } from './domain/boosters'
 import type { Game } from './domain/core'
-import { type AttemptResult,attemptResult, objectiveState } from './domain/scoring'
+import { type AttemptResult, attemptResult, objectiveState } from './domain/scoring'
 import type { Level } from './levels/schema'
 import { gameMachine } from './machine/game-machine'
 import { PixiBoard } from './PixiBoard'
@@ -40,10 +43,22 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const objectives = objectiveState(game)
   const result = attemptResult(game)
   const [presented, setPresented] = useState<Readonly<{ attempt: number; status: Game['status'] }> | null>(null)
-  const [targeting, setTargeting] = useState<BoosterId | null>(null)
-  const reportedRef = useRef<number | null>(null)
-  const lastReceiptRef = useRef(0)
   const terminalPresented = game.status === 'failed' || (presented !== null && presented.attempt === generation && presented.status === game.status)
+  const [targeting, setTargeting] = useState<BoosterId | null>(null)
+  const [muted, setMuted] = useState(audioManager.isMuted)
+  const [muteWarning, setMuteWarning] = useState(false)
+  const lastReceiptRef = useRef(0)
+  const reportedRef = useRef<number | null>(null)
+  const lastTerminalRef = useRef('')
+  const soundSequenceRef = useRef(-1)
+  const soundAttemptRef = useRef(-1)
+
+  useEffect(() => {
+    const release = audioManager.attach()
+    void audioManager.preload()
+    audioManager.playMusic('music-gameplay')
+    return release
+  }, [])
 
   useEffect(() => {
     if (!boosterReceipt || boosterReceipt.sequence <= lastReceiptRef.current) return
@@ -56,6 +71,23 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     const timer = window.setInterval(() => { if (!document.hidden) send({ type: 'TICK' }) }, 140)
     return () => window.clearInterval(timer)
   }, [busy, game.status, send, generation])
+
+  useEffect(() => {
+    if (soundAttemptRef.current !== generation) {
+      soundAttemptRef.current = generation
+      soundSequenceRef.current = -1
+    }
+    soundSequenceRef.current = playPresentationSounds(resolution.presentation, soundSequenceRef.current)
+  }, [generation, resolution.presentation])
+
+  useEffect(() => {
+    if (!terminalPresented || game.status === 'playing') return
+    const key = `${generation}:${game.status}`
+    if (lastTerminalRef.current === key) return
+    lastTerminalRef.current = key
+    audioManager.playMusic(null)
+    audioManager.playEffect(game.status === 'won' ? 'sfx-win' : 'sfx-lose')
+  }, [terminalPresented, game.status, generation])
 
   useEffect(() => {
     if (game.status !== 'won' || reportedRef.current === generation) return
@@ -74,11 +106,18 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   }
   const restart = () => {
     setTargeting(null)
+    audioManager.restartMusic('music-gameplay')
     send({ type: 'RESTART', seed: Date.now() })
+  }
+  const toggleMute = () => {
+    const next = !muted
+    setMuted(next)
+    setMuteWarning(!audioManager.setMuted(next))
+    if (!next) audioManager.playEffect('sfx-ui-click')
   }
   const status = game.status === 'playing'
     ? targeting === 'hammer'
-      ? 'Select a settled candy to remove. Press Hammer again to cancel.'
+      ? 'Select a settled candy to remove.'
       : 'Select adjacent settled candies to swap.'
     : !terminalPresented
       ? 'Resolving...'
@@ -89,17 +128,36 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
           : 'Resolution failed. Restart to retry.'
 
   return <main className="game">
-    <h1>{level.title}</h1><button onClick={onExit}>Campaign</button>
+    <h1>{level.title}</h1>
+    <div className="top-actions">
+      <button onClick={onExit}>Campaign</button>
+      <button className="mute-toggle" aria-pressed={muted} onClick={toggleMute}>
+        <span aria-hidden="true" className="sound-icon" style={{ backgroundImage: `url("${imageUrl(muted ? 'ui-sound-off' : 'ui-sound-on')}")` }} />
+        Sound: {muted ? 'off' : 'on'}
+      </button>
+    </div>
+    {muteWarning && <p role="alert">Audio preference could not be saved.</p>}
     <div className="hud"><span>Score: {game.score}</span><span>Moves: {game.moves}</span><span>{objectives.targetColor} candies left: {objectives.targetRemaining}</span><span>Jelly: {objectives.jellyRemaining}</span><span>Frosting: {objectives.frostingRemaining}</span><span>Stars: {result.stars} / 3</span></div>
     <div className="boosters" role="group" aria-label="Boosters">
       {BOOSTER_IDS.map(booster => <button key={booster} disabled={!canUseBooster || snapshot.context.boosters[booster] <= 0 || (targeting !== null && booster !== 'hammer')} aria-pressed={booster === 'hammer' ? targeting === 'hammer' : undefined} onClick={() => booster === 'hammer' ? toggleHammer() : activateBooster(booster)}>{boosterLabels[booster]} ({snapshot.context.boosters[booster]})</button>)}
     </div>
+    {targeting === 'hammer' && <p role="status">Select a settled candy to remove. Press Hammer again to cancel.</p>}
     {boosterError && <p role="alert">{rejectionMessages[boosterError]}</p>}
     <div className="board-shell">
-      <PixiBoard key={generation} presentation={resolution.presentation} attempt={generation} game={game} moving={moving} selected={game.status === 'playing' && !targeting ? selected : null} onSwap={command => { if (!targeting) send({ type: 'SWAP', command }) }} onPress={reference => { if (targeting === 'hammer') { setTargeting(null); send({ type: 'USE_BOOSTER', command: { booster: 'hammer', target: reference } }) } else if (!targeting) send({ type: 'PRESS', reference }) }} onTerminalPresented={(attempt, presentedStatus) => setPresented({ attempt, status: presentedStatus })} />
-      {terminalPresented && game.status === 'won' && <section className="victory" role="status"><h2>Level complete!</h2><p>All objectives completed</p><p>Stars: {result.stars} of 3</p><p>Score: {result.score}</p><p>2 stars: {level.starThresholds[0]} score, 3 stars: {level.starThresholds[1]} score</p><strong>{result.movesRemaining} moves remaining</strong>{onNext && <button className="next-level" onClick={onNext}>Next level</button>}<div><button onClick={restart}>Replay</button> <button onClick={onExit}>Campaign</button></div></section>}
+      <PixiBoard presentation={resolution.presentation} attempt={generation} key={generation} game={game} moving={moving} selected={game.status === 'playing' && !targeting ? selected : null} onSwap={command => { if (!targeting) send({ type: 'SWAP', command }) }} onPress={reference => { if (targeting === 'hammer') { setTargeting(null); send({ type: 'USE_BOOSTER', command: { booster: 'hammer', target: reference } }) } else if (!targeting) send({ type: 'PRESS', reference }) }} onTerminalPresented={(attempt, presentedStatus) => setPresented({ attempt, status: presentedStatus })} />
+      {terminalPresented && game.status === 'won' && <section className="victory" role="status" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
+        <h2>Level complete!</h2>
+        <p>All objectives completed</p>
+        <p>Stars: {result.stars} of 3</p>
+        <p>Score: {result.score}</p>
+        <p>2 stars: {level.starThresholds[0]} score, 3 stars: {level.starThresholds[1]} score</p>
+        <strong>{result.movesRemaining} moves remaining</strong>
+        {onNext && <button className="next-level" onClick={onNext}>Next level</button>}
+        <div><button onClick={restart}>Replay</button> <button onClick={onExit}>Campaign</button></div>
+      </section>}
     </div>
     <p role="status">{status}</p>
-    <button onClick={restart}>Restart</button><p><a href="?evidence">Mechanical evidence workbench</a></p>
+    <button onClick={restart}>Restart</button>
+    <p><a href="?evidence">Mechanical evidence workbench</a></p>
   </main>
 }
