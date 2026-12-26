@@ -1,38 +1,66 @@
 {
-  "green": {
-    "coverage": 0.6612701416015625,
-    "width": 212,
-    "height": 212,
-    "aspect": 1.0
+  "current": {
+    "green": {
+      "coverage": 0.6612701416015625,
+      "width": 212,
+      "height": 212,
+      "aspect": 1.0
+    },
+    "blue": {
+      "coverage": 0.534332275390625,
+      "width": 212,
+      "height": 212,
+      "aspect": 1.0
+    },
+    "orange": {
+      "coverage": 0.272735595703125,
+      "width": 212,
+      "height": 108,
+      "aspect": 1.96
+    },
+    "red": {
+      "coverage": 0.3251800537109375,
+      "width": 132,
+      "height": 212,
+      "aspect": 0.62
+    },
+    "purple": {
+      "coverage": 0.4973602294921875,
+      "width": 212,
+      "height": 206,
+      "aspect": 1.03
+    },
+    "yellow": {
+      "coverage": 0.4312286376953125,
+      "width": 178,
+      "height": 212,
+      "aspect": 0.84
+    }
   },
-  "blue": {
-    "coverage": 0.534332275390625,
-    "width": 212,
-    "height": 212,
-    "aspect": 1.0
+  "referenceCoverage": {
+    "green": 0.4854,
+    "blue": 0.4369,
+    "orange": 0.1988,
+    "red": 0.254,
+    "purple": 0.3846,
+    "yellow": 0.3221
   },
-  "orange": {
-    "coverage": 0.272735595703125,
-    "width": 212,
-    "height": 108,
-    "aspect": 1.96
-  },
-  "red": {
-    "coverage": 0.3251800537109375,
-    "width": 132,
-    "height": 212,
-    "aspect": 0.62
-  },
-  "purple": {
-    "coverage": 0.4973602294921875,
-    "width": 212,
-    "height": 206,
-    "aspect": 1.03
-  },
-  "yellow": {
-    "coverage": 0.4312286376953125,
-    "width": 178,
-    "height": 212,
-    "aspect": 0.84
+  "relativeToGreen": {
+    "current": {
+      "green": 1.0,
+      "blue": 0.808,
+      "orange": 0.412,
+      "red": 0.492,
+      "purple": 0.752,
+      "yellow": 0.652
+    },
+    "reference": {
+      "green": 1.0,
+      "blue": 0.9,
+      "orange": 0.41,
+      "red": 0.523,
+      "purple": 0.792,
+      "yellow": 0.664
+    }
   }
 }

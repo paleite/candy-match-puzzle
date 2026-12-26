@@ -14,11 +14,11 @@
     "yellow": "#f3d02b"
   },
   "familyLabels": {
-    "green": "Green chicle",
-    "blue": "Blue candy disc",
-    "orange": "Orange lozenge",
+    "green": "Green barrel pillow",
+    "blue": "Blue seam ball",
+    "orange": "Orange ring lozenge",
     "red": "Red jelly bean",
-    "purple": "Purple flower cluster",
+    "purple": "Purple 6-lobe cluster",
     "yellow": "Yellow lemon drop"
   },
   "fixedShader": {
@@ -31,58 +31,65 @@
     "subsurface": 0.05,
     "transmission": 0.03
   },
-  "targetCoverage": 0.38,
+  "referenceCoverage": {
+    "green": 0.4854,
+    "blue": 0.4369,
+    "orange": 0.1988,
+    "red": 0.254,
+    "purple": 0.3846,
+    "yellow": 0.3221
+  },
   "selected": {
-    "green": "super-3.4",
-    "blue": "organic-super-2.35",
-    "orange": "aspect-1.50",
-    "red": "arc-90",
-    "purple": "lobes-0.12",
-    "yellow": "drop-plumper"
+    "green": "barrel-6.0",
+    "blue": "ball-seam-0.05",
+    "orange": "ring-1.35-0.50-ridge",
+    "red": "arc-80",
+    "purple": "cluster-6-balanced",
+    "yellow": "drop-baseline"
   },
   "opticalWeight": {
     "green": {
-      "provisionalCoverage": 0.4923,
-      "scale": 0.8786,
-      "targetCoverage": 0.38,
-      "finalCoverage": 0.3803
+      "provisionalCoverage": 0.5644,
+      "scale": 0.9274,
+      "referenceCoverage": 0.4854,
+      "finalCoverage": 0.4853
     },
     "blue": {
-      "provisionalCoverage": 0.4617,
-      "scale": 0.9072,
-      "targetCoverage": 0.38,
-      "finalCoverage": 0.3805
+      "provisionalCoverage": 0.4354,
+      "scale": 1.0017,
+      "referenceCoverage": 0.4369,
+      "finalCoverage": 0.4368
     },
     "orange": {
-      "provisionalCoverage": 0.3264,
-      "scale": 1.079,
-      "targetCoverage": 0.38,
-      "finalCoverage": 0.3798
+      "provisionalCoverage": 0.3636,
+      "scale": 0.7394,
+      "referenceCoverage": 0.1988,
+      "finalCoverage": 0.1998
     },
     "red": {
-      "provisionalCoverage": 0.1988,
-      "scale": 1.3824,
-      "targetCoverage": 0.38,
-      "finalCoverage": 0.3734
+      "provisionalCoverage": 0.254,
+      "scale": 1.0,
+      "referenceCoverage": 0.254,
+      "finalCoverage": 0.254
     },
     "purple": {
-      "provisionalCoverage": 0.3747,
-      "scale": 1.007,
-      "targetCoverage": 0.38,
-      "finalCoverage": 0.3799
+      "provisionalCoverage": 0.3966,
+      "scale": 0.9848,
+      "referenceCoverage": 0.3846,
+      "finalCoverage": 0.3847
     },
     "yellow": {
-      "provisionalCoverage": 0.306,
-      "scale": 1.1143,
-      "targetCoverage": 0.38,
-      "finalCoverage": 0.3794
+      "provisionalCoverage": 0.3434,
+      "scale": 0.9686,
+      "referenceCoverage": 0.3221,
+      "finalCoverage": 0.3223
     }
   },
   "shots": [
     {
       "experiment": "green",
       "name": "green-baseline-rounded-cube",
-      "label": "Rounded cube (current-like)",
+      "label": "Rounded cube (current silhouette)",
       "image": "green-baseline-rounded-cube.png",
       "camera": "closeup:green",
       "resolution": [
@@ -100,16 +107,16 @@
       "family": "green",
       "variant": "baseline-rounded-cube",
       "settings_lines": [
-        "Straight sides + beveled corners",
-        "Depth \u2248 34% of width"
+        "Rounded-square planform | depth 34%",
+        "Flat front face (current-like)"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "green",
-      "name": "green-super-3.0",
-      "label": "Superellipsoid exponent 3.0",
-      "image": "green-super-3.0.png",
+      "name": "green-barrel-4.6",
+      "label": "Tall waisted pillow 4.6",
+      "image": "green-barrel-4.6.png",
       "camera": "closeup:green",
       "resolution": [
         420,
@@ -124,18 +131,18 @@
       ],
       "world_strength": 0.15,
       "family": "green",
-      "variant": "super-3.0",
+      "variant": "barrel-4.6",
       "settings_lines": [
-        "n_xy = 3.0 | depth 48%",
-        "elev_power 0.85 | continuous faces"
+        "Aspect 0.90 | waist 5% | depth 46%",
+        "n_xy = 4.6 | square outline + bulge"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "green",
-      "name": "green-super-3.4",
-      "label": "Superellipsoid exponent 3.4",
-      "image": "green-super-3.4.png",
+      "name": "green-barrel-5.2",
+      "label": "Tall waisted pillow 5.2",
+      "image": "green-barrel-5.2.png",
       "camera": "closeup:green",
       "resolution": [
         420,
@@ -150,18 +157,18 @@
       ],
       "world_strength": 0.15,
       "family": "green",
-      "variant": "super-3.4",
+      "variant": "barrel-5.2",
       "settings_lines": [
-        "n_xy = 3.4 | depth 48%",
-        "elev_power 0.85 | continuous faces"
+        "Aspect 0.90 | waist 5% | depth 46%",
+        "n_xy = 5.2 | straighter shoulders"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "green",
-      "name": "green-super-4.0",
-      "label": "Superellipsoid exponent 4.0",
-      "image": "green-super-4.0.png",
+      "name": "green-barrel-6.0",
+      "label": "Tall waisted pillow 6.0",
+      "image": "green-barrel-6.0.png",
       "camera": "closeup:green",
       "resolution": [
         420,
@@ -176,10 +183,10 @@
       ],
       "world_strength": 0.15,
       "family": "green",
-      "variant": "super-4.0",
+      "variant": "barrel-6.0",
       "settings_lines": [
-        "n_xy = 4.0 | depth 48%",
-        "elev_power 0.85 | continuous faces"
+        "Aspect 0.90 | waist 5% | depth 46%",
+        "n_xy = 6.0 | crisper square corners"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
@@ -231,15 +238,15 @@
       "variant": "fuller-lens",
       "settings_lines": [
         "n_xy = 2.0 | depth 46%",
-        "elev_power 0.72 | stronger front curve"
+        "elev_power 0.90 | stronger front curve"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "blue",
-      "name": "blue-organic-super-2.35",
-      "label": "Organic superellipse 2.35",
-      "image": "blue-organic-super-2.35.png",
+      "name": "blue-ball-seam-0.05",
+      "label": "Ball with equator seam 5%",
+      "image": "blue-ball-seam-0.05.png",
       "camera": "closeup:blue",
       "resolution": [
         420,
@@ -254,18 +261,18 @@
       ],
       "world_strength": 0.15,
       "family": "blue",
-      "variant": "organic-super-2.35",
+      "variant": "ball-seam-0.05",
       "settings_lines": [
-        "n_xy = 2.35 | depth 53%",
-        "elev_power 0.78 | less circular outline"
+        "Aspect ~1.05 | depth 96%",
+        "Seam height 5% | seam width 14%"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "blue",
-      "name": "blue-cushion-2.65",
-      "label": "Cushion superellipse 2.65",
-      "image": "blue-cushion-2.65.png",
+      "name": "blue-ball-seam-0.09",
+      "label": "Ball with equator seam 9%",
+      "image": "blue-ball-seam-0.09.png",
       "camera": "closeup:blue",
       "resolution": [
         420,
@@ -280,18 +287,18 @@
       ],
       "world_strength": 0.15,
       "family": "blue",
-      "variant": "cushion-2.65",
+      "variant": "ball-seam-0.09",
       "settings_lines": [
-        "n_xy = 2.65 | depth 59%",
-        "elev_power 0.86 | pillowy body"
+        "Aspect ~1.08 | depth 96%",
+        "Seam height 9% | seam width 12%"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "orange",
-      "name": "orange-aspect-2.00",
-      "label": "Aspect 2.00 (current-like)",
-      "image": "orange-aspect-2.00.png",
+      "name": "orange-convex-1.35",
+      "label": "Convex ring lozenge (1.35)",
+      "image": "orange-convex-1.35.png",
       "camera": "closeup:orange",
       "resolution": [
         420,
@@ -306,18 +313,18 @@
       ],
       "world_strength": 0.15,
       "family": "orange",
-      "variant": "aspect-2.00",
+      "variant": "convex-1.35",
       "settings_lines": [
-        "Width/height \u2248 2.00",
-        "Width 1.90 | depth 0.42"
+        "Aspect 1.35 | depth 44%",
+        "Smooth center (no ring dimple)"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "orange",
-      "name": "orange-aspect-1.70",
-      "label": "Aspect 1.70",
-      "image": "orange-aspect-1.70.png",
+      "name": "orange-ring-1.35-0.35",
+      "label": "Ring dimple 0.35 (1.35)",
+      "image": "orange-ring-1.35-0.35.png",
       "camera": "closeup:orange",
       "resolution": [
         420,
@@ -332,18 +339,18 @@
       ],
       "world_strength": 0.15,
       "family": "orange",
-      "variant": "aspect-1.70",
+      "variant": "ring-1.35-0.35",
       "settings_lines": [
-        "Width/height \u2248 1.70",
-        "Width 1.90 | depth 0.42"
+        "Aspect 1.35 | central dimple 35%",
+        "Dimple radius 0.50 | super-Gaussian 2.4"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "orange",
-      "name": "orange-aspect-1.50",
-      "label": "Aspect 1.50",
-      "image": "orange-aspect-1.50.png",
+      "name": "orange-ring-1.35-0.50",
+      "label": "Ring dimple 0.50 (1.35)",
+      "image": "orange-ring-1.35-0.50.png",
       "camera": "closeup:orange",
       "resolution": [
         420,
@@ -358,18 +365,18 @@
       ],
       "world_strength": 0.15,
       "family": "orange",
-      "variant": "aspect-1.50",
+      "variant": "ring-1.35-0.50",
       "settings_lines": [
-        "Width/height \u2248 1.50",
-        "Width 1.90 | depth 0.42"
+        "Aspect 1.35 | central dimple 50%",
+        "Dimple radius 0.50 | super-Gaussian 2.4"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "orange",
-      "name": "orange-aspect-1.35",
-      "label": "Aspect 1.35",
-      "image": "orange-aspect-1.35.png",
+      "name": "orange-ring-1.35-0.50-ridge",
+      "label": "Ring dimple 0.50 + torus ridge",
+      "image": "orange-ring-1.35-0.50-ridge.png",
       "camera": "closeup:orange",
       "resolution": [
         420,
@@ -384,17 +391,17 @@
       ],
       "world_strength": 0.15,
       "family": "orange",
-      "variant": "aspect-1.35",
+      "variant": "ring-1.35-0.50-ridge",
       "settings_lines": [
-        "Width/height \u2248 1.35",
-        "Width 1.90 | depth 0.42"
+        "Aspect 1.35 | dimple 50% at r=0.42",
+        "Raised annulus +10% at r=0.52"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "red",
       "name": "red-arc-115",
-      "label": "Deep kidney arc 115\u00b0 (current-like)",
+      "label": "Vertical kidney arc 115\u00b0",
       "image": "red-arc-115.png",
       "camera": "closeup:red",
       "resolution": [
@@ -412,16 +419,16 @@
       "family": "red",
       "variant": "arc-115",
       "settings_lines": [
-        "Arc span 115\u00b0 | bend radius 0.66",
-        "Max XY 1.84 | depth ratio 0.46"
+        "Arc span 115\u00b0 | bend radius 0.72",
+        "Ball radius 0.56 | upright"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "red",
-      "name": "red-arc-90",
-      "label": "Plumper kidney arc 90\u00b0",
-      "image": "red-arc-90.png",
+      "name": "red-arc-95",
+      "label": "Vertical kidney arc 95\u00b0",
+      "image": "red-arc-95.png",
       "camera": "closeup:red",
       "resolution": [
         420,
@@ -436,17 +443,43 @@
       ],
       "world_strength": 0.15,
       "family": "red",
-      "variant": "arc-90",
+      "variant": "arc-95",
       "settings_lines": [
-        "Arc span 90\u00b0 | bend radius 0.78",
-        "Max XY 1.84 | depth ratio 0.46"
+        "Arc span 95\u00b0 | bend radius 0.78",
+        "Ball radius 0.60 | upright"
+      ],
+      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
+    },
+    {
+      "experiment": "red",
+      "name": "red-arc-80",
+      "label": "Vertical kidney arc 80\u00b0",
+      "image": "red-arc-80.png",
+      "camera": "closeup:red",
+      "resolution": [
+        420,
+        420
+      ],
+      "samples": 32,
+      "view_transform": "Khronos PBR Neutral",
+      "lighting": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "world_strength": 0.15,
+      "family": "red",
+      "variant": "arc-80",
+      "settings_lines": [
+        "Arc span 80\u00b0 | bend radius 0.84",
+        "Ball radius 0.62 | upright"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "red",
       "name": "red-arc-65",
-      "label": "Plump kidney arc 65\u00b0",
+      "label": "Vertical kidney arc 65\u00b0",
       "image": "red-arc-65.png",
       "camera": "closeup:red",
       "resolution": [
@@ -465,41 +498,15 @@
       "variant": "arc-65",
       "settings_lines": [
         "Arc span 65\u00b0 | bend radius 0.90",
-        "Max XY 1.84 | depth ratio 0.46"
-      ],
-      "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
-    },
-    {
-      "experiment": "red",
-      "name": "red-arc-45",
-      "label": "Oval bean arc 45\u00b0",
-      "image": "red-arc-45.png",
-      "camera": "closeup:red",
-      "resolution": [
-        420,
-        420
-      ],
-      "samples": 32,
-      "view_transform": "Khronos PBR Neutral",
-      "lighting": [
-        "key",
-        "fill",
-        "rim"
-      ],
-      "world_strength": 0.15,
-      "family": "red",
-      "variant": "arc-45",
-      "settings_lines": [
-        "Arc span 45\u00b0 | bend radius 1.05",
-        "Max XY 1.84 | depth ratio 0.46"
+        "Ball radius 0.66 | upright"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "purple",
-      "name": "purple-lobes-0.04",
-      "label": "Lobe amplitude 0.04",
-      "image": "purple-lobes-0.04.png",
+      "name": "purple-lobes-0.06",
+      "label": "Shallow radial lobes 0.06",
+      "image": "purple-lobes-0.06.png",
       "camera": "closeup:purple",
       "resolution": [
         420,
@@ -514,19 +521,18 @@
       ],
       "world_strength": 0.15,
       "family": "purple",
-      "variant": "lobes-0.04",
+      "variant": "lobes-0.06",
       "settings_lines": [
-        "5-lobe radial modulation 0.04",
-        "Outer radius held constant at 1.88",
-        "Depth 0.44 | elev_power 0.85"
+        "5-lobe radial modulation 0.06",
+        "Round outline | depth 0.48"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "purple",
-      "name": "purple-lobes-0.12",
-      "label": "Lobe amplitude 0.12",
-      "image": "purple-lobes-0.12.png",
+      "name": "purple-cluster-6-tight",
+      "label": "Fused 6-lobe cluster (tight)",
+      "image": "purple-cluster-6-tight.png",
       "camera": "closeup:purple",
       "resolution": [
         420,
@@ -541,19 +547,18 @@
       ],
       "world_strength": 0.15,
       "family": "purple",
-      "variant": "lobes-0.12",
+      "variant": "cluster-6-tight",
       "settings_lines": [
-        "5-lobe radial modulation 0.12",
-        "Outer radius held constant at 1.88",
-        "Depth 0.44 | elev_power 0.85"
+        "Center + 6 fused lobes | radius 0.48",
+        "Ball 0.56 | shallow valleys | aspect 1.07"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "purple",
-      "name": "purple-lobes-0.20",
-      "label": "Lobe amplitude 0.20",
-      "image": "purple-lobes-0.20.png",
+      "name": "purple-cluster-6-balanced",
+      "label": "Fused 6-lobe cluster (balanced)",
+      "image": "purple-cluster-6-balanced.png",
       "camera": "closeup:purple",
       "resolution": [
         420,
@@ -568,19 +573,18 @@
       ],
       "world_strength": 0.15,
       "family": "purple",
-      "variant": "lobes-0.20",
+      "variant": "cluster-6-balanced",
       "settings_lines": [
-        "5-lobe radial modulation 0.20",
-        "Outer radius held constant at 1.88",
-        "Depth 0.44 | elev_power 0.85"
+        "Center + 6 fused lobes | radius 0.51",
+        "Ball 0.53 | medium valleys | aspect 1.07"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "purple",
-      "name": "purple-lobes-0.28",
-      "label": "Lobe amplitude 0.28",
-      "image": "purple-lobes-0.28.png",
+      "name": "purple-cluster-6-open",
+      "label": "Fused 6-lobe cluster (open)",
+      "image": "purple-cluster-6-open.png",
       "camera": "closeup:purple",
       "resolution": [
         420,
@@ -595,18 +599,17 @@
       ],
       "world_strength": 0.15,
       "family": "purple",
-      "variant": "lobes-0.28",
+      "variant": "cluster-6-open",
       "settings_lines": [
-        "5-lobe radial modulation 0.28",
-        "Outer radius held constant at 1.88",
-        "Depth 0.44 | elev_power 0.85"
+        "Center + 6 fused lobes | radius 0.55",
+        "Ball 0.50 | deeper valleys | aspect 1.07"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "yellow",
       "name": "yellow-drop-baseline",
-      "label": "Teardrop baseline (current-like)",
+      "label": "Teardrop baseline (aspect 0.80)",
       "image": "yellow-drop-baseline.png",
       "camera": "closeup:yellow",
       "resolution": [
@@ -625,14 +628,14 @@
       "variant": "drop-baseline",
       "settings_lines": [
         "Bottom ball 0.78 \u2192 tip 0.28",
-        "Max XY 1.84 | depth ratio 0.56"
+        "Scaled to reference aspect 0.80"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "yellow",
       "name": "yellow-drop-plumper",
-      "label": "Plumper teardrop",
+      "label": "Plumper teardrop (aspect 0.80)",
       "image": "yellow-drop-plumper.png",
       "camera": "closeup:yellow",
       "resolution": [
@@ -651,14 +654,14 @@
       "variant": "drop-plumper",
       "settings_lines": [
         "Broader base + rounder shoulder",
-        "Bottom 0.82 \u2192 tip 0.32 | shorter drop"
+        "Scaled to reference aspect 0.80"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
       "experiment": "yellow",
       "name": "yellow-drop-rounder",
-      "label": "Rounder plump drop",
+      "label": "Rounder plump drop (aspect 0.80)",
       "image": "yellow-drop-rounder.png",
       "camera": "closeup:yellow",
       "resolution": [
@@ -677,15 +680,15 @@
       "variant": "drop-rounder",
       "settings_lines": [
         "Widest base, shorter taper",
-        "Bottom 0.86 \u2192 tip 0.36 | uniform weight"
+        "Scaled to reference aspect 0.80"
       ],
       "notes": "Geometry-only study: fixed hard-candy shader parameters and studio rig; current median hue as base color."
     },
     {
-      "experiment": "normalized",
-      "name": "normalized-green",
-      "label": "Green chicle \u2014 normalized",
-      "image": "normalized-green.png",
+      "experiment": "reference-weight",
+      "name": "reference-weight-green",
+      "label": "Green barrel pillow \u2014 reference weight",
+      "image": "reference-weight-green.png",
       "camera": "closeup:green",
       "resolution": [
         420,
@@ -700,19 +703,19 @@
       ],
       "world_strength": 0.15,
       "family": "green",
-      "variant": "super-3.4",
+      "variant": "barrel-6.0",
       "settings_lines": [
-        "Selected: super-3.4",
-        "Optical coverage 49.2% \u2192 38.0%",
-        "Scale \u00d70.88 | target 38%"
+        "Selected: barrel-6.0",
+        "Optical coverage 56.4% \u2192 48.5%",
+        "Scale \u00d70.93 | reference coverage 48.5%"
       ],
-      "notes": "All six normalized to equal projected coverage so visual mass is balanced across the cell."
+      "notes": "Coverage scaled to the measured reference hierarchy instead of equalizing every family."
     },
     {
-      "experiment": "normalized",
-      "name": "normalized-blue",
-      "label": "Blue candy disc \u2014 normalized",
-      "image": "normalized-blue.png",
+      "experiment": "reference-weight",
+      "name": "reference-weight-blue",
+      "label": "Blue seam ball \u2014 reference weight",
+      "image": "reference-weight-blue.png",
       "camera": "closeup:blue",
       "resolution": [
         420,
@@ -727,19 +730,19 @@
       ],
       "world_strength": 0.15,
       "family": "blue",
-      "variant": "organic-super-2.35",
+      "variant": "ball-seam-0.05",
       "settings_lines": [
-        "Selected: organic-super-2.35",
-        "Optical coverage 46.2% \u2192 38.1%",
-        "Scale \u00d70.91 | target 38%"
+        "Selected: ball-seam-0.05",
+        "Optical coverage 43.5% \u2192 43.7%",
+        "Scale \u00d71.00 | reference coverage 43.7%"
       ],
-      "notes": "All six normalized to equal projected coverage so visual mass is balanced across the cell."
+      "notes": "Coverage scaled to the measured reference hierarchy instead of equalizing every family."
     },
     {
-      "experiment": "normalized",
-      "name": "normalized-orange",
-      "label": "Orange lozenge \u2014 normalized",
-      "image": "normalized-orange.png",
+      "experiment": "reference-weight",
+      "name": "reference-weight-orange",
+      "label": "Orange ring lozenge \u2014 reference weight",
+      "image": "reference-weight-orange.png",
       "camera": "closeup:orange",
       "resolution": [
         420,
@@ -754,19 +757,19 @@
       ],
       "world_strength": 0.15,
       "family": "orange",
-      "variant": "aspect-1.50",
+      "variant": "ring-1.35-0.50-ridge",
       "settings_lines": [
-        "Selected: aspect-1.50",
-        "Optical coverage 32.6% \u2192 38.0%",
-        "Scale \u00d71.08 | target 38%"
+        "Selected: ring-1.35-0.50-ridge",
+        "Optical coverage 36.4% \u2192 20.0%",
+        "Scale \u00d70.74 | reference coverage 19.9%"
       ],
-      "notes": "All six normalized to equal projected coverage so visual mass is balanced across the cell."
+      "notes": "Coverage scaled to the measured reference hierarchy instead of equalizing every family."
     },
     {
-      "experiment": "normalized",
-      "name": "normalized-red",
-      "label": "Red jelly bean \u2014 normalized",
-      "image": "normalized-red.png",
+      "experiment": "reference-weight",
+      "name": "reference-weight-red",
+      "label": "Red jelly bean \u2014 reference weight",
+      "image": "reference-weight-red.png",
       "camera": "closeup:red",
       "resolution": [
         420,
@@ -781,19 +784,19 @@
       ],
       "world_strength": 0.15,
       "family": "red",
-      "variant": "arc-90",
+      "variant": "arc-80",
       "settings_lines": [
-        "Selected: arc-90",
-        "Optical coverage 19.9% \u2192 37.3%",
-        "Scale \u00d71.38 | target 38%"
+        "Selected: arc-80",
+        "Optical coverage 25.4% \u2192 25.4%",
+        "Scale \u00d71.00 | reference coverage 25.4%"
       ],
-      "notes": "All six normalized to equal projected coverage so visual mass is balanced across the cell."
+      "notes": "Coverage scaled to the measured reference hierarchy instead of equalizing every family."
     },
     {
-      "experiment": "normalized",
-      "name": "normalized-purple",
-      "label": "Purple flower cluster \u2014 normalized",
-      "image": "normalized-purple.png",
+      "experiment": "reference-weight",
+      "name": "reference-weight-purple",
+      "label": "Purple 6-lobe cluster \u2014 reference weight",
+      "image": "reference-weight-purple.png",
       "camera": "closeup:purple",
       "resolution": [
         420,
@@ -808,19 +811,19 @@
       ],
       "world_strength": 0.15,
       "family": "purple",
-      "variant": "lobes-0.12",
+      "variant": "cluster-6-balanced",
       "settings_lines": [
-        "Selected: lobes-0.12",
-        "Optical coverage 37.5% \u2192 38.0%",
-        "Scale \u00d71.01 | target 38%"
+        "Selected: cluster-6-balanced",
+        "Optical coverage 39.7% \u2192 38.5%",
+        "Scale \u00d70.98 | reference coverage 38.5%"
       ],
-      "notes": "All six normalized to equal projected coverage so visual mass is balanced across the cell."
+      "notes": "Coverage scaled to the measured reference hierarchy instead of equalizing every family."
     },
     {
-      "experiment": "normalized",
-      "name": "normalized-yellow",
-      "label": "Yellow lemon drop \u2014 normalized",
-      "image": "normalized-yellow.png",
+      "experiment": "reference-weight",
+      "name": "reference-weight-yellow",
+      "label": "Yellow lemon drop \u2014 reference weight",
+      "image": "reference-weight-yellow.png",
       "camera": "closeup:yellow",
       "resolution": [
         420,
@@ -835,19 +838,19 @@
       ],
       "world_strength": 0.15,
       "family": "yellow",
-      "variant": "drop-plumper",
+      "variant": "drop-baseline",
       "settings_lines": [
-        "Selected: drop-plumper",
-        "Optical coverage 30.6% \u2192 37.9%",
-        "Scale \u00d71.11 | target 38%"
+        "Selected: drop-baseline",
+        "Optical coverage 34.3% \u2192 32.2%",
+        "Scale \u00d70.97 | reference coverage 32.2%"
       ],
-      "notes": "All six normalized to equal projected coverage so visual mass is balanced across the cell."
+      "notes": "Coverage scaled to the measured reference hierarchy instead of equalizing every family."
     },
     {
-      "experiment": "normalized",
-      "name": "normalized-lineup",
-      "label": "Normalized six-family geometry lineup",
-      "image": "normalized-lineup.png",
+      "experiment": "reference-weight",
+      "name": "reference-weight-lineup",
+      "label": "Reference-weight six-family geometry lineup",
+      "image": "reference-weight-lineup.png",
       "camera": "lineup",
       "resolution": [
         1020,
@@ -862,13 +865,13 @@
       ],
       "world_strength": 0.15,
       "family": "all",
-      "variant": "selected-normalized",
+      "variant": "selected-reference-weight",
       "settings_lines": [
-        "green 3.4 | blue organic 2.35 | orange 1.50",
-        "red arc 90\u00b0 | purple lobes 0.12 | yellow plumper",
-        "All scaled to ~38% projected coverage"
+        "green barrel 6.0 | blue seam ball | orange ring 1.35/ridge",
+        "red arc 80\u00b0 | purple 6-lobe balanced | yellow drop",
+        "Coverage follows board-sample hierarchy (not equalized)"
       ],
-      "notes": "Equal optical weight candidates under the fixed geometry-test shader and studio rig."
+      "notes": "Reference-weight candidates under the fixed geometry-test shader and studio rig."
     }
   ],
   "renderDir": "/Users/patrickeriksson/dev/candy-match-puzzle/docs/artwork/lookdev/geometry/renders"
