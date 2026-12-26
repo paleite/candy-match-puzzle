@@ -6,9 +6,9 @@
 import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
 import prettier from "eslint-config-prettier/flat";
+import simpleImportSort from "eslint-plugin-simple-import-sort";
 import globals from "globals";
 import tseslint from "typescript-eslint";
-import simpleImportSort from "eslint-plugin-simple-import-sort";
 
 /** Feature matrix: disabled optional plugins are not imported. */
 const FEATURES = {
@@ -220,7 +220,8 @@ const typedRules = {
   "require-await": "off", "@typescript-eslint/require-await": "error",
   "@typescript-eslint/no-unnecessary-condition": "error",
   "@typescript-eslint/return-await": ["error", "error-handling-correctness-only"],
-  "@typescript-eslint/prefer-nullish-coalescing": "error",
+  // Numeric/boolean grid layers under noUncheckedIndexedAccess yield `T | undefined`; truthiness checks are intentional.
+  "@typescript-eslint/prefer-nullish-coalescing": ["error", { ignorePrimitives: { boolean: true, number: true } }],
 };
 const baseConfigs = [
   globalIgnores([
@@ -327,7 +328,7 @@ const baseConfigs = [
 
 // Prefer official React Hooks / Compiler diagnostics. Disable overlapping rules
 // dynamically from the official recommended rule set, only if React defines them.
-const hookOverlapRules = react ? Object.fromEntries(Object.keys(reactHooks.configs.recommended.rules)
+const hookOverlapRules = react ? Object.fromEntries(Object.keys(reactHooks.configs.flat.recommended.rules)
   .map((ruleName) => ruleName.replace(/^react-hooks\//, "@eslint-react/"))
   .filter((ruleName) => Object.hasOwn(react.rules, ruleName.slice("@eslint-react/".length)))
   .map((ruleName) => [ruleName, "off"])) : {};
@@ -338,7 +339,7 @@ const conditionalConfigs = [
       react.configs.recommended,
       ...(!has("next") ? [react.configs["disable-rsc"]] : []),
       ...(!has("reactDom") ? [react.configs["disable-dom"], react.configs["disable-web-api"]] : []),
-      reactHooks.configs.recommended
+      reactHooks.configs.flat.recommended
     ],
     rules: { ...hookOverlapRules, "react-hooks/rules-of-hooks": "error", "react-hooks/exhaustive-deps": "warn" }, inheritOffReason: true,
   }, "frontend")] : []),

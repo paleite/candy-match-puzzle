@@ -1,11 +1,11 @@
 import { mergeCauses, recordDamage } from './causality'
-import { groups } from './specials'
-import { matchDamageCells } from './special-effects'
-import { executeEffects } from './execute-effects'
-import { schedule } from './event-queue'
-import { scheduleWrappedEffect } from './delayed-effects'
-import type { Resolution } from './resolution'
 import type { Candy } from './core'
+import { scheduleWrappedEffect } from './delayed-effects'
+import { schedule } from './event-queue'
+import { executeEffects } from './execute-effects'
+import type { Resolution } from './resolution'
+import { matchDamageCells } from './special-effects'
+import { groups } from './specials'
 
 export function resolveMatches(state: Resolution, preferredAnchors: readonly number[] = []): Resolution {
   const settled = state.game.board.map(occupant => occupant && !state.moving.has(occupant.id) ? occupant : null)
@@ -15,7 +15,7 @@ export function resolveMatches(state: Resolution, preferredAnchors: readonly num
   let nextId = state.game.nextId
   for (const pattern of patterns) {
     if (!pattern.special) continue
-    const anchor = [...preferredAnchors, ...pattern.intersections, ...pattern.cells].find(index => pattern.cells.includes(index) && settled[index] && !settled[index]?.special && !state.game.overlay[index])
+    const anchor = [...preferredAnchors, ...pattern.intersections, ...pattern.cells].find(index => pattern.cells.includes(index) && settled[index] && !settled[index].special && !state.game.overlay[index])
     if (anchor !== undefined) creations.set(anchor, { id: nextId++, color: settled[anchor]!.color, special: pattern.special })
   }
   let next: Resolution = state

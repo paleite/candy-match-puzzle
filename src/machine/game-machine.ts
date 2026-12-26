@@ -1,9 +1,10 @@
-import type { Level } from '../levels/schema'
 import { assign, setup } from 'xstate'
+
 import { createGame } from '../domain/core'
-import { createResolution, enqueueCommand, advanceResolution, type Resolution } from '../domain/resolution'
 import { gameplayRules } from '../domain/gameplay-rules'
 import type { OccupantReference, SwapCommand } from '../domain/interaction'
+import { advanceResolution, createResolution, enqueueCommand, type Resolution } from '../domain/resolution'
+import type { Level } from '../levels/schema'
 type Context = { resolution: Resolution; selected: OccupantReference | null; generation: number }
 type Event = { type: 'SWAP'; command: SwapCommand } | { type: 'PRESS'; reference: OccupantReference } | { type: 'TICK' } | { type: 'RESTART'; seed: number }
 function submit(resolution: Resolution, command: SwapCommand) { return advanceResolution(enqueueCommand(resolution, command), resolution.queue.tick, gameplayRules) }

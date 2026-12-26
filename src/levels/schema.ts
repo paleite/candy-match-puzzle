@@ -1,5 +1,6 @@
-import { TopologySchema, rectangularTopology } from '../domain/topology'
 import { z } from 'zod'
+
+import { rectangularTopology,TopologySchema } from '../domain/topology'
 export const ColorSchema = z.enum(['red', 'blue', 'green', 'yellow', 'purple', 'orange'])
 export const LevelSchema = z.object({
   id: z.string().min(1),

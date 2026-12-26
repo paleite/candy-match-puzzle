@@ -1,5 +1,5 @@
-import type { Resolution } from './resolution'
 import type { Game } from './core'
+import type { Resolution } from './resolution'
 
 export type Causes = readonly number[]
 export function mergeCauses(...groups: readonly Causes[]): Causes {

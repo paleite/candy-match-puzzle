@@ -1,6 +1,6 @@
-import { nextRandom } from './random'
 import type { Game } from './core'
 import { applyDamage } from './damage'
+import { nextRandom } from './random'
 import { fishCandidates, specialCells } from './special-effects'
 import type { Special } from './specials'
 

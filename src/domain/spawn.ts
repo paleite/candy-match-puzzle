@@ -1,6 +1,6 @@
-import { nextRandom } from './random'
 import type { Color } from './core'
 import { schedule } from './event-queue'
+import { nextRandom } from './random'
 import type { Resolution } from './resolution'
 
 const colors: readonly Color[] = ['red', 'blue', 'green', 'yellow', 'purple', 'orange']

@@ -1,12 +1,12 @@
 import { acceptCommand } from './command-resolution'
-import { resolveWrappedEffect } from './delayed-effects'
-import { resolveMatches } from './match-resolution'
-import { spawnDispensers } from './spawn'
-import { validateCommand } from './interaction'
-import { nextRandom } from './random'
-import { groups } from './specials'
 import type { Game } from './core'
+import { resolveWrappedEffect } from './delayed-effects'
+import { validateCommand } from './interaction'
+import { resolveMatches } from './match-resolution'
+import { nextRandom } from './random'
 import type { Resolution, ResolutionRules } from './resolution'
+import { spawnDispensers } from './spawn'
+import { groups } from './specials'
 
 export function hasLegalCommand(game: Game): boolean {
   const moving = new Set<number>()
