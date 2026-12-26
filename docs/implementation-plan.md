@@ -9,16 +9,16 @@ Implemented in source: playable matches, specials, blockers, seeded refill, logi
 ## Execution order
 | ID | Work | Status |
 |---|---|---|
-| 01 | [Direct versus adjacent damage](implementation/01-mechanical-correctness.md) | Concrete patch specified |
-| 02 | Match-wave creation protection and special activation | Detailed plan pending |
-| 03 | Presentation ownership, lossless event delivery and independent input | Detailed plan pending |
-| 04 | Scoring, stars and objective model | Detailed plan pending |
-| 05 | Graphical level editor and difficulty calibration | Detailed plan pending |
-| 06 | Campaign rewards and boosters | Detailed plan pending |
-| 07 | Original artwork and audio | Detailed plan pending |
-| 08 | PWA and lifecycle | Detailed plan pending |
+| 01 | [Direct versus adjacent damage](implementation/01-mechanical-correctness.md) | Executable plan |
+| 02 | [Match-wave creation protection and special activation](implementation/02-match-wave-protection.md) | Executable plan |
+| 03 | [Presentation ownership, lossless event delivery and independent input](implementation/03-presentation-and-input.md) | Executable plan |
+| 04 | [Scoring, stars and objective model](implementation/04-scoring-and-objectives.md) | Executable plan |
+| 05 | [Graphical level editor and difficulty calibration](implementation/05-editor-and-calibration.md) | Executable plan |
+| 06 | [Campaign rewards and boosters](implementation/06-campaign-and-boosters.md) | Executable plan |
+| 07 | [Original artwork and audio](implementation/07-artwork-and-audio.md) | Executable plan |
+| 08 | [PWA and lifecycle](implementation/08-pwa-and-lifecycle.md) | Executable plan |
 
-Do not treat pending rows as executable instructions. Expand each against current main with exact code, file paths, symbols, invariants, failure behavior and acceptance checks before delegating. Do not create parallel engines or replace existing modules merely to match historical proposed paths.
+Apply the linked plans in numeric order. Each plan assumes earlier plans are already applied. Each package contains exact file paths, symbols, complete implementation code, invariants, failure behavior, verification and acceptance criteria. Do not create parallel engines or replace existing modules merely to match historical proposed paths. Keep documentation-only changes separate from runtime implementation.
 
 ## Verification
 For each implementation increment run pnpm typecheck, pnpm lint, pnpm build. Preserve existing quality gates. No new automated tests unless requested. Record manual scenario outcomes and exact CI revision in the PR. Keep documentation-only changes separate from gameplay.
@@ -26,5 +26,13 @@ For each implementation increment run pnpm typecheck, pnpm lint, pnpm build. Pre
 ## Acceptance
 Every remaining increment has an executable specification and is implemented and verified independently. Preserve deterministic logical outcomes independent of animation speed, bounded scheduling, validated imports, idempotent rewards and unlimited retries. Original assets only. No ads or purchases.
 
+## Historical provenance and evidence constraints
+- The 2026-12-25 maintainer decision authorizes implementation from published descriptions, prior art and existing repository code. Controlled observations remain deferred. The decision does not establish King parity.
+- Every rule in the [rule ledger](specification/rule-ledger.md) remains provisional for King parity. Record rules as documented, adopted from prior art or a provisional project decision. Never label prior art as observed King behavior.
+- The original workbench milestone implemented `EvidenceSchema` and `missingRules()` in `src/evidence.ts`. `missingRules()` is a coverage indicator, not an automatic release gate. No approved controlled observations were collected, and `docs/research/observations.json` was never created.
+- Earlier selective reference inspection covered Water Sort orchestration and presentation separation (`src/lib/water-sort/machine/game-machine.ts`, `animation/presentation-scheduler.ts`, `animation/timelines.ts`), Cake Slice randomness, placement queue, lifecycle, persistence and Vite PWA update patterns (`src/game/random.ts`, `src/store/placement-queue.ts`, `src/lib/page-lifecycle.ts`, `src/lib/persistence.ts`, `vite.config.ts`), and Match3 Lab/Cocos/Match3Solver/Match3Toolkit/Pixi references recorded in [mechanical evidence](research/mechanical-evidence.md). These are engineering references, not King observations.
+- Historical proposed paths in the [target contract](specification/target-contract.md) are not instructions to create duplicate modules. Extend the existing implementation owned in [architecture](architecture.md).
+- Exact proprietary RNG, server experiments and hidden difficulty adjustment remain outside observable parity. The project retains original assets, unlimited retries, earned boosters only and no ads or purchases. No new automated tests are requested for these documentation plans.
+
 ## Limitations
-This is a living index, not a complete implementation package. Only linked concrete patches are ready for delegation; pending plans must be authored first.
+This is a living index. Every work package has a linked executable plan. The plans specify implementation code but do not claim that runtime code is implemented or verified. Parity evidence remains provisional as recorded in each plan and the rule ledger.
