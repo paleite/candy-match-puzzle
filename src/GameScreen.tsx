@@ -40,7 +40,6 @@ const rejectionMessages: Record<BoosterRejection, string> = {
 type PendingAction =
   | Readonly<{ kind: 'exit' }>
   | Readonly<{ kind: 'restart'; seed: number }>
-  | Readonly<{ kind: 'next' }>
   | Readonly<{ kind: 'booster'; booster: 'shuffle' | 'extraMoves' }>
   | Readonly<{ kind: 'booster'; booster: 'hammer'; target: OccupantReference }>
 
@@ -63,13 +62,6 @@ function dialogCopy(action: PendingAction, boosters: BoosterInventory, status: G
         message: 'The board resets from the beginning and your current score and moves are lost.',
         confirmLabel: 'Restart',
         destructive: true,
-      }
-    case 'next':
-      return {
-        title: 'Start the next level?',
-        message: 'Your result is saved. Head on to the next level?',
-        confirmLabel: 'Next level',
-        destructive: false,
       }
     case 'booster':
       if (action.booster === 'hammer') {
@@ -214,11 +206,6 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
         audioManager.playAmbient('ambient-loop')
         send({ type: 'RESTART', seed: action.seed })
         return
-      case 'next':
-        setTargeting(null)
-        if (persistAttempt) clearAttempt()
-        onNext?.()
-        return
       case 'booster': {
         setTargeting(null)
         if (game.status !== 'playing' || busy || snapshot.context.boosters[action.booster] <= 0) return
@@ -248,6 +235,11 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     pendingRef.current = null
     setPending(null)
     runAction(action)
+  }
+  const advanceLevel = () => {
+    setTargeting(null)
+    if (persistAttempt) clearAttempt()
+    onNext?.()
   }
   const toggleHammer = () => {
     if (!canUseBooster || snapshot.context.boosters.hammer <= 0) return
@@ -349,7 +341,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
           <p className="result-thresholds">2 stars: {level.starThresholds[0]} score, 3 stars: {level.starThresholds[1]} score</p>
           <strong className="result-moves">{result.movesRemaining} moves remaining</strong>
           <div className="victory-actions">
-            {onNext && <JellyButton className="next-level" onClick={() => requestAction({ kind: 'next' })}>Next level</JellyButton>}
+            {onNext && <JellyButton className="next-level" onClick={advanceLevel}>Next level</JellyButton>}
             <div className="result-secondary">
               <JellyButton onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Replay</JellyButton>
               <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
