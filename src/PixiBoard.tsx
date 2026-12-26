@@ -231,6 +231,7 @@ export function PixiBoard(props: Props) {
             jelly: snapshot.game.jelly[index] ?? 0,
             chocolate: snapshot.game.chocolate[index] ?? false,
             frosting: snapshot.game.frosting[index] ?? 0,
+            turtle: snapshot.game.level.turtles[index] === true,
             overlay: snapshot.game.overlay[index] ?? 0,
             selected: snapshot.selected?.index === index && candy?.id === snapshot.selected.id,
             targeted: selectedBombColor !== null && !!candy && !candy.licorice && candy.special !== 'bomb' && candy.color === selectedBombColor,

@@ -65,7 +65,15 @@ export function GameHud({ level, game, objectives, result }: GameHudProps) {
   const items: HudObjective[] = []
   if (level.targetCount > 0) items.push({ key: 'target', label: `${objectives.targetColor} candies`, icon: targetIcons[objectives.targetColor], remaining: objectives.targetRemaining })
   if (level.jelly.some(layers => layers > 0)) items.push({ key: 'jelly', label: 'Jelly layers', icon: 'underlay-jelly-1', remaining: objectives.jellyRemaining })
-  if (level.frosting.some(layers => layers > 0)) items.push({ key: 'frosting', label: 'Frosting layers', icon: 'blocker-frosting-1', remaining: objectives.frostingRemaining })
+  if (level.frosting.some(layers => layers > 0)) {
+    const hasTurtles = level.turtles.some(Boolean)
+    items.push({
+      key: 'frosting',
+      label: hasTurtles ? 'Frosting and turtle shells' : 'Frosting layers',
+      icon: hasTurtles ? 'blocker-turtle-2' : 'blocker-frosting-1',
+      remaining: objectives.frostingRemaining,
+    })
+  }
 
   return <div className={`hud${objectivesDone ? ' is-complete' : ''}`} aria-label="Level status">
     <div key={`moves-${game.moves}`} className={`hud-moves${lowMoves ? ' is-low' : ''}${movesGain > 0 ? ' is-gained' : ''}`} role="group" aria-label={`Moves remaining: ${game.moves}`}>

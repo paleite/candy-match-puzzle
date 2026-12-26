@@ -14,6 +14,7 @@ type CampaignSpec = Readonly<{
   shape?: readonly string[]
   jelly?: readonly string[]
   frosting?: readonly string[]
+  turtles?: readonly string[]
 }>
 
 const ACTIVE_COLORS: Readonly<Record<4 | 5, readonly Color[]>> = {
@@ -42,6 +43,15 @@ function buildTopology(rows: readonly string[] | undefined): Topology {
   return TopologySchema.parse({ playable, dispensers, edges })
 }
 
+function buildFlags(rows: readonly string[] | undefined, label: string): readonly boolean[] {
+  if (!rows) return Array<boolean>(BOARD_SIZE * BOARD_SIZE).fill(false)
+  if (rows.length !== BOARD_SIZE || rows.some(row => row.length !== BOARD_SIZE)) throw new Error(`Campaign ${label} grid must be 8x8`)
+  return rows.flatMap(row => [...row].map(cell => {
+    if (cell !== '0' && cell !== '1') throw new Error(`Invalid ${label} cell: ${cell}`)
+    return cell === '1'
+  }))
+}
+
 function buildLayers(rows: readonly string[] | undefined, max: number, label: string): readonly number[] {
   if (!rows) return Array<number>(BOARD_SIZE * BOARD_SIZE).fill(0)
   if (rows.length !== BOARD_SIZE || rows.some(row => row.length !== BOARD_SIZE)) throw new Error(`Campaign ${label} grid must be 8x8`)
@@ -56,8 +66,10 @@ function makeLevel(index: number, spec: CampaignSpec): Level {
   const topology = buildTopology(spec.shape)
   const jelly = buildLayers(spec.jelly, 2, 'jelly')
   const frosting = buildLayers(spec.frosting, 5, 'frosting')
+  const turtles = buildFlags(spec.turtles, 'turtles')
   for (let cell = 0; cell < BOARD_SIZE * BOARD_SIZE; cell++) {
-    if (!topology.playable[cell] && (jelly[cell] || frosting[cell])) throw new Error(`Campaign level ${index} has a layer on void cell ${cell}`)
+    if (!topology.playable[cell] && (jelly[cell] || frosting[cell] || turtles[cell])) throw new Error(`Campaign level ${index} has a layer on void cell ${cell}`)
+    if (turtles[cell] && (frosting[cell]! < 1 || frosting[cell]! > 2)) throw new Error(`Campaign level ${index} turtle cell ${cell} needs 1-2 frosting layers`)
   }
   const activeColors = ACTIVE_COLORS[spec.colors]
   const targetColor = spec.targetColor ?? activeColors[0]!
@@ -80,6 +92,7 @@ function makeLevel(index: number, spec: CampaignSpec): Level {
     seed: 100 + index,
     jelly,
     frosting,
+    turtles,
   })
 }
 
@@ -155,6 +168,16 @@ export const levels: readonly Level[] = [
       '02200220',
       '11000011',
       '00222200',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+    turtles: [
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00111100',
       '00000000',
       '00000000',
       '00000000',

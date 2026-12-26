@@ -125,7 +125,17 @@ The user-provided reference photo of a turtle-shaped candy motivated an original
 - **Studio renders:** hero 1024×768 on procedural dark fabric, top 800×800, three-quarter 900×700, side 900×600 and shell detail 900×700 (Cycles CPU, 64 samples, orthographic cameras, Khronos PBR Neutral).
 - **Deliverables:** `turtle-candy.blend`, `turtle-candy.glb`, five RGBA PNG renders, `metadata.json` and `turtle-candy-sheet.png` under `docs/artwork/lookdev/turtle-candy/`.
 
-This is an original product-direction model built from the shape language of the reference photo; the reference image and decompiled sprites are not committed. The scutes use raised surface plates over a smooth dome (not boolean-carved grooves), and the model is not yet wired into runtime assets or the game manifest.
+This is an original product-direction model built from the shape language of the reference photo; the reference image and decompiled sprites are not committed. The scutes use raised surface plates over a smooth dome (not boolean-carved grooves).
+
+### Turtle blocker board sprites
+
+The model is baked into runtime board assets through `turtle_candy.py --board-sprites`:
+
+- **`blocker-turtle-2.png`** (256×256 master, 128×128 standard derivative): intact turtle shell, shown while a turtle blocker has 2 frosting layers.
+- **`blocker-turtle-1.png`** (256×256 master, 128×128 standard derivative): cracked shell (raised dark crack ribbons over the lime dome), shown while the blocker has 1 layer.
+- Top-down orthographic sprite camera: `ortho_scale 3.25`, transparent film, 64 Cycles samples, Khronos PBR Neutral; alpha bounding box 204×224 px with transparent corners, matching the ~56 px in-cell sprite footprint of the existing board art.
+- Registered in `src/assets/manifest.ts` and resolved by `src/assets/pixi-art.ts`; `CellLayerArt` selects the intact or cracked texture from the remaining layer count. The raw `.glb` is not loaded at runtime.
+- **Level 3 test placement:** campaign level `level-3` marks the four 2-layer frosting cells in row 4 (`00111100`) as turtle blockers. They reuse existing frosting mechanics: adjacent matches or specials remove one layer (cracked → cleared), the cells block transport/spawning while present, and their layers count in the existing “Frosting layers” objective.
 
 ## Reproduce
 
@@ -152,6 +162,10 @@ python3 tools/blender/build_geometry_sheets.py \
 blender -b --python tools/blender/turtle_candy.py -- \
   --out docs/artwork/lookdev/turtle-candy --samples 64
 python3 tools/blender/build_turtle_sheet.py --dir docs/artwork/lookdev/turtle-candy
+
+# Turtle blocker board sprites (256 master + 128 standard derivatives):
+blender -b --python tools/blender/turtle_candy.py -- \
+  --board-sprites --samples 64
 ```
 
 The `.blend` is generated from `tools/blender/lookdev_experiments.py`; edit the script rather than only the binary so the scene stays reproducible.
@@ -161,7 +175,7 @@ The `.blend` is generated from `tools/blender/lookdev_experiments.py`; edit the 
 - The study's and these experiments' lighting/material values are proposed starting points; no King lighting coordinates, light count or shader values were recovered.
 - Decompiled Candy Crush reference sprites were used only as local geometry overlays for measurement; those reference crops and overlay sheets are excluded from the repository and are not shipped assets.
 - Cycles physical transmission is not equivalent to PixiJS alpha sprites; the jelly caveat is unresolved for production.
-- No runtime game code consumes these renders; the shipped artwork and asset manifest are unchanged.
+- No runtime game code consumes the lookdev renders or geometry sheets; the turtle board sprites are the only lookdev exports used by the game, through the normal PNG asset manifest. The `.blend`, `.glb`, geometry sheets and studio renders remain lookdev evidence.
 - The experiment geometry is deliberately simple representative lookdev geometry, not final production asset geometry.
 - The geometry-first study reconstructs silhouettes from decompiled sprite proportions and surface features; the actual source Blender meshes were not in the repository, so exact topology could not be compared or reused.
-- The turtle candy model is an original lookdev reconstruction from a user-provided candy photo; it is not a recovered source mesh or a shipped/runtime asset. Its gummy shell uses a hybrid SSS + transmission approximation under Cycles, and its scutes are raised plates over a smooth dome rather than carved geometry.
+- The turtle candy model is an original reconstruction from a user-provided candy photo; it is not a recovered source mesh. Its gummy shell uses a hybrid SSS + transmission approximation under Cycles, and its scutes are raised plates over a smooth dome rather than carved geometry. The shipped runtime form is the baked 2D blocker sprite, not the live 3D model.

@@ -44,6 +44,8 @@ export const IMAGE_ASSETS = {
   'blocker-frosting-3': { file: 'images/blocker-frosting-3.png', width: 256, height: 256, purpose: 'Frosting blocker layer 3' },
   'blocker-frosting-4': { file: 'images/blocker-frosting-4.png', width: 256, height: 256, purpose: 'Frosting blocker layer 4' },
   'blocker-frosting-5': { file: 'images/blocker-frosting-5.png', width: 256, height: 256, purpose: 'Frosting blocker layer 5' },
+  'blocker-turtle-1': { file: 'images/blocker-turtle-1.png', width: 256, height: 256, purpose: 'Cracked turtle-shell blocker' },
+  'blocker-turtle-2': { file: 'images/blocker-turtle-2.png', width: 256, height: 256, purpose: 'Intact turtle-shell blocker' },
   'underlay-jelly-1': { file: 'images/underlay-jelly-1.png', width: 256, height: 256, purpose: 'Single jelly underlay' },
   'underlay-jelly-2': { file: 'images/underlay-jelly-2.png', width: 256, height: 256, purpose: 'Double jelly underlay' },
   'blocker-chocolate': { file: 'images/blocker-chocolate.png', width: 256, height: 256, purpose: 'Chocolate blocker tile' },

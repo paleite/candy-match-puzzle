@@ -654,6 +654,42 @@
       "bytes": 107938
     },
     {
+      "filename": "blocker-turtle-1.png",
+      "category": "turtle",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Cracked turtle-shell blocker baked from the Blender model; transparent background",
+      "intendedLayer": "blocker",
+      "alphaBoundingBox": [
+        27,
+        16,
+        229,
+        240
+      ],
+      "bytes": 80004
+    },
+    {
+      "filename": "blocker-turtle-2.png",
+      "category": "turtle",
+      "dimensions": [
+        256,
+        256
+      ],
+      "format": "PNG RGBA 8-bit",
+      "transparency": "Intact turtle-shell blocker baked from the Blender model; transparent background",
+      "intendedLayer": "blocker",
+      "alphaBoundingBox": [
+        27,
+        16,
+        229,
+        240
+      ],
+      "bytes": 76670
+    },
+    {
       "filename": "underlay-jelly-1.png",
       "category": "jelly",
       "dimensions": [

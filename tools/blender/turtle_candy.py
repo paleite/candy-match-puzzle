@@ -6,6 +6,7 @@ The turtle is built procedurally for lookdev and future asset production:
 - Lime translucent shell: oval gummy dome with a 7-scute raised honeycomb relief
   (one central plate plus six ring plates conforming to the dome).
 - Studio renders: hero three-quarter, top, three-quarter, side and shell detail.
+- Board blocker sprites: top-down 256/128 transparent intact and cracked states.
 
 Run from the repository root:
 
@@ -60,6 +61,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--samples", type=int, default=64)
     parser.add_argument("--only", default="", help="Comma-separated views: hero,top,three-quarter,side,detail")
     parser.add_argument("--no-assets", action="store_true", help="Skip saving turtle-candy.blend and turtle-candy.glb (preview runs)")
+    parser.add_argument("--board-sprites", action="store_true", help="Render the 256/128 transparent turtle blocker sprites and exit")
+    parser.add_argument("--sprites-out", default=str(ROOT / "public/assets/images"), help="Master image directory for --board-sprites")
     return parser.parse_args(argv)
 
 
@@ -165,6 +168,43 @@ def build_white_body(material: bpy.types.Material) -> bpy.types.Object:
     mesh.update()
     obj.data.materials.append(material)
     smooth(obj)
+    return obj
+
+
+def build_shell_cracks(material: bpy.types.Material) -> bpy.types.Object:
+    paths = [
+        [(-0.52, 0.54), (-0.30, 0.30), (-0.08, 0.12), (0.06, -0.08), (0.34, -0.34), (0.52, -0.62)],
+        [(0.06, -0.08), (-0.20, -0.32), (-0.44, -0.58)],
+        [(0.06, -0.08), (0.30, 0.24), (0.52, 0.50)],
+        [(-0.30, 0.30), (-0.54, 0.22)],
+        [(0.30, 0.24), (0.16, 0.48)],
+    ]
+    width = 0.065
+    verts: list[tuple[float, float, float]] = []
+    faces: list[tuple[int, ...]] = []
+    for path in paths:
+        start = len(verts)
+        for index, (x, y) in enumerate(path):
+            previous = path[max(0, index - 1)]
+            following = path[min(len(path) - 1, index + 1)]
+            dx = following[0] - previous[0]
+            dy = following[1] - previous[1]
+            length = math.hypot(dx, dy) or 1.0
+            nx = -dy / length
+            ny = dx / length
+            taper = 0.55 if index in (0, len(path) - 1) else 1.0
+            half = width * taper / 2.0
+            z = shell_top_z(x, y) + 0.038
+            verts.append((x + nx * half, y + ny * half, z))
+            verts.append((x - nx * half, y - ny * half, z))
+        for index in range(len(path) - 1):
+            a = start + index * 2
+            faces.append((a, a + 1, a + 3, a + 2))
+    mesh = bpy.data.meshes.new("ShellCracksMesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = link_object(bpy.data.objects.new("ShellCracks", mesh))
+    obj.data.materials.append(material)
     return obj
 
 
@@ -348,6 +388,27 @@ def setup_studio(scene: bpy.types.Scene) -> dict[str, bpy.types.Object]:
     return {"lights": lights, "camera": camera}
 
 
+def render_board_sprites(scene: bpy.types.Scene, camera: bpy.types.Object, ground: bpy.types.Object, cracks: bpy.types.Object, out_dir: Path, samples: int) -> None:
+    ground.hide_render = True
+    aim_camera(camera, (0.0, 0.0, 8.0), (0.0, 0.0, 0.0), 3.25)
+    standard_dir = out_dir / "standard"
+    standard_dir.mkdir(parents=True, exist_ok=True)
+    shots = [
+        (2, "blocker-turtle-2.png", False),
+        (1, "blocker-turtle-1.png", True),
+    ]
+    for size, directory in ((256, out_dir), (128, standard_dir)):
+        scene.render.resolution_x = size
+        scene.render.resolution_y = size
+        for layers, filename, cracked in shots:
+            cracks.hide_render = not cracked
+            scene.render.filepath = str(directory / filename)
+            print(f"[turtle] board sprite {size}px, {layers} layer(s), cracked={cracked}: {filename}", flush=True)
+            bpy.ops.render.render(write_still=True)
+    cracks.hide_render = True
+    print(f"[turtle] wrote board sprites to {out_dir} and {standard_dir} ({samples} samples)", flush=True)
+
+
 def aim_camera(camera: bpy.types.Object, location: tuple[float, float, float], target: tuple[float, float, float], ortho_scale: float) -> None:
     camera.location = location
     direction = Vector(target) - camera.location
@@ -382,8 +443,17 @@ def main() -> None:
     body = build_white_body(white_mat)
     dome = build_shell_dome(shell_mat)
     scutes = build_shell_scutes(shell_mat)
-    for part in (body, dome, scutes):
+    cracks = build_shell_cracks(make_candy_material(
+        "TurtleShellCrack", "#4e5320",
+        roughness=0.62, coat=0.0, coat_roughness=0.3, subsurface=0.0, transmission=0.0, ior=1.4,
+    ))
+    cracks.hide_render = True
+    for part in (body, dome, scutes, cracks):
         part.parent = root
+
+    if args.board_sprites:
+        render_board_sprites(scene, camera, ground, cracks, Path(args.sprites_out), args.samples)
+        return
 
     views: dict[str, dict[str, object]] = {
         "hero": {

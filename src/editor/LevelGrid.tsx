@@ -22,7 +22,7 @@ function cellLabel(level: Level, index: number): string {
   const jelly = level.jelly[index] ?? 0
   if (jelly > 0) parts.push(`jelly ${jelly}`)
   const frosting = level.frosting[index] ?? 0
-  if (frosting > 0) parts.push(`frosting ${frosting}`)
+  if (frosting > 0) parts.push(level.turtles[index] ? `turtle blocker ${frosting}` : `frosting ${frosting}`)
   const overlay = level.overlay[index] ?? 0
   if (overlay > 0) parts.push(`overlay ${overlay}`)
   if (level.chocolate[index] === true) parts.push('chocolate')
@@ -36,7 +36,7 @@ function CellMarks({ level, index }: Readonly<{ level: Level; index: number }>) 
   const jelly = level.jelly[index] ?? 0
   if (jelly > 0) marks.push(`J${jelly}`)
   const frosting = level.frosting[index] ?? 0
-  if (frosting > 0) marks.push(`F${frosting}`)
+  if (frosting > 0) marks.push(`${level.turtles[index] ? 'T' : 'F'}${frosting}`)
   const overlay = level.overlay[index] ?? 0
   if (overlay > 0) marks.push(`O${overlay}`)
   if (level.chocolate[index] === true) marks.push('C')

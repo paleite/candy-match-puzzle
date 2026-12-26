@@ -19,6 +19,7 @@ export const LevelSchema = z.object({
   licorice: z.array(z.boolean()).length(64).default(() => Array<boolean>(64).fill(false)),
   chocolate: z.array(z.boolean()).length(64).default(() => Array<boolean>(64).fill(false)),
   frosting: z.array(z.number().int().min(0).max(5)).length(64).default(() => Array<number>(64).fill(0)),
+  turtles: z.array(z.boolean()).length(64).default(() => Array<boolean>(64).fill(false)),
   overlay: z.array(z.number().int().min(0).max(2)).length(64).default(() => Array<number>(64).fill(0)),
   jelly: z.array(z.number().int().min(0).max(2)).length(64).default(() => Array<number>(64).fill(0)),
   weights: z.tuple([z.number().nonnegative(), z.number().nonnegative(), z.number().nonnegative(), z.number().nonnegative(), z.number().nonnegative(), z.number().nonnegative()]),
@@ -29,6 +30,7 @@ export const LevelSchema = z.object({
   if (!level.targetCount && !level.jelly.some(Boolean) && !level.frosting.some(Boolean)) context.addIssue({ code: 'custom', path: ['targetCount'], message: 'Level requires an objective' })
   if (level.jelly.some((layers, index) => layers > 0 && !level.topology.playable[index])) context.addIssue({ code: 'custom', path: ['jelly'], message: 'Jelly requires playable terrain' })
   if (level.frosting.some((layers, index) => layers > 0 && !level.topology.playable[index])) context.addIssue({ code: 'custom', path: ['frosting'], message: 'Frosting requires playable terrain' })
+  if (level.turtles.some((present, index) => present && (!level.topology.playable[index] || level.frosting[index]! < 1 || level.frosting[index]! > 2))) context.addIssue({ code: 'custom', path: ['turtles'], message: 'Turtle blocker requires playable terrain with 1-2 frosting layers' })
   if (level.overlay.some((layers, index) => layers > 0 && !level.topology.playable[index])) context.addIssue({ code: 'custom', path: ['overlay'], message: 'Overlay requires playable terrain' })
   if (level.weights.filter(weight => weight > 0).length < 2) context.addIssue({ code: 'custom', path: ['weights'], message: 'At least two colors require positive weights' })
 })

@@ -121,6 +121,7 @@ function disableCell(level: Level, index: number): Level {
     ...level,
     jelly: clearLayer(level.jelly, index),
     frosting: clearLayer(level.frosting, index),
+    turtles: clearBoolean(level.turtles, index),
     overlay: clearLayer(level.overlay, index),
     chocolate: clearBoolean(level.chocolate, index),
     licorice: clearBoolean(level.licorice, index),
@@ -181,7 +182,11 @@ function paintCell(level: Level, index: number, tool: LayerTool): Level {
   if (tool === 'frosting') {
     const current = level.frosting[index] ?? 0
     const next = current >= MAX_FROSTING ? 0 : current + 1
-    return { ...level, frosting: level.frosting.map((layers, position) => position === index ? next : layers) }
+    return {
+      ...level,
+      frosting: level.frosting.map((layers, position) => position === index ? next : layers),
+      turtles: level.turtles.map((present, position) => position === index && (next < 1 || next > 2) ? false : present),
+    }
   }
   const current = level.overlay[index] ?? 0
   const next = current >= MAX_OVERLAY ? 0 : current + 1

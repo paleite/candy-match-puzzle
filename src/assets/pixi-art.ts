@@ -11,6 +11,8 @@ const LICORICE_ART_SIZE = 54
 const palette: Record<Color, number> = { red: 0xe83c53, blue: 0x3297ee, green: 0x45b953, yellow: 0xffd13b, purple: 0xa450d7, orange: 0xff922f }
 const FROSTING_ART: readonly ImageId[] = ['blocker-frosting-1', 'blocker-frosting-2', 'blocker-frosting-3', 'blocker-frosting-4', 'blocker-frosting-5']
 const OVERLAY_ART: readonly ImageId[] = ['overlay-lock-1', 'overlay-lock-2']
+const TURTLE_INTACT_ART: ImageId = 'blocker-turtle-2'
+const TURTLE_CRACKED_ART: ImageId = 'blocker-turtle-1'
 export type BoardMarker = 'none' | 'dispenser' | 'portal-entrance' | 'portal-exit'
 const MARKER_ART: Record<Exclude<BoardMarker, 'none'>, ImageId> = {
   dispenser: 'board-dispenser',
@@ -152,13 +154,14 @@ export type CellLayerState = {
   readonly jelly: number
   readonly chocolate: boolean
   readonly frosting: number
+  readonly turtle: boolean
   readonly overlay: number
   readonly selected: boolean
   readonly targeted: boolean
   readonly targetColor: Color | null
 }
 
-export const EMPTY_CELL_LAYERS: CellLayerState = { playable: false, marker: 'none', jelly: 0, chocolate: false, frosting: 0, overlay: 0, selected: false, targeted: false, targetColor: null }
+export const EMPTY_CELL_LAYERS: CellLayerState = { playable: false, marker: 'none', jelly: 0, chocolate: false, frosting: 0, turtle: false, overlay: 0, selected: false, targeted: false, targetColor: null }
 
 export class CellLayerArt {
   readonly under = new Container()
@@ -221,7 +224,7 @@ export class CellLayerArt {
   }
 
   sync(layers: CellLayerState, state: ArtState = getArtState()): void {
-    const key = `${layers.playable}:${layers.marker}:${layers.jelly}:${layers.chocolate}:${layers.frosting}:${layers.overlay}:${layers.selected}:${layers.targeted}:${layers.targetColor ?? ''}`
+    const key = `${layers.playable}:${layers.marker}:${layers.jelly}:${layers.chocolate}:${layers.frosting}:${layers.turtle}:${layers.overlay}:${layers.selected}:${layers.targeted}:${layers.targetColor ?? ''}`
     if (key === this.layersKey && state === this.artState) return
     this.layersKey = key
     this.artState = state
@@ -282,9 +285,15 @@ export class CellLayerArt {
     } else this.overSprites.chocolate.visible = false
     if (layers.frosting > 0) {
       const index = Math.min(FROSTING_ART.length, Math.max(1, layers.frosting)) - 1
-      const textured = this.showSprite(this.overSprites.frosting, state.textures.get(FROSTING_ART[index]!), 1)
+      const artId = layers.turtle ? layers.frosting >= 2 ? TURTLE_INTACT_ART : TURTLE_CRACKED_ART : FROSTING_ART[index]!
+      const textured = this.showSprite(this.overSprites.frosting, state.textures.get(artId), 1)
       if (!textured) {
-        this.overFallback.roundRect(6, 6, this.cellSize - 12, this.cellSize - 12, 9).fill(0xffefd9).stroke({ color: 0xb88b72, width: layers.frosting * 2 })
+        if (layers.turtle) {
+          this.overFallback.circle(this.cellSize / 2, this.cellSize / 2, 24).fill(0xf1ede3)
+          this.overFallback.ellipse(this.cellSize / 2, this.cellSize / 2, 20, 22).fill(layers.frosting >= 2 ? 0xc4cb4d : 0x8b9233)
+        } else {
+          this.overFallback.roundRect(6, 6, this.cellSize - 12, this.cellSize - 12, 9).fill(0xffefd9).stroke({ color: 0xb88b72, width: layers.frosting * 2 })
+        }
         overFallbackVisible = true
       }
     } else this.overSprites.frosting.visible = false
