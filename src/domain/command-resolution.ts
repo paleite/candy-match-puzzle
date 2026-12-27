@@ -28,6 +28,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   const effects: Effect[] = []
   const delayed: { occupantId: number; radius: number }[] = []
   const firstWrappedEvents: DamagePresentationEvent[] = []
+  const conversionEvents: DamagePresentationEvent[] = []
   let bombEvent: DamagePresentationEvent | undefined
   if (first !== second && left.special && right.special) {
     const plan = planCombination(game, first, second)
@@ -37,9 +38,43 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     const converted = { ...game, board: board.map(occupant => occupant && retained.has(occupant.id) ? { id: occupant.id, color: occupant.color, armed: true as const } : occupant && conversions.has(occupant.id) ? { id: occupant.id, color: occupant.color, special: conversions.get(occupant.id) } : occupant) }
     const conversionPoints = plan.conversions.reduce((total, conversion) => total + scorePoints.specialCreation[conversion.special], 0)
     game = awardScore(converted, conversionPoints + scorePoints.specialActivation[left.special] + scorePoints.specialActivation[right.special])
+    const bombIndex = left.special === 'bomb' ? second : right.special === 'bomb' ? first : undefined
+    const bombPartner = bombIndex === undefined ? undefined : bombIndex === second ? right : left
+    if (bombIndex !== undefined && bombPartner) {
+      const targetCells = bombPartner.special === 'bomb'
+        ? game.level.topology.playable.flatMap((playable, index) => playable ? [index] : [])
+        : specialCells(game, bombIndex, 'bomb', bombPartner.color)
+      bombEvent = {
+        kind: 'special',
+        special: 'bomb',
+        anchor: bombIndex,
+        targetCells,
+        ...(bombPartner.special === 'bomb' ? {} : { targetColor: bombPartner.color }),
+      }
+    }
+    const conversionSource = bombIndex === undefined ? undefined : { special: 'bomb' as const, anchor: bombIndex }
     const retainedCells = new Set(game.board.flatMap((occupant, index) => occupant && (retained.has(occupant.id) || conversions.has(occupant.id)) ? [index] : []))
-    for (const cells of plan.footprints) effects.push({ cells: cells.filter(index => !retainedCells.has(index)), suppressActivation: suppressed })
-    for (const [index, occupant] of game.board.entries()) if (occupant && conversions.has(occupant.id)) effects.push({ cells: [index] })
+    for (const cells of plan.footprints) {
+      effects.push({
+        cells: cells.filter(index => !retainedCells.has(index)),
+        suppressActivation: suppressed,
+        ...(conversionSource ? { source: conversionSource } : {}),
+      })
+    }
+    for (const conversion of plan.conversions) {
+      const anchor = game.board.findIndex(occupant => occupant?.id === conversion.occupantId)
+      if (anchor < 0) continue
+      const occupant = game.board[anchor]!
+      conversionEvents.push({
+        kind: 'conversion',
+        anchor,
+        occupantId: occupant.id,
+        color: occupant.color,
+        special: conversion.special,
+        ...(conversionSource ? { cause: conversionSource } : {}),
+      })
+      effects.push({ cells: [anchor], ...(conversionSource ? { source: conversionSource } : {}) })
+    }
     const reservations = new Set<number>()
     for (const special of plan.fish) effects.push({ fish: true, special, excluded: new Set([first, second]), reservations })
     delayed.push(...plan.delayed)
@@ -57,7 +92,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
       game = awardScore(game, scorePoints.specialActivation.bomb)
       const targetCells = specialCells(game, anchor, 'bomb', partner.color)
       bombEvent = { kind: 'special', special: 'bomb', anchor, targetColor: partner.color, targetCells }
-      effects.push({ cells: targetCells, suppressActivation: new Set([game.board[anchor]!.id]) })
+      effects.push({ cells: targetCells, suppressActivation: new Set([game.board[anchor]!.id]), source: { special: 'bomb', anchor } })
     } else if (special === 'fish' && !matchGroups.some(group => group.cells.includes(anchor))) {
       effects.push({ cells: [anchor] })
     }
@@ -74,7 +109,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   const moving = new Set([...stored.moving].filter(id => !damage.removedIds.has(id)))
   const settling = new Set([...stored.settling].filter(id => !damage.removedIds.has(id)))
   const owned = addPendingOwner(stored.matchContext, preferredOccupantIds, state.activeCauses)
-  const presented = emitPresentation({ ...stored, matchContext: owned.context, moving, settling }, ...firstWrappedEvents, ...(bombEvent ? [bombEvent] : []), ...damage.presentation)
+  const presented = emitPresentation({ ...stored, matchContext: owned.context, moving, settling }, ...(bombEvent ? [bombEvent] : []), ...firstWrappedEvents, ...conversionEvents, ...damage.presentation)
   let next: Resolution = scheduleMatchWakeup(presented, presented.queue.tick)
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
   for (const effect of [...delayed, ...damage.delayed]) if (!damage.removedIds.has(effect.occupantId)) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, started.wave.id)

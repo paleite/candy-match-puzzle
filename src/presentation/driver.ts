@@ -52,6 +52,7 @@ export class PresentationDriver {
   private effects = new Set<AnimationHandle>()
   private terminal: Readonly<{ generation: number; status: Game['status'] }> | null = null
   private pendingWrappedDelay: Readonly<{ occupantId: number; anchor: number; delay: number }> | null = null
+  private updateHasBombConversion = false
   private reducedMotion: boolean
 
   constructor(host: PresentationHost, timing: PresentationTiming = PRESENTATION_TIMING) {
@@ -117,12 +118,14 @@ export class PresentationDriver {
     const events = this.log.events
     if (events.length !== this.log.nextSequence) throw new Error('Presentation log length does not match nextSequence')
     const start = this.consumedSequence + 1
+    this.updateHasBombConversion = events.slice(start).some(event => event.kind === 'conversion')
     for (let index = start; index < events.length; index++) {
       const event = events[index]
       if (!event || event.sequence !== index) throw new Error('Presentation sequence gap')
       this.consumedSequence = event.sequence
       if (!this.reducedMotion) this.present(event)
     }
+    this.updateHasBombConversion = false
     this.reconcile(this.reducedMotion ? 'snap' : 'animate')
     this.maybePresentTerminal()
   }
@@ -162,6 +165,11 @@ export class PresentationDriver {
     if (event.cause && (event.cause.special === 'horizontal' || event.cause.special === 'vertical') && event.kind === 'special') {
       const target = event.special === 'fish' ? event.target ?? event.anchor : event.anchor
       causalDelay = Math.max(causalDelay, stripeImpactSeconds(event.cause.anchor, target, event.cause.special, size, this.timing))
+    }
+    if (event.cause?.special === 'bomb') {
+      const beamDelay = this.timing.bombAnticipationSeconds + this.timing.bombBeamSeconds
+      if (event.kind === 'conversion') causalDelay = Math.max(causalDelay, beamDelay)
+      else causalDelay = Math.max(causalDelay, beamDelay + (this.updateHasBombConversion ? this.timing.bombConversionSeconds : 0))
     }
     let handle: AnimationHandle | null = null
     handle = this.host.showEffect(event, () => {

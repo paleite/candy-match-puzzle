@@ -112,6 +112,24 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
         }
       }
     })
+  } else if (event.kind === 'conversion') {
+    const { x, y } = center(event.anchor)
+    const artId = (event.special === 'bomb' ? 'candy-color-bomb' : `candy-${event.color}-${event.special}`) as ImageId
+    const sprite = addSprite(artId, x, y, 58, 58, 1)
+    if (sprite) {
+      sprite.sprite.scale.set(sprite.baseScaleX * 0.35, sprite.baseScaleY * 0.35)
+      timeline.to(sprite.sprite.scale, { x: sprite.baseScaleX * 1.15, y: sprite.baseScaleY * 1.15, duration: 0.12, ease: 'back.out(2)' }, 0)
+      timeline.to(sprite.sprite.scale, { x: sprite.baseScaleX, y: sprite.baseScaleY, duration: 0.06, ease: 'sine.inOut' }, 0.12)
+    }
+    const ring = addSprite('effect-shockwave', x, y, 70, 70, 0.75)
+    if (ring) {
+      ring.sprite.scale.set(ring.baseScaleX * 0.3, ring.baseScaleY * 0.3)
+      timeline.to(ring.sprite.scale, { x: ring.baseScaleX * 1.25, y: ring.baseScaleY * 1.25, duration: 0.16, ease: 'power2.out' }, 0)
+      timeline.to(ring.sprite, { alpha: 0, duration: 0.16, ease: 'power1.out' }, 0.02)
+    } else if (!sprite) {
+      fallback.circle(x, y, 28).fill({ color: 0xffdc70, alpha: 0.55 })
+      timeline.to(fallback, { alpha: 0, duration: 0.16, ease: 'power1.out' }, 0)
+    }
   } else if (event.special === 'horizontal' || event.special === 'vertical') {
     const { x: anchorX, y: anchorY } = center(event.anchor)
     const horizontal = event.special === 'horizontal'

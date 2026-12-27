@@ -27,6 +27,7 @@ export function playPresentationSounds(log: PresentationLog, consumedSequence: n
     last = index
     if (event.kind === 'swap') play(event.accepted ? 'sfx-swap' : 'sfx-invalid-swap')
     else if (event.kind === 'damage') play('sfx-match')
+    else if (event.kind === 'conversion') continue
     else play(SPECIAL_SOUND[event.special])
   }
   return last

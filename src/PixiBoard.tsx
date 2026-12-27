@@ -356,7 +356,7 @@ export function PixiBoard(props: Props) {
             crushOccupant(occupantId, crushDelay)
           }
           for (const cell of event.cells) fishImpacts.delete(cell)
-        } else if (event.special === 'fish' && event.target !== undefined) {
+        } else if (event.kind === 'special' && event.special === 'fish' && event.target !== undefined) {
           let occupantId: number | null = null
           for (const [id, cell] of spriteCells) if (cell === event.target && sprites.has(id)) { occupantId = id; break }
           fishImpacts.set(event.target, { delay: effectDelay + FISH_TRAVEL_DURATION, occupantId })

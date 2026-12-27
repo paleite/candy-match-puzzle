@@ -10,6 +10,7 @@ import type { Special } from './specials'
 export type PresentationCause = Readonly<{ special: Special; anchor: number }>
 export type DamagePresentationEvent =
   | Readonly<{ kind: 'damage'; cells: readonly number[]; removedIds: readonly number[]; cause?: PresentationCause }>
+  | Readonly<{ kind: 'conversion'; anchor: number; occupantId: number; color: Color; special: Special; cause?: PresentationCause }>
   | Readonly<{ kind: 'special'; special: 'wrapped'; anchor: number; occupantId: number; phase: 'first' | 'second'; targetCells: readonly number[]; cause?: PresentationCause }>
   | Readonly<{ kind: 'special'; special: Exclude<Special, 'wrapped'>; anchor: number; target?: number; targetColor?: Color; targetCells?: readonly number[]; cause?: PresentationCause }>
 export type Effect =

@@ -72,6 +72,69 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     expect(wrapped[0]).toMatchObject({ phase: 'first', anchor: fixture.index(3, 2), occupantId: first })
   })
 
+  it('emits Color Bomb conversion events before converted special activation', () => {
+    const fixture = createFixture({
+      layout: [
+        'P P . . . . . .',
+        '. . . . . . . .',
+        '. . . . . . . .',
+        '. . . . . . . .',
+        'P:b P:h . . . . . .',
+        '. . . . . . . .',
+        '. . . . . . . .',
+        '. . . . . . . .',
+      ],
+    })
+    const accepted = acceptCommand(fixture.resolution, {
+      first: { index: fixture.index(4, 0), id: fixture.idAt(4, 0) },
+      second: { index: fixture.index(4, 1), id: fixture.idAt(4, 1) },
+    })
+    const events = accepted.presentation.events
+    const bombIndex = events.findIndex(event => event.kind === 'special' && event.special === 'bomb')
+    const conversions = events.filter(event => event.kind === 'conversion')
+    expect(bombIndex).toBeGreaterThanOrEqual(0)
+    expect(conversions).toHaveLength(2)
+    expect(conversions.map(event => `${event.special}:${event.color}`)).toEqual(['horizontal:purple', 'vertical:purple'])
+    expect(conversions.every(event => event.cause?.special === 'bomb')).toBe(true)
+    const firstConversion = events.findIndex(event => event.kind === 'conversion')
+    const firstActivation = events.findIndex(event => event.kind === 'special' && (event.special === 'horizontal' || event.special === 'vertical'))
+    expect(firstConversion).toBeGreaterThan(bombIndex)
+    expect(firstActivation).toBeGreaterThan(firstConversion)
+  })
+
+  it('nests Color Bomb conversion delay before converted activation and damage', () => {
+    const fixture = createFixture({ layout: boardLayout({ '0,0': 'P:b', '0,1': 'P:h', '3,3': 'P' }) })
+    const source = { special: 'bomb' as const, anchor: fixture.index(0, 0) }
+    const log = appendPresentation(emptyPresentationLog(), 0, [
+      { kind: 'special', special: 'bomb', anchor: fixture.index(0, 0), targetColor: 'purple', targetCells: [fixture.index(3, 3)] },
+      { kind: 'conversion', anchor: fixture.index(3, 3), occupantId: fixture.idAt(3, 3), color: 'purple', special: 'horizontal', cause: source },
+      { kind: 'special', special: 'horizontal', anchor: fixture.index(3, 3), targetCells: [fixture.index(3, 3)], cause: source },
+      { kind: 'damage', cells: [fixture.index(3, 3)], removedIds: [fixture.idAt(3, 3)], cause: source },
+    ])
+    const shown: number[] = []
+    const host: PresentationHost = {
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: () => null,
+      showEffect: (_event, _onComplete, delay = 0) => {
+        shown.push(delay)
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      terminalPresented: () => undefined,
+    }
+    const driver = new PresentationDriver(host)
+    driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    const beamDelay = PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds
+    expect(shown).toEqual([
+      0,
+      beamDelay,
+      beamDelay + PRESENTATION_TIMING.bombConversionSeconds,
+      beamDelay + PRESENTATION_TIMING.bombConversionSeconds,
+    ])
+    driver.dispose()
+  })
+
   it('limits stripe targets at licorice and tags downstream special activation with its cause', () => {
     const fixture = createFixture({
       layout: boardLayout({
