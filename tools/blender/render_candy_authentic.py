@@ -167,17 +167,23 @@ def render_experiments(scene, out: Path, shots, args):
                           samples=samples, **meta))
 
     # --- Lighting ablations (blue normal, same material/geometry) ---
+    # Incremental, controlled contribution tests use the same new-rig light
+    # definitions, exposure and environment. Only the enabled set changes.
     lighting_configs = [
         ('lighting-baseline-rig', A.BASELINE_LIGHT_RIG, ('key', 'fill', 'rim'), 0.15,
          'Previous pass rig (key 3.2x2.2 / fill 145 W / rim 55 W, world 0.15)'),
-        ('lighting-reduced-fill', A.LIGHT_RIG, ('key', 'strip', 'fill', 'rim'), 0.015,
-         'New rig with environment reduced further'),
-        ('lighting-key-dimensions', A.LIGHT_RIG, ('key', 'fill', 'rim'), 0.035,
-         'New key 2.6x1.5 plus fill/rim, strip disabled'),
+        ('lighting-environment-only', A.LIGHT_RIG, (), 0.035,
+         'New rig baseline: neutral environment only, no area lights'),
+        ('lighting-key-only', A.LIGHT_RIG, ('key',), 0.035,
+         'Isolate key light contribution (2.6x1.5 key, world 0.035)'),
+        ('lighting-key-fill', A.LIGHT_RIG, ('key', 'fill'), 0.035,
+         'Isolate fill contribution on top of key (key + 35 W fill)'),
+        ('lighting-key-strip', A.LIGHT_RIG, ('key', 'strip'), 0.035,
+         'Isolate elongated strip contribution on top of key (key + 220 W strip)'),
+        ('lighting-key-strip-fill', A.LIGHT_RIG, ('key', 'strip', 'fill'), 0.035,
+         'Selected rig without rim (key + strip + fill)'),
         ('lighting-strip-added', A.LIGHT_RIG, ('key', 'strip', 'fill', 'rim'), 0.035,
-         'Selected studio rig: key + narrow horizontal strip + fill + rim, world 0.035'),
-        ('lighting-environment-only', A.LIGHT_RIG, (), 0.50,
-         'Neutral environment only, no area lights'),
+         'Selected studio rig: key + narrow horizontal strip + fill + 85 W rim, world 0.035'),
     ]
     for name, rig, enabled, world, desc in lighting_configs:
         A.clear_scene(scene)
@@ -204,15 +210,24 @@ def render_experiments(scene, out: Path, shots, args):
         ('mat-roughness-008', 'blue', {'roughness': 0.08}, 'Roughness 0.08'),
         ('mat-roughness-014', 'blue', {'roughness': 0.14}, 'Roughness 0.14'),
         ('mat-roughness-020', 'blue', {'roughness': 0.20}, 'Roughness 0.20'),
-        ('mat-coat-020', 'blue', {'coat': 0.20, 'coat_roughness': 0.09}, 'Coat 0.20'),
-        ('mat-coat-035', 'blue', {'coat': 0.35, 'coat_roughness': 0.05}, 'Coat 0.35'),
-        ('mat-coat-050', 'blue', {'coat': 0.50, 'coat_roughness': 0.03}, 'Coat 0.50'),
+        ('mat-coat-weight-020', 'blue', {'coat': 0.20, 'coat_roughness': 0.05}, 'Coat weight 0.20 at fixed coat roughness 0.05'),
+        ('mat-coat-weight-035', 'blue', {'coat': 0.35, 'coat_roughness': 0.05}, 'Coat weight 0.35 at fixed coat roughness 0.05'),
+        ('mat-coat-weight-050', 'blue', {'coat': 0.50, 'coat_roughness': 0.05}, 'Coat weight 0.50 at fixed coat roughness 0.05'),
+        ('mat-coat-roughness-003', 'blue', {'coat': 0.30, 'coat_roughness': 0.03}, 'Coat roughness 0.03 at fixed coat weight 0.30'),
+        ('mat-coat-roughness-010', 'blue', {'coat': 0.30, 'coat_roughness': 0.10}, 'Coat roughness 0.10 at fixed coat weight 0.30'),
+        ('mat-coat-roughness-020', 'blue', {'coat': 0.30, 'coat_roughness': 0.20}, 'Coat roughness 0.20 at fixed coat weight 0.30'),
         ('mat-transmission-000', 'orange', {'transmission': 0.0}, 'Orange transmission 0.0'),
         ('mat-transmission-008', 'orange', {'transmission': 0.08}, 'Orange transmission 0.08'),
         ('mat-transmission-018', 'orange', {'transmission': 0.18}, 'Orange transmission 0.18'),
         ('mat-sss-000', 'purple', {'subsurface': 0.0}, 'Purple subsurface 0.0'),
         ('mat-sss-012', 'purple', {'subsurface': 0.12}, 'Purple subsurface 0.12'),
         ('mat-sss-024', 'purple', {'subsurface': 0.24}, 'Purple subsurface 0.24'),
+        ('mat-ior-145', 'green', {'ior': 1.45}, 'Green IOR 1.45'),
+        ('mat-ior-152', 'green', {'ior': 1.52}, 'Green IOR 1.52'),
+        ('mat-ior-160', 'green', {'ior': 1.60}, 'Green IOR 1.60'),
+        ('mat-specular-025', 'red', {'specular': 0.25}, 'Red specular IOR level 0.25'),
+        ('mat-specular-045', 'red', {'specular': 0.45}, 'Red specular IOR level 0.45 (selected)'),
+        ('mat-specular-070', 'red', {'specular': 0.70}, 'Red specular IOR level 0.70'),
         ('mat-chroma-muted-red', 'red', {'_color': '#E83C4B'}, 'Previous muted red palette'),
         ('mat-chroma-selected-red', 'red', {}, 'Selected chroma red'),
         ('mat-chroma-saturated-red', 'red', {'_color': '#FF0000'}, 'More saturated red albedo'),
@@ -262,20 +277,23 @@ def render_experiments(scene, out: Path, shots, args):
 
     # --- Stripe construction ablations (blue horizontal + red vertical) ---
     stripe_variants = [
-        ('stripe-planar-cream-blue-h', 'blue', 'horizontal', 'planar', '#FFF4D9', 'Legacy planar Generated mapping with cream white'),
-        ('stripe-attr-cream-blue-h', 'blue', 'horizontal', 'attribute', '#FFF4D9', 'Geometry-aware attributes with legacy cream white'),
-        ('stripe-attr-neutral-blue-h', 'blue', 'horizontal', 'attribute', A.STRIPE_WHITE, 'Selected: geometry-aware attributes + neutral white'),
-        ('stripe-attr-neutral-red-v', 'red', 'vertical', 'attribute', A.STRIPE_WHITE, 'Selected red longitudinal mapping + neutral white'),
-        ('stripe-planar-cream-red-v', 'red', 'vertical', 'planar', '#FFF4D9', 'Legacy planar Generated mapping on red vertical'),
-        ('stripe-attr-neutral-purple-h', 'purple', 'horizontal', 'attribute', A.STRIPE_WHITE, 'Selected purple horizontal mapping'),
+        ('stripe-planar-cream-blue-h', 'blue', 'horizontal', 'planar', '#FFF4D9', 0.0, 'Legacy planar Generated mapping with cream white'),
+        ('stripe-attr-cream-blue-h', 'blue', 'horizontal', 'attribute', '#FFF4D9', 0.0, 'Geometry-aware attributes with legacy cream white'),
+        ('stripe-attr-inclined-blue-h', 'blue', 'horizontal', 'attribute', A.STRIPE_WHITE, 0.06, 'Geometry-aware mapping with controlled 0.06 inclination along the meridian'),
+        ('stripe-attr-neutral-blue-h', 'blue', 'horizontal', 'attribute', A.STRIPE_WHITE, 0.0, 'Selected: geometry-aware attributes + neutral white'),
+        ('stripe-attr-neutral-red-v', 'red', 'vertical', 'attribute', A.STRIPE_WHITE, 0.0, 'Selected red longitudinal mapping + neutral white'),
+        ('stripe-planar-cream-red-v', 'red', 'vertical', 'planar', '#FFF4D9', 0.0, 'Legacy planar Generated mapping on red vertical'),
+        ('stripe-attr-neutral-purple-h', 'purple', 'horizontal', 'attribute', A.STRIPE_WHITE, 0.0, 'Selected purple horizontal mapping'),
     ]
-    for name, color, orient, mapping, white, desc in stripe_variants:
+    for name, color, orient, mapping, white, inclination, desc in stripe_variants:
         A.clear_scene(scene)
-        build_regular(color, f'exp_{name}', stripes=orient, stripe_mapping=mapping, stripe_white=white)
+        build_regular(color, f'exp_{name}', stripes=orient, stripe_mapping=mapping,
+                      stripe_white=white, stripe_inclination=inclination)
         A.frame_to_coverage(scene, A.visible_renderable_objects(), TARGET_COVERAGE[color], temp, 0.84, samples=8)
         setup()
         shot_file(name, color, experiment='stripe-construction', description=desc,
-                  stripeMapping=mapping, stripeWhite=white, orientation=orient)
+                  stripeMapping=mapping, stripeWhite=white, orientation=orient,
+                  stripeInclination=inclination)
 
 
 # ---------------------------------------------------------------------------
@@ -418,10 +436,11 @@ def main():
     if not run_all and meta_path.exists():
         try:
             old = json.loads(meta_path.read_text())
-            by_name = {s.get('name'): s for s in old.get('shots', [])}
-            for s in shots:
-                by_name[s.get('name')] = s
-            meta['shots'] = list(by_name.values())
+            # Replace only the stages rendered in this invocation; retain the
+            # others, and drop stale shots from the replaced stages so removed
+            # ablations do not linger in metadata.
+            retained = [s for s in old.get('shots', []) if s.get('stage') not in stages]
+            meta['shots'] = retained + shots
         except Exception:
             pass
     meta_path.write_text(json.dumps(meta, indent=2) + '\n')

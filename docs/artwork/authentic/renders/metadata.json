@@ -869,6 +869,49 @@
       "notes": "Deterministic Poisson-disk sugar dragees embedded in chocolate."
     },
     {
+      "name": "blue-diagnostic-beauty",
+      "file": "diagnostics/blue-beauty.png",
+      "family": "blue",
+      "stage": "diagnostics",
+      "resolution": 512,
+      "passes": [
+        "DiffuseColor",
+        "DiffuseDirect",
+        "DiffuseIndirect",
+        "GlossyDirect",
+        "GlossyIndirect",
+        "Transmission",
+        "AmbientOcclusion",
+        "Normal"
+      ]
+    },
+    {
+      "name": "blue-diagnostic-passes",
+      "file": "diagnostics/blue-diagnostic.exr",
+      "family": "blue",
+      "stage": "diagnostics",
+      "resolution": 512,
+      "passes": [
+        "DiffuseColor",
+        "DiffuseDirect",
+        "DiffuseIndirect",
+        "GlossyDirect",
+        "GlossyIndirect",
+        "Transmission",
+        "AmbientOcclusion",
+        "Normal"
+      ],
+      "note": "Multilayer EXR containing view-layer diagnostic passes."
+    },
+    {
+      "name": "stripe-mask",
+      "file": "diagnostics/stripe-mask.png",
+      "family": "blue",
+      "stage": "diagnostics",
+      "resolution": 512,
+      "note": "Emission mask from stripe_h attribute"
+    },
+    {
       "name": "lighting-baseline-rig",
       "file": "experiments/lighting-baseline-rig.png",
       "family": "blue",
@@ -935,21 +978,16 @@
       }
     },
     {
-      "name": "lighting-reduced-fill",
-      "file": "experiments/lighting-reduced-fill.png",
+      "name": "lighting-environment-only",
+      "file": "experiments/lighting-environment-only.png",
       "family": "blue",
       "stage": "experiments",
       "resolution": 512,
       "samples": 16,
       "experiment": "lighting",
-      "description": "New rig with environment reduced further",
-      "enabledLights": [
-        "key",
-        "strip",
-        "fill",
-        "rim"
-      ],
-      "worldStrength": 0.015,
+      "description": "New rig baseline: neutral environment only, no area lights",
+      "enabledLights": [],
+      "worldStrength": 0.035,
       "lightRig": {
         "key": {
           "location": [
@@ -1018,18 +1056,260 @@
       }
     },
     {
-      "name": "lighting-key-dimensions",
-      "file": "experiments/lighting-key-dimensions.png",
+      "name": "lighting-key-only",
+      "file": "experiments/lighting-key-only.png",
       "family": "blue",
       "stage": "experiments",
       "resolution": 512,
       "samples": 16,
       "experiment": "lighting",
-      "description": "New key 2.6x1.5 plus fill/rim, strip disabled",
+      "description": "Isolate key light contribution (2.6x1.5 key, world 0.035)",
+      "enabledLights": [
+        "key"
+      ],
+      "worldStrength": 0.035,
+      "lightRig": {
+        "key": {
+          "location": [
+            -3.4,
+            -5.0,
+            4.0
+          ],
+          "shape": "RECTANGLE",
+          "size": 2.6,
+          "size_y": 1.5,
+          "energy": 850.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "strip": {
+          "location": [
+            2.6,
+            -3.8,
+            2.8
+          ],
+          "shape": "RECTANGLE",
+          "size": 3.6,
+          "size_y": 0.42,
+          "energy": 220.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "fill": {
+          "location": [
+            3.0,
+            -4.2,
+            -1.6
+          ],
+          "shape": "DISK",
+          "size": 4.2,
+          "size_y": 4.2,
+          "energy": 35.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "rim": {
+          "location": [
+            2.0,
+            2.2,
+            3.4
+          ],
+          "shape": "RECTANGLE",
+          "size": 0.9,
+          "size_y": 2.4,
+          "energy": 85.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "lighting-key-fill",
+      "file": "experiments/lighting-key-fill.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "lighting",
+      "description": "Isolate fill contribution on top of key (key + 35 W fill)",
       "enabledLights": [
         "key",
-        "fill",
-        "rim"
+        "fill"
+      ],
+      "worldStrength": 0.035,
+      "lightRig": {
+        "key": {
+          "location": [
+            -3.4,
+            -5.0,
+            4.0
+          ],
+          "shape": "RECTANGLE",
+          "size": 2.6,
+          "size_y": 1.5,
+          "energy": 850.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "strip": {
+          "location": [
+            2.6,
+            -3.8,
+            2.8
+          ],
+          "shape": "RECTANGLE",
+          "size": 3.6,
+          "size_y": 0.42,
+          "energy": 220.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "fill": {
+          "location": [
+            3.0,
+            -4.2,
+            -1.6
+          ],
+          "shape": "DISK",
+          "size": 4.2,
+          "size_y": 4.2,
+          "energy": 35.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "rim": {
+          "location": [
+            2.0,
+            2.2,
+            3.4
+          ],
+          "shape": "RECTANGLE",
+          "size": 0.9,
+          "size_y": 2.4,
+          "energy": 85.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "lighting-key-strip",
+      "file": "experiments/lighting-key-strip.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "lighting",
+      "description": "Isolate elongated strip contribution on top of key (key + 220 W strip)",
+      "enabledLights": [
+        "key",
+        "strip"
+      ],
+      "worldStrength": 0.035,
+      "lightRig": {
+        "key": {
+          "location": [
+            -3.4,
+            -5.0,
+            4.0
+          ],
+          "shape": "RECTANGLE",
+          "size": 2.6,
+          "size_y": 1.5,
+          "energy": 850.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "strip": {
+          "location": [
+            2.6,
+            -3.8,
+            2.8
+          ],
+          "shape": "RECTANGLE",
+          "size": 3.6,
+          "size_y": 0.42,
+          "energy": 220.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "fill": {
+          "location": [
+            3.0,
+            -4.2,
+            -1.6
+          ],
+          "shape": "DISK",
+          "size": 4.2,
+          "size_y": 4.2,
+          "energy": 35.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "rim": {
+          "location": [
+            2.0,
+            2.2,
+            3.4
+          ],
+          "shape": "RECTANGLE",
+          "size": 0.9,
+          "size_y": 2.4,
+          "energy": 85.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "lighting-key-strip-fill",
+      "file": "experiments/lighting-key-strip-fill.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "lighting",
+      "description": "Selected rig without rim (key + strip + fill)",
+      "enabledLights": [
+        "key",
+        "strip",
+        "fill"
       ],
       "worldStrength": 0.035,
       "lightRig": {
@@ -1107,7 +1387,7 @@
       "resolution": 512,
       "samples": 16,
       "experiment": "lighting",
-      "description": "Selected studio rig: key + narrow horizontal strip + fill + rim, world 0.035",
+      "description": "Selected studio rig: key + narrow horizontal strip + fill + 85 W rim, world 0.035",
       "enabledLights": [
         "key",
         "strip",
@@ -1115,84 +1395,6 @@
         "rim"
       ],
       "worldStrength": 0.035,
-      "lightRig": {
-        "key": {
-          "location": [
-            -3.4,
-            -5.0,
-            4.0
-          ],
-          "shape": "RECTANGLE",
-          "size": 2.6,
-          "size_y": 1.5,
-          "energy": 850.0,
-          "color": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "strip": {
-          "location": [
-            2.6,
-            -3.8,
-            2.8
-          ],
-          "shape": "RECTANGLE",
-          "size": 3.6,
-          "size_y": 0.42,
-          "energy": 220.0,
-          "color": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "fill": {
-          "location": [
-            3.0,
-            -4.2,
-            -1.6
-          ],
-          "shape": "DISK",
-          "size": 4.2,
-          "size_y": 4.2,
-          "energy": 35.0,
-          "color": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "rim": {
-          "location": [
-            2.0,
-            2.2,
-            3.4
-          ],
-          "shape": "RECTANGLE",
-          "size": 0.9,
-          "size_y": 2.4,
-          "energy": 85.0,
-          "color": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        }
-      }
-    },
-    {
-      "name": "lighting-environment-only",
-      "file": "experiments/lighting-environment-only.png",
-      "family": "blue",
-      "stage": "experiments",
-      "resolution": 512,
-      "samples": 16,
-      "experiment": "lighting",
-      "description": "Neutral environment only, no area lights",
-      "enabledLights": [],
-      "worldStrength": 0.5,
       "lightRig": {
         "key": {
           "location": [
@@ -1501,29 +1703,29 @@
       }
     },
     {
-      "name": "mat-coat-020",
-      "file": "experiments/mat-coat-020.png",
+      "name": "mat-coat-weight-020",
+      "file": "experiments/mat-coat-weight-020.png",
       "family": "blue",
       "stage": "experiments",
       "resolution": 512,
       "samples": 16,
       "experiment": "material",
-      "description": "Coat 0.20",
+      "description": "Coat weight 0.20 at fixed coat roughness 0.05",
       "familyColor": "blue",
       "overrides": {
         "coat": 0.2,
-        "coat_roughness": 0.09
+        "coat_roughness": 0.05
       }
     },
     {
-      "name": "mat-coat-035",
-      "file": "experiments/mat-coat-035.png",
+      "name": "mat-coat-weight-035",
+      "file": "experiments/mat-coat-weight-035.png",
       "family": "blue",
       "stage": "experiments",
       "resolution": 512,
       "samples": 16,
       "experiment": "material",
-      "description": "Coat 0.35",
+      "description": "Coat weight 0.35 at fixed coat roughness 0.05",
       "familyColor": "blue",
       "overrides": {
         "coat": 0.35,
@@ -1531,18 +1733,63 @@
       }
     },
     {
-      "name": "mat-coat-050",
-      "file": "experiments/mat-coat-050.png",
+      "name": "mat-coat-weight-050",
+      "file": "experiments/mat-coat-weight-050.png",
       "family": "blue",
       "stage": "experiments",
       "resolution": 512,
       "samples": 16,
       "experiment": "material",
-      "description": "Coat 0.50",
+      "description": "Coat weight 0.50 at fixed coat roughness 0.05",
       "familyColor": "blue",
       "overrides": {
         "coat": 0.5,
+        "coat_roughness": 0.05
+      }
+    },
+    {
+      "name": "mat-coat-roughness-003",
+      "file": "experiments/mat-coat-roughness-003.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Coat roughness 0.03 at fixed coat weight 0.30",
+      "familyColor": "blue",
+      "overrides": {
+        "coat": 0.3,
         "coat_roughness": 0.03
+      }
+    },
+    {
+      "name": "mat-coat-roughness-010",
+      "file": "experiments/mat-coat-roughness-010.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Coat roughness 0.10 at fixed coat weight 0.30",
+      "familyColor": "blue",
+      "overrides": {
+        "coat": 0.3,
+        "coat_roughness": 0.1
+      }
+    },
+    {
+      "name": "mat-coat-roughness-020",
+      "file": "experiments/mat-coat-roughness-020.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Coat roughness 0.20 at fixed coat weight 0.30",
+      "familyColor": "blue",
+      "overrides": {
+        "coat": 0.3,
+        "coat_roughness": 0.2
       }
     },
     {
@@ -1627,6 +1874,90 @@
       "familyColor": "purple",
       "overrides": {
         "subsurface": 0.24
+      }
+    },
+    {
+      "name": "mat-ior-145",
+      "file": "experiments/mat-ior-145.png",
+      "family": "green",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Green IOR 1.45",
+      "familyColor": "green",
+      "overrides": {
+        "ior": 1.45
+      }
+    },
+    {
+      "name": "mat-ior-152",
+      "file": "experiments/mat-ior-152.png",
+      "family": "green",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Green IOR 1.52",
+      "familyColor": "green",
+      "overrides": {
+        "ior": 1.52
+      }
+    },
+    {
+      "name": "mat-ior-160",
+      "file": "experiments/mat-ior-160.png",
+      "family": "green",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Green IOR 1.60",
+      "familyColor": "green",
+      "overrides": {
+        "ior": 1.6
+      }
+    },
+    {
+      "name": "mat-specular-025",
+      "file": "experiments/mat-specular-025.png",
+      "family": "red",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Red specular IOR level 0.25",
+      "familyColor": "red",
+      "overrides": {
+        "specular": 0.25
+      }
+    },
+    {
+      "name": "mat-specular-045",
+      "file": "experiments/mat-specular-045.png",
+      "family": "red",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Red specular IOR level 0.45 (selected)",
+      "familyColor": "red",
+      "overrides": {
+        "specular": 0.45
+      }
+    },
+    {
+      "name": "mat-specular-070",
+      "file": "experiments/mat-specular-070.png",
+      "family": "red",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Red specular IOR level 0.70",
+      "familyColor": "red",
+      "overrides": {
+        "specular": 0.7
       }
     },
     {
@@ -1807,7 +2138,8 @@
       "description": "Legacy planar Generated mapping with cream white",
       "stripeMapping": "planar",
       "stripeWhite": "#FFF4D9",
-      "orientation": "horizontal"
+      "orientation": "horizontal",
+      "stripeInclination": 0.0
     },
     {
       "name": "stripe-attr-cream-blue-h",
@@ -1820,7 +2152,22 @@
       "description": "Geometry-aware attributes with legacy cream white",
       "stripeMapping": "attribute",
       "stripeWhite": "#FFF4D9",
-      "orientation": "horizontal"
+      "orientation": "horizontal",
+      "stripeInclination": 0.0
+    },
+    {
+      "name": "stripe-attr-inclined-blue-h",
+      "file": "experiments/stripe-attr-inclined-blue-h.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "stripe-construction",
+      "description": "Geometry-aware mapping with controlled 0.06 inclination along the meridian",
+      "stripeMapping": "attribute",
+      "stripeWhite": "#F5F6FA",
+      "orientation": "horizontal",
+      "stripeInclination": 0.06
     },
     {
       "name": "stripe-attr-neutral-blue-h",
@@ -1833,7 +2180,8 @@
       "description": "Selected: geometry-aware attributes + neutral white",
       "stripeMapping": "attribute",
       "stripeWhite": "#F5F6FA",
-      "orientation": "horizontal"
+      "orientation": "horizontal",
+      "stripeInclination": 0.0
     },
     {
       "name": "stripe-attr-neutral-red-v",
@@ -1846,7 +2194,8 @@
       "description": "Selected red longitudinal mapping + neutral white",
       "stripeMapping": "attribute",
       "stripeWhite": "#F5F6FA",
-      "orientation": "vertical"
+      "orientation": "vertical",
+      "stripeInclination": 0.0
     },
     {
       "name": "stripe-planar-cream-red-v",
@@ -1859,7 +2208,8 @@
       "description": "Legacy planar Generated mapping on red vertical",
       "stripeMapping": "planar",
       "stripeWhite": "#FFF4D9",
-      "orientation": "vertical"
+      "orientation": "vertical",
+      "stripeInclination": 0.0
     },
     {
       "name": "stripe-attr-neutral-purple-h",
@@ -1872,50 +2222,8 @@
       "description": "Selected purple horizontal mapping",
       "stripeMapping": "attribute",
       "stripeWhite": "#F5F6FA",
-      "orientation": "horizontal"
-    },
-    {
-      "name": "blue-diagnostic-beauty",
-      "file": "diagnostics/blue-beauty.png",
-      "family": "blue",
-      "stage": "diagnostics",
-      "resolution": 512,
-      "passes": [
-        "DiffuseColor",
-        "DiffuseDirect",
-        "DiffuseIndirect",
-        "GlossyDirect",
-        "GlossyIndirect",
-        "Transmission",
-        "AmbientOcclusion",
-        "Normal"
-      ]
-    },
-    {
-      "name": "blue-diagnostic-passes",
-      "file": "diagnostics/blue-diagnostic.exr",
-      "family": "blue",
-      "stage": "diagnostics",
-      "resolution": 512,
-      "passes": [
-        "DiffuseColor",
-        "DiffuseDirect",
-        "DiffuseIndirect",
-        "GlossyDirect",
-        "GlossyIndirect",
-        "Transmission",
-        "AmbientOcclusion",
-        "Normal"
-      ],
-      "note": "Multilayer EXR containing view-layer diagnostic passes."
-    },
-    {
-      "name": "stripe-mask",
-      "file": "diagnostics/stripe-mask.png",
-      "family": "blue",
-      "stage": "diagnostics",
-      "resolution": 512,
-      "note": "Emission mask from stripe_h attribute"
+      "orientation": "horizontal",
+      "stripeInclination": 0.0
     }
   ]
 }

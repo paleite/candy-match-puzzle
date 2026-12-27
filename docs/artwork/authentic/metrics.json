@@ -1,5 +1,6 @@
 {
   "definition": {
+    "baselineDirectory": "docs/artwork/refinement/candidates (previous production baseline)",
     "coverageAlpha02": "fraction of pixels with alpha > 0.02 at 256x256",
     "occupiedAreaSumAlphaNorm": "sum(alpha)/255 normalized by 256x256 canvas",
     "aspect": "alpha bbox width / height",
@@ -25,7 +26,10 @@
         0.8015,
         0.8097
       ],
-      "neutralWhiteBlueRedRatio": 0.8228
+      "neutralWhiteBlueRedRatio": 0.8228,
+      "highlightAreaFraction": 0.0175,
+      "highlightPrincipalAngleDeg": 0.79,
+      "highlightElongation": 3.874
     },
     "orange-normal": {
       "coverageAlpha02": 0.2593,
@@ -45,7 +49,10 @@
         0.8351,
         0.7731
       ],
-      "neutralWhiteBlueRedRatio": 0.783
+      "neutralWhiteBlueRedRatio": 0.783,
+      "highlightAreaFraction": 0.0194,
+      "highlightPrincipalAngleDeg": 79.51,
+      "highlightElongation": 2.488
     },
     "yellow-normal": {
       "coverageAlpha02": 0.3977,
@@ -65,7 +72,10 @@
         0.9386,
         0.7885
       ],
-      "neutralWhiteBlueRedRatio": 0.7986
+      "neutralWhiteBlueRedRatio": 0.7986,
+      "highlightAreaFraction": 0.717,
+      "highlightPrincipalAngleDeg": 90.54,
+      "highlightElongation": 1.291
     },
     "green-normal": {
       "coverageAlpha02": 0.5972,
@@ -85,7 +95,10 @@
         0.9843,
         0.8698
       ],
-      "neutralWhiteBlueRedRatio": 0.9893
+      "neutralWhiteBlueRedRatio": 0.9893,
+      "highlightAreaFraction": 0.2338,
+      "highlightPrincipalAngleDeg": 42.88,
+      "highlightElongation": 1.99
     },
     "blue-normal": {
       "coverageAlpha02": 0.5166,
@@ -105,7 +118,10 @@
         0.8594,
         0.9801
       ],
-      "neutralWhiteBlueRedRatio": 1.2483
+      "neutralWhiteBlueRedRatio": 1.2483,
+      "highlightAreaFraction": 0.0204,
+      "highlightPrincipalAngleDeg": 154.37,
+      "highlightElongation": 5.746
     },
     "purple-normal": {
       "coverageAlpha02": 0.4676,
@@ -125,7 +141,10 @@
         0.8261,
         0.9618
       ],
-      "neutralWhiteBlueRedRatio": 1.0692
+      "neutralWhiteBlueRedRatio": 1.0692,
+      "highlightAreaFraction": 0.0185,
+      "highlightPrincipalAngleDeg": 153.64,
+      "highlightElongation": 2.457
     },
     "red-horizontal": {
       "coverageAlpha02": 0.3083,
@@ -145,7 +164,10 @@
         0.9026,
         0.8073
       ],
-      "neutralWhiteBlueRedRatio": 0.8632
+      "neutralWhiteBlueRedRatio": 0.8632,
+      "highlightAreaFraction": 0.382,
+      "highlightPrincipalAngleDeg": 49.39,
+      "highlightElongation": 1.78
     },
     "orange-horizontal": {
       "coverageAlpha02": 0.2594,
@@ -165,7 +187,10 @@
         0.8909,
         0.7915
       ],
-      "neutralWhiteBlueRedRatio": 0.8485
+      "neutralWhiteBlueRedRatio": 0.8485,
+      "highlightAreaFraction": 0.365,
+      "highlightPrincipalAngleDeg": 91.6,
+      "highlightElongation": 1.179
     },
     "yellow-horizontal": {
       "coverageAlpha02": 0.3977,
@@ -185,7 +210,10 @@
         0.8891,
         0.7929
       ],
-      "neutralWhiteBlueRedRatio": 0.8586
+      "neutralWhiteBlueRedRatio": 0.8586,
+      "highlightAreaFraction": 0.7717,
+      "highlightPrincipalAngleDeg": 92.55,
+      "highlightElongation": 1.283
     },
     "green-horizontal": {
       "coverageAlpha02": 0.5972,
@@ -205,7 +233,10 @@
         0.8921,
         0.7978
       ],
-      "neutralWhiteBlueRedRatio": 0.8609
+      "neutralWhiteBlueRedRatio": 0.8609,
+      "highlightAreaFraction": 0.5063,
+      "highlightPrincipalAngleDeg": 57.65,
+      "highlightElongation": 1.149
     },
     "blue-horizontal": {
       "coverageAlpha02": 0.5166,
@@ -225,7 +256,10 @@
         0.8664,
         0.7814
       ],
-      "neutralWhiteBlueRedRatio": 0.8751
+      "neutralWhiteBlueRedRatio": 0.8751,
+      "highlightAreaFraction": 0.2964,
+      "highlightPrincipalAngleDeg": 174.69,
+      "highlightElongation": 1.534
     },
     "purple-horizontal": {
       "coverageAlpha02": 0.4676,
@@ -245,7 +279,10 @@
         0.8995,
         0.8089
       ],
-      "neutralWhiteBlueRedRatio": 0.8696
+      "neutralWhiteBlueRedRatio": 0.8696,
+      "highlightAreaFraction": 0.3771,
+      "highlightPrincipalAngleDeg": 3.0,
+      "highlightElongation": 1.147
     },
     "red-vertical": {
       "coverageAlpha02": 0.3083,
@@ -265,7 +302,10 @@
         0.9066,
         0.8116
       ],
-      "neutralWhiteBlueRedRatio": 0.8662
+      "neutralWhiteBlueRedRatio": 0.8662,
+      "highlightAreaFraction": 0.4527,
+      "highlightPrincipalAngleDeg": 55.97,
+      "highlightElongation": 1.815
     },
     "orange-vertical": {
       "coverageAlpha02": 0.2594,
@@ -285,7 +325,10 @@
         0.8996,
         0.7974
       ],
-      "neutralWhiteBlueRedRatio": 0.8441
+      "neutralWhiteBlueRedRatio": 0.8441,
+      "highlightAreaFraction": 0.4727,
+      "highlightPrincipalAngleDeg": 88.87,
+      "highlightElongation": 1.382
     },
     "yellow-vertical": {
       "coverageAlpha02": 0.3977,
@@ -305,7 +348,10 @@
         0.9029,
         0.804
       ],
-      "neutralWhiteBlueRedRatio": 0.8574
+      "neutralWhiteBlueRedRatio": 0.8574,
+      "highlightAreaFraction": 0.7729,
+      "highlightPrincipalAngleDeg": 90.4,
+      "highlightElongation": 1.275
     },
     "green-vertical": {
       "coverageAlpha02": 0.5972,
@@ -325,7 +371,10 @@
         0.9026,
         0.8058
       ],
-      "neutralWhiteBlueRedRatio": 0.8617
+      "neutralWhiteBlueRedRatio": 0.8617,
+      "highlightAreaFraction": 0.5287,
+      "highlightPrincipalAngleDeg": 77.44,
+      "highlightElongation": 1.178
     },
     "blue-vertical": {
       "coverageAlpha02": 0.5166,
@@ -345,7 +394,10 @@
         0.8841,
         0.7911
       ],
-      "neutralWhiteBlueRedRatio": 0.8635
+      "neutralWhiteBlueRedRatio": 0.8635,
+      "highlightAreaFraction": 0.3773,
+      "highlightPrincipalAngleDeg": 2.26,
+      "highlightElongation": 1.341
     },
     "purple-vertical": {
       "coverageAlpha02": 0.4676,
@@ -365,7 +417,10 @@
         0.8963,
         0.8021
       ],
-      "neutralWhiteBlueRedRatio": 0.8671
+      "neutralWhiteBlueRedRatio": 0.8671,
+      "highlightAreaFraction": 0.4514,
+      "highlightPrincipalAngleDeg": 10.21,
+      "highlightElongation": 1.049
     },
     "red-wrapped": {
       "coverageAlpha02": 0.4788,
@@ -385,7 +440,10 @@
         0.8854,
         0.7965
       ],
-      "neutralWhiteBlueRedRatio": 0.8437
+      "neutralWhiteBlueRedRatio": 0.8437,
+      "highlightAreaFraction": 0.068,
+      "highlightPrincipalAngleDeg": 176.1,
+      "highlightElongation": 1.391
     },
     "orange-wrapped": {
       "coverageAlpha02": 0.4788,
@@ -405,7 +463,10 @@
         0.8914,
         0.7964
       ],
-      "neutralWhiteBlueRedRatio": 0.8424
+      "neutralWhiteBlueRedRatio": 0.8424,
+      "highlightAreaFraction": 0.075,
+      "highlightPrincipalAngleDeg": 176.32,
+      "highlightElongation": 1.442
     },
     "yellow-wrapped": {
       "coverageAlpha02": 0.4788,
@@ -425,7 +486,10 @@
         0.9046,
         0.8012
       ],
-      "neutralWhiteBlueRedRatio": 0.8471
+      "neutralWhiteBlueRedRatio": 0.8471,
+      "highlightAreaFraction": 0.6144,
+      "highlightPrincipalAngleDeg": 178.78,
+      "highlightElongation": 1.286
     },
     "green-wrapped": {
       "coverageAlpha02": 0.4788,
@@ -445,7 +509,10 @@
         0.9142,
         0.8082
       ],
-      "neutralWhiteBlueRedRatio": 0.8631
+      "neutralWhiteBlueRedRatio": 0.8631,
+      "highlightAreaFraction": 0.1845,
+      "highlightPrincipalAngleDeg": 3.28,
+      "highlightElongation": 1.404
     },
     "blue-wrapped": {
       "coverageAlpha02": 0.4788,
@@ -465,7 +532,10 @@
         0.8765,
         0.829
       ],
-      "neutralWhiteBlueRedRatio": 0.9336
+      "neutralWhiteBlueRedRatio": 0.9336,
+      "highlightAreaFraction": 0.0668,
+      "highlightPrincipalAngleDeg": 170.4,
+      "highlightElongation": 1.447
     },
     "purple-wrapped": {
       "coverageAlpha02": 0.4788,
@@ -485,7 +555,10 @@
         0.8754,
         0.8141
       ],
-      "neutralWhiteBlueRedRatio": 0.8785
+      "neutralWhiteBlueRedRatio": 0.8785,
+      "highlightAreaFraction": 0.0692,
+      "highlightPrincipalAngleDeg": 175.19,
+      "highlightElongation": 1.398
     },
     "red-fish": {
       "coverageAlpha02": 0.3587,
@@ -505,7 +578,10 @@
         0.9085,
         0.8822
       ],
-      "neutralWhiteBlueRedRatio": 0.9525
+      "neutralWhiteBlueRedRatio": 0.9525,
+      "highlightAreaFraction": 0.028,
+      "highlightPrincipalAngleDeg": 5.54,
+      "highlightElongation": 3.298
     },
     "orange-fish": {
       "coverageAlpha02": 0.3587,
@@ -525,7 +601,10 @@
         0.8991,
         0.8644
       ],
-      "neutralWhiteBlueRedRatio": 0.9288
+      "neutralWhiteBlueRedRatio": 0.9288,
+      "highlightAreaFraction": 0.0391,
+      "highlightPrincipalAngleDeg": 3.04,
+      "highlightElongation": 2.958
     },
     "yellow-fish": {
       "coverageAlpha02": 0.3587,
@@ -545,7 +624,10 @@
         0.9164,
         0.8799
       ],
-      "neutralWhiteBlueRedRatio": 0.9509
+      "neutralWhiteBlueRedRatio": 0.9509,
+      "highlightAreaFraction": 0.6436,
+      "highlightPrincipalAngleDeg": 171.32,
+      "highlightElongation": 1.854
     },
     "green-fish": {
       "coverageAlpha02": 0.3587,
@@ -565,7 +647,10 @@
         0.9225,
         0.892
       ],
-      "neutralWhiteBlueRedRatio": 0.9649
+      "neutralWhiteBlueRedRatio": 0.9649,
+      "highlightAreaFraction": 0.178,
+      "highlightPrincipalAngleDeg": 7.0,
+      "highlightElongation": 2.214
     },
     "blue-fish": {
       "coverageAlpha02": 0.3587,
@@ -585,7 +670,10 @@
         0.9139,
         0.9026
       ],
-      "neutralWhiteBlueRedRatio": 0.9903
+      "neutralWhiteBlueRedRatio": 0.9903,
+      "highlightAreaFraction": 0.0326,
+      "highlightPrincipalAngleDeg": 4.15,
+      "highlightElongation": 3.069
     },
     "purple-fish": {
       "coverageAlpha02": 0.3587,
@@ -605,7 +693,10 @@
         0.9183,
         0.8967
       ],
-      "neutralWhiteBlueRedRatio": 0.9683
+      "neutralWhiteBlueRedRatio": 0.9683,
+      "highlightAreaFraction": 0.0295,
+      "highlightPrincipalAngleDeg": 4.91,
+      "highlightElongation": 3.201
     },
     "color-bomb": {
       "coverageAlpha02": 0.472,
@@ -625,7 +716,10 @@
         0.8842,
         0.8242
       ],
-      "neutralWhiteBlueRedRatio": 0.9003
+      "neutralWhiteBlueRedRatio": 0.9003,
+      "highlightAreaFraction": 0.0876,
+      "highlightPrincipalAngleDeg": 22.0,
+      "highlightElongation": 1.245
     }
   },
   "candidates": {
@@ -647,7 +741,10 @@
         0.8424,
         0.8413
       ],
-      "neutralWhiteBlueRedRatio": 0.8487
+      "neutralWhiteBlueRedRatio": 0.8487,
+      "highlightAreaFraction": 0.0228,
+      "highlightPrincipalAngleDeg": 22.84,
+      "highlightElongation": 2.971
     },
     "orange-normal": {
       "coverageAlpha02": 0.2583,
@@ -667,7 +764,10 @@
         0.8646,
         0.8154
       ],
-      "neutralWhiteBlueRedRatio": 0.823
+      "neutralWhiteBlueRedRatio": 0.823,
+      "highlightAreaFraction": 0.03,
+      "highlightPrincipalAngleDeg": 96.14,
+      "highlightElongation": 1.789
     },
     "yellow-normal": {
       "coverageAlpha02": 0.3966,
@@ -687,7 +787,10 @@
         0.9664,
         0.8543
       ],
-      "neutralWhiteBlueRedRatio": 0.8613
+      "neutralWhiteBlueRedRatio": 0.8613,
+      "highlightAreaFraction": 0.6736,
+      "highlightPrincipalAngleDeg": 113.45,
+      "highlightElongation": 1.16
     },
     "green-normal": {
       "coverageAlpha02": 0.5958,
@@ -707,7 +810,10 @@
         0.9891,
         0.8863
       ],
-      "neutralWhiteBlueRedRatio": 0.9964
+      "neutralWhiteBlueRedRatio": 0.9964,
+      "highlightAreaFraction": 0.1699,
+      "highlightPrincipalAngleDeg": 177.9,
+      "highlightElongation": 2.057
     },
     "blue-normal": {
       "coverageAlpha02": 0.5146,
@@ -718,16 +824,19 @@
       "visualCentroidX": 127.5,
       "visualCentroidY": 126.39,
       "luminanceP05": 0.0116,
-      "luminanceP50": 0.1965,
+      "luminanceP50": 0.1967,
       "luminanceP95": 0.2945,
       "midtoneOklchChroma": 0.1751,
       "midtoneOklchLightness": 0.5978,
       "neutralWhiteRGB": [
-        0.8349,
-        0.8689,
-        0.9929
+        0.8347,
+        0.8688,
+        0.993
       ],
-      "neutralWhiteBlueRedRatio": 1.1892
+      "neutralWhiteBlueRedRatio": 1.1896,
+      "highlightAreaFraction": 0.0235,
+      "highlightPrincipalAngleDeg": 138.6,
+      "highlightElongation": 1.793
     },
     "purple-normal": {
       "coverageAlpha02": 0.4661,
@@ -747,7 +856,10 @@
         0.8577,
         0.9917
       ],
-      "neutralWhiteBlueRedRatio": 1.0737
+      "neutralWhiteBlueRedRatio": 1.0737,
+      "highlightAreaFraction": 0.0173,
+      "highlightPrincipalAngleDeg": 163.87,
+      "highlightElongation": 1.675
     },
     "red-horizontal": {
       "coverageAlpha02": 0.3082,
@@ -767,7 +879,10 @@
         0.9216,
         0.9339
       ],
-      "neutralWhiteBlueRedRatio": 1.0145
+      "neutralWhiteBlueRedRatio": 1.0145,
+      "highlightAreaFraction": 0.3495,
+      "highlightPrincipalAngleDeg": 31.35,
+      "highlightElongation": 1.504
     },
     "orange-horizontal": {
       "coverageAlpha02": 0.2583,
@@ -787,7 +902,10 @@
         0.9081,
         0.9176
       ],
-      "neutralWhiteBlueRedRatio": 1.0038
+      "neutralWhiteBlueRedRatio": 1.0038,
+      "highlightAreaFraction": 0.3648,
+      "highlightPrincipalAngleDeg": 108.97,
+      "highlightElongation": 1.146
     },
     "yellow-horizontal": {
       "coverageAlpha02": 0.3966,
@@ -807,7 +925,10 @@
         0.8912,
         0.9028
       ],
-      "neutralWhiteBlueRedRatio": 1.0181
+      "neutralWhiteBlueRedRatio": 1.0181,
+      "highlightAreaFraction": 0.7231,
+      "highlightPrincipalAngleDeg": 106.8,
+      "highlightElongation": 1.187
     },
     "green-horizontal": {
       "coverageAlpha02": 0.5958,
@@ -827,7 +948,10 @@
         0.9032,
         0.9158
       ],
-      "neutralWhiteBlueRedRatio": 1.0185
+      "neutralWhiteBlueRedRatio": 1.0185,
+      "highlightAreaFraction": 0.4135,
+      "highlightPrincipalAngleDeg": 130.39,
+      "highlightElongation": 1.083
     },
     "blue-horizontal": {
       "coverageAlpha02": 0.5146,
@@ -843,11 +967,14 @@
       "midtoneOklchChroma": 0.1564,
       "midtoneOklchLightness": 0.5703,
       "neutralWhiteRGB": [
-        0.9257,
+        0.9258,
         0.9306,
         0.9453
       ],
-      "neutralWhiteBlueRedRatio": 1.0211
+      "neutralWhiteBlueRedRatio": 1.0211,
+      "highlightAreaFraction": 0.3249,
+      "highlightPrincipalAngleDeg": 171.75,
+      "highlightElongation": 1.375
     },
     "purple-horizontal": {
       "coverageAlpha02": 0.4661,
@@ -867,7 +994,10 @@
         0.9173,
         0.9249
       ],
-      "neutralWhiteBlueRedRatio": 1.0155
+      "neutralWhiteBlueRedRatio": 1.0155,
+      "highlightAreaFraction": 0.3737,
+      "highlightPrincipalAngleDeg": 172.02,
+      "highlightElongation": 1.175
     },
     "red-vertical": {
       "coverageAlpha02": 0.3082,
@@ -887,7 +1017,10 @@
         0.9251,
         0.937
       ],
-      "neutralWhiteBlueRedRatio": 1.0146
+      "neutralWhiteBlueRedRatio": 1.0146,
+      "highlightAreaFraction": 0.3415,
+      "highlightPrincipalAngleDeg": 48.42,
+      "highlightElongation": 1.633
     },
     "orange-vertical": {
       "coverageAlpha02": 0.2583,
@@ -907,7 +1040,10 @@
         0.9177,
         0.9295
       ],
-      "neutralWhiteBlueRedRatio": 1.0109
+      "neutralWhiteBlueRedRatio": 1.0109,
+      "highlightAreaFraction": 0.4326,
+      "highlightPrincipalAngleDeg": 94.23,
+      "highlightElongation": 1.171
     },
     "yellow-vertical": {
       "coverageAlpha02": 0.3966,
@@ -927,7 +1063,10 @@
         0.8985,
         0.9131
       ],
-      "neutralWhiteBlueRedRatio": 1.022
+      "neutralWhiteBlueRedRatio": 1.022,
+      "highlightAreaFraction": 0.713,
+      "highlightPrincipalAngleDeg": 105.9,
+      "highlightElongation": 1.17
     },
     "green-vertical": {
       "coverageAlpha02": 0.5958,
@@ -947,7 +1086,10 @@
         0.9299,
         0.9447
       ],
-      "neutralWhiteBlueRedRatio": 1.0184
+      "neutralWhiteBlueRedRatio": 1.0184,
+      "highlightAreaFraction": 0.4053,
+      "highlightPrincipalAngleDeg": 91.83,
+      "highlightElongation": 1.134
     },
     "blue-vertical": {
       "coverageAlpha02": 0.5146,
@@ -961,13 +1103,16 @@
       "luminanceP50": 0.2493,
       "luminanceP95": 0.9223,
       "midtoneOklchChroma": 0.1634,
-      "midtoneOklchLightness": 0.5928,
+      "midtoneOklchLightness": 0.5929,
       "neutralWhiteRGB": [
         0.9262,
         0.9321,
         0.9509
       ],
-      "neutralWhiteBlueRedRatio": 1.0267
+      "neutralWhiteBlueRedRatio": 1.0266,
+      "highlightAreaFraction": 0.291,
+      "highlightPrincipalAngleDeg": 175.76,
+      "highlightElongation": 1.577
     },
     "purple-vertical": {
       "coverageAlpha02": 0.4661,
@@ -987,7 +1132,10 @@
         0.9191,
         0.9274
       ],
-      "neutralWhiteBlueRedRatio": 1.0155
+      "neutralWhiteBlueRedRatio": 1.0155,
+      "highlightAreaFraction": 0.3716,
+      "highlightPrincipalAngleDeg": 159.32,
+      "highlightElongation": 1.065
     },
     "red-wrapped": {
       "coverageAlpha02": 0.4689,
@@ -1007,7 +1155,10 @@
         0.8966,
         0.897
       ],
-      "neutralWhiteBlueRedRatio": 0.9028
+      "neutralWhiteBlueRedRatio": 0.9028,
+      "highlightAreaFraction": 0.0123,
+      "highlightPrincipalAngleDeg": 167.93,
+      "highlightElongation": 2.231
     },
     "orange-wrapped": {
       "coverageAlpha02": 0.4689,
@@ -1027,7 +1178,10 @@
         0.9245,
         0.8959
       ],
-      "neutralWhiteBlueRedRatio": 0.9015
+      "neutralWhiteBlueRedRatio": 0.9015,
+      "highlightAreaFraction": 0.0207,
+      "highlightPrincipalAngleDeg": 173.74,
+      "highlightElongation": 2.36
     },
     "yellow-wrapped": {
       "coverageAlpha02": 0.4689,
@@ -1047,7 +1201,10 @@
         0.9787,
         0.914
       ],
-      "neutralWhiteBlueRedRatio": 0.9191
+      "neutralWhiteBlueRedRatio": 0.9191,
+      "highlightAreaFraction": 0.6721,
+      "highlightPrincipalAngleDeg": 178.48,
+      "highlightElongation": 2.011
     },
     "green-wrapped": {
       "coverageAlpha02": 0.4689,
@@ -1067,7 +1224,10 @@
         0.9915,
         0.9404
       ],
-      "neutralWhiteBlueRedRatio": 1.003
+      "neutralWhiteBlueRedRatio": 1.003,
+      "highlightAreaFraction": 0.0856,
+      "highlightPrincipalAngleDeg": 175.4,
+      "highlightElongation": 2.0
     },
     "blue-wrapped": {
       "coverageAlpha02": 0.4689,
@@ -1081,13 +1241,16 @@
       "luminanceP50": 0.1954,
       "luminanceP95": 0.2852,
       "midtoneOklchChroma": 0.1801,
-      "midtoneOklchLightness": 0.5904,
+      "midtoneOklchLightness": 0.5906,
       "neutralWhiteRGB": [
-        0.8715,
-        0.8891,
+        0.8721,
+        0.8896,
         0.9904
       ],
-      "neutralWhiteBlueRedRatio": 1.1364
+      "neutralWhiteBlueRedRatio": 1.1357,
+      "highlightAreaFraction": 0.0182,
+      "highlightPrincipalAngleDeg": 162.23,
+      "highlightElongation": 2.298
     },
     "purple-wrapped": {
       "coverageAlpha02": 0.4689,
@@ -1107,7 +1270,10 @@
         0.9336,
         0.9949
       ],
-      "neutralWhiteBlueRedRatio": 1.0396
+      "neutralWhiteBlueRedRatio": 1.0396,
+      "highlightAreaFraction": 0.0147,
+      "highlightPrincipalAngleDeg": 165.44,
+      "highlightElongation": 2.082
     },
     "red-fish": {
       "coverageAlpha02": 0.3557,
@@ -1127,7 +1293,10 @@
         0.8786,
         0.8615
       ],
-      "neutralWhiteBlueRedRatio": 0.8946
+      "neutralWhiteBlueRedRatio": 0.8946,
+      "highlightAreaFraction": 0.0305,
+      "highlightPrincipalAngleDeg": 2.91,
+      "highlightElongation": 4.768
     },
     "orange-fish": {
       "coverageAlpha02": 0.3557,
@@ -1147,7 +1316,10 @@
         0.8878,
         0.8447
       ],
-      "neutralWhiteBlueRedRatio": 0.8744
+      "neutralWhiteBlueRedRatio": 0.8744,
+      "highlightAreaFraction": 0.0384,
+      "highlightPrincipalAngleDeg": 1.6,
+      "highlightElongation": 4.192
     },
     "yellow-fish": {
       "coverageAlpha02": 0.3557,
@@ -1167,7 +1339,10 @@
         0.9453,
         0.8584
       ],
-      "neutralWhiteBlueRedRatio": 0.8906
+      "neutralWhiteBlueRedRatio": 0.8906,
+      "highlightAreaFraction": 0.7359,
+      "highlightPrincipalAngleDeg": 175.96,
+      "highlightElongation": 2.393
     },
     "green-fish": {
       "coverageAlpha02": 0.3557,
@@ -1187,7 +1362,10 @@
         0.9598,
         0.8899
       ],
-      "neutralWhiteBlueRedRatio": 0.9781
+      "neutralWhiteBlueRedRatio": 0.9781,
+      "highlightAreaFraction": 0.0815,
+      "highlightPrincipalAngleDeg": 1.96,
+      "highlightElongation": 3.309
     },
     "blue-fish": {
       "coverageAlpha02": 0.3557,
@@ -1207,7 +1385,10 @@
         0.8945,
         0.9462
       ],
-      "neutralWhiteBlueRedRatio": 1.0722
+      "neutralWhiteBlueRedRatio": 1.0722,
+      "highlightAreaFraction": 0.0302,
+      "highlightPrincipalAngleDeg": 2.98,
+      "highlightElongation": 4.741
     },
     "purple-fish": {
       "coverageAlpha02": 0.3557,
@@ -1227,7 +1408,10 @@
         0.9068,
         0.9252
       ],
-      "neutralWhiteBlueRedRatio": 0.9902
+      "neutralWhiteBlueRedRatio": 0.9902,
+      "highlightAreaFraction": 0.0292,
+      "highlightPrincipalAngleDeg": 3.14,
+      "highlightElongation": 4.744
     },
     "color-bomb": {
       "coverageAlpha02": 0.4708,
@@ -1247,7 +1431,10 @@
         0.893,
         0.8924
       ],
-      "neutralWhiteBlueRedRatio": 0.9857
+      "neutralWhiteBlueRedRatio": 0.9857,
+      "highlightAreaFraction": 0.0738,
+      "highlightPrincipalAngleDeg": 158.83,
+      "highlightElongation": 1.057
     }
   },
   "localReferenceRegular": {
@@ -1269,7 +1456,11 @@
         0.9773,
         0.8964
       ],
-      "neutralWhiteBlueRedRatio": 0.8975
+      "neutralWhiteBlueRedRatio": 0.8975,
+      "highlightAreaFraction": 0.0088,
+      "highlightPrincipalAngleDeg": 38.27,
+      "highlightElongation": 23.704,
+      "normalizedSilhouetteIoU": 0.7564
     },
     "orange": {
       "coverageAlpha02": 0.7777,
@@ -1289,7 +1480,11 @@
         0.9814,
         0.856
       ],
-      "neutralWhiteBlueRedRatio": 0.8579
+      "neutralWhiteBlueRedRatio": 0.8579,
+      "highlightAreaFraction": 0.0499,
+      "highlightPrincipalAngleDeg": 57.75,
+      "highlightElongation": 1.539,
+      "normalizedSilhouetteIoU": 0.9061
     },
     "yellow": {
       "coverageAlpha02": 0.7128,
@@ -1309,7 +1504,11 @@
         0.9961,
         0.8644
       ],
-      "neutralWhiteBlueRedRatio": 0.8644
+      "neutralWhiteBlueRedRatio": 0.8644,
+      "highlightAreaFraction": 0.7278,
+      "highlightPrincipalAngleDeg": 58.98,
+      "highlightElongation": 1.18,
+      "normalizedSilhouetteIoU": 0.8895
     },
     "green": {
       "coverageAlpha02": 0.9165,
@@ -1329,7 +1528,11 @@
         0.9974,
         0.9748
       ],
-      "neutralWhiteBlueRedRatio": 0.9933
+      "neutralWhiteBlueRedRatio": 0.9933,
+      "highlightAreaFraction": 0.2024,
+      "highlightPrincipalAngleDeg": 178.3,
+      "highlightElongation": 1.946,
+      "normalizedSilhouetteIoU": 0.9076
     },
     "blue": {
       "coverageAlpha02": 0.7212,
@@ -1349,7 +1552,11 @@
         0.9815,
         0.9917
       ],
-      "neutralWhiteBlueRedRatio": 1.1431
+      "neutralWhiteBlueRedRatio": 1.1431,
+      "highlightAreaFraction": 0.0216,
+      "highlightPrincipalAngleDeg": 15.54,
+      "highlightElongation": 2.654,
+      "normalizedSilhouetteIoU": 0.9331
     },
     "purple": {
       "coverageAlpha02": 0.7016,
@@ -1369,7 +1576,11 @@
         0.9313,
         0.9998
       ],
-      "neutralWhiteBlueRedRatio": 1.0005
+      "neutralWhiteBlueRedRatio": 1.0005,
+      "highlightAreaFraction": 0.0188,
+      "highlightPrincipalAngleDeg": 26.35,
+      "highlightElongation": 1.314,
+      "normalizedSilhouetteIoU": 0.8806
     }
   }
 }

@@ -12,6 +12,10 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
+# Previous production baseline (refinement pass candidates). Using this
+# directory rather than docs/artwork/source keeps before/after sheets
+# reproducible after the authentic candidates are adopted into source/.
+BASELINE = ROOT / 'docs/artwork/refinement/candidates'
 FAMILIES = ['red', 'orange', 'yellow', 'green', 'blue', 'purple']
 SIZE_COLUMNS = [256, 128, 64, 48, 32]
 BG = (24, 20, 36, 255)
@@ -106,6 +110,19 @@ def analyze_image(path: Path) -> dict:
     mid = opaque & (L > 0.25) & (L < 0.85)
     mid_chroma = float(np.median(C[mid])) if mid.any() else 0.0
     mid_L = float(np.median(L[mid])) if mid.any() else 0.0
+    # Highlight distribution: bright opaque pixels and their principal axis.
+    highlights = opaque & (lum > 0.55)
+    highlight_frac = float(highlights.sum() / max(opaque.sum(), 1))
+    highlight_angle = None
+    highlight_elongation = None
+    if highlights.sum() >= 8:
+        hy, hx = np.where(highlights)
+        mx, my = hx.mean(), hy.mean()
+        cov = np.cov(np.vstack([hx - mx, hy - my]))
+        eigvals, eigvecs = np.linalg.eigh(cov)
+        major = eigvecs[:, int(np.argmax(eigvals))]
+        highlight_angle = float(np.degrees(np.arctan2(major[1], major[0])) % 180.0)
+        highlight_elongation = float(np.sqrt(max(eigvals[-1], 1e-6) / max(eigvals[0], 1e-6)))
     # Neutral-white stripe pixels: bright, low-chroma pixels in opaque area.
     neutral = opaque & (arr[..., :3].max(axis=2) > 0.72) & (C < 0.055)
     if neutral.any():
@@ -130,11 +147,38 @@ def analyze_image(path: Path) -> dict:
         'midtoneOklchLightness': round(mid_L, 4),
         'neutralWhiteRGB': [round(v, 4) for v in white_rgb],
         'neutralWhiteBlueRedRatio': round(white_br, 4) if white_br is not None else None,
+        'highlightAreaFraction': round(highlight_frac, 4),
+        'highlightPrincipalAngleDeg': round(highlight_angle, 2) if highlight_angle is not None else None,
+        'highlightElongation': round(highlight_elongation, 3) if highlight_elongation is not None else None,
     }
 
 
+def _normalized_alpha(path: Path, size: int = 256) -> np.ndarray:
+    """Crop to alpha bbox and fit into a square canvas, preserving aspect."""
+    im = Image.open(path).convert('RGBA')
+    alpha = np.asarray(im, dtype=np.float32)[..., 3] / 255.0
+    ys, xs = np.where(alpha > 0.02)
+    if len(xs) == 0:
+        return np.zeros((size, size), dtype=np.float32)
+    crop = im.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
+    scale = min((size - 2) / crop.width, (size - 2) / crop.height)
+    nw = max(1, round(crop.width * scale))
+    nh = max(1, round(crop.height * scale))
+    crop = crop.resize((nw, nh), Image.Resampling.LANCZOS)
+    canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    canvas.alpha_composite(crop, ((size - nw) // 2, (size - nh) // 2))
+    return np.asarray(canvas, dtype=np.float32)[..., 3] / 255.0
+
+
+def silhouette_iou(a: Path, b: Path) -> float:
+    ma = _normalized_alpha(a) > 0.35
+    mb = _normalized_alpha(b) > 0.35
+    union = np.logical_or(ma, mb).sum()
+    return float(np.logical_and(ma, mb).sum() / union) if union else 0.0
+
+
 def write_metrics(out: Path, reference_dir: Path | None) -> dict:
-    base = ROOT / 'docs/artwork/source'
+    base = BASELINE
     cand = out / 'candidates'
     kinds = [('normal', 1), ('horizontal', 1), ('vertical', 1), ('wrapped', 1), ('fish', 1)]
     current = {}
@@ -152,6 +196,7 @@ def write_metrics(out: Path, reference_dir: Path | None) -> dict:
         candidates['color-bomb'] = analyze_image(cand / 'candy-color-bomb.png')
     metrics = {
         'definition': {
+            'baselineDirectory': 'docs/artwork/refinement/candidates (previous production baseline)',
             'coverageAlpha02': 'fraction of pixels with alpha > 0.02 at 256x256',
             'occupiedAreaSumAlphaNorm': 'sum(alpha)/255 normalized by 256x256 canvas',
             'aspect': 'alpha bbox width / height',
@@ -168,6 +213,11 @@ def write_metrics(out: Path, reference_dir: Path | None) -> dict:
             if p.exists():
                 ref[family] = analyze_image(p)
         metrics['localReferenceRegular'] = ref
+        for family in FAMILIES:
+            cand_path = cand / f'candy-{family}-normal.png'
+            ref_path = reference_dir / f'{family}.png'
+            if family in ref and cand_path.exists() and ref_path.exists():
+                ref[family]['normalizedSilhouetteIoU'] = round(silhouette_iou(cand_path, ref_path), 4)
     (out / 'metrics.json').write_text(json.dumps(metrics, indent=2) + '\n')
     return metrics
 
@@ -269,8 +319,8 @@ def _comparison_sheet(out: Path, filename: str, title: str, subtitle: str,
 
 
 def build_comparison_sheets(out: Path, reference_dir: Path | None,
-                           reference_out: Path | None) -> None:
-    base = ROOT / 'docs/artwork/source'
+                            reference_out: Path | None) -> None:
+    base = BASELINE
     cand = out / 'candidates'
     # Regular
     rows = [(f.title(), f'candy-{f}-normal.png') for f in FAMILIES]
@@ -351,7 +401,7 @@ def build_candidate_overview(out: Path) -> None:
 
 def build_readability_sheets(out: Path, reference_dir: Path | None,
                              reference_out: Path | None) -> None:
-    base = ROOT / 'docs/artwork/source'
+    base = BASELINE
     cand = out / 'candidates'
 
     def readability_regular(target_out: Path, filename: str, include_reference: bool = False) -> None:
@@ -404,7 +454,7 @@ def build_readability_sheets(out: Path, reference_dir: Path | None,
         reference_out.mkdir(parents=True, exist_ok=True)
         readability_regular(reference_out, 'readability-regular-reference.png', include_reference=True)
 
-    # All 31 assets at 64/48/32 px, current vs candidate.
+    # All 31 assets at 128/64/48/32 px, current vs candidate.
     assets = []
     for suffix in ('normal', 'horizontal', 'vertical', 'wrapped', 'fish'):
         for family in FAMILIES:
@@ -412,35 +462,75 @@ def build_readability_sheets(out: Path, reference_dir: Path | None,
     assets.append(('color bomb', 'candy-color-bomb.png'))
     margin = 32
     label_w = 150
-    sizes = [64, 48, 32]
-    box = 72
-    cols = len(sizes) * 2
-    width = margin * 2 + label_w + cols * (box + 4)
-    row_h = 74
+    sizes = [128, 64, 48, 32]
+    boxes = {128: 136, 64: 74, 48: 60, 32: 44}
+    gap = 10
+    group_w = {s: boxes[s] * 2 + 4 for s in sizes}
+    width = margin * 2 + label_w + sum(group_w.values()) + gap * (len(sizes) - 1)
+    row_h = 142
     height = 152 + len(assets) * row_h + 64
     canvas = Image.new('RGBA', (width, height), BG)
     draw = ImageDraw.Draw(canvas)
     draw_header(draw, width,
-                'Readability — all 31 candidate assets at 64 / 48 / 32 px',
-                'Each row: current (purple cards) and candidate (green cards) at 64, 48 and 32 pixels. '
+                'Readability — all 31 candidate assets at 128 / 64 / 48 / 32 px',
+                'Each row: current (purple cards) and candidate (green cards) at 128, 64, 48 and 32 pixels. '
                 'Same downsampling and display scale.')
     x = margin + label_w
     for s in sizes:
         draw.text((x + 2, 128), f'{s}px old / new', font=font(11, True), fill=INK)
-        x += 2 * (box + 4) + 8
+        x += group_w[s] + gap
     for i, (label, filename) in enumerate(assets):
         y = 152 + i * row_h
         draw.text((margin, y + row_h // 2 - 8), label, font=font(12, True), fill=INK)
         x = margin + label_w
         for s in sizes:
+            box = boxes[s]
             for j, root in enumerate([base, cand]):
                 bx = x + j * (box + 2)
                 draw.rounded_rectangle((bx, y, bx + box, y + row_h - 4), radius=8, fill=CARD, outline=CARD_LINE, width=1)
                 paste_exact(canvas, root / filename, bx + box // 2, y + (row_h - 4) // 2, s)
-            x += 2 * (box + 4) + 8
-    draw_footer(draw, width, height, 'Candidate directory: docs/artwork/authentic/candidates/. Existing runtime atlas remains unchanged pending acceptance.')
+            x += group_w[s] + gap
+    draw_footer(draw, width, height, 'Candidate directory: docs/artwork/authentic/candidates/. Selected candidates are adopted into docs/artwork/source/ and the runtime atlas.')
     canvas.convert('RGB').save(out / 'readability-all.png', optimize=True)
     print('[sheet] readability-all.png')
+
+
+def build_master_comparison_sheet(out: Path) -> None:
+    """1024px 1:1 comparison of regular candies: previous pass vs authentic."""
+    old = ROOT / 'docs/artwork/refinement/masters'
+    new = out / 'masters'
+    cell = 1024
+    margin = 32
+    label_w = 104
+    gap = 16
+    header_h = 118
+    row_h = cell + 16
+    width = margin * 2 + label_w + 2 * cell + gap
+    height = header_h + len(FAMILIES) * row_h + 54
+    canvas = Image.new('RGBA', (width, height), BG)
+    draw = ImageDraw.Draw(canvas)
+    draw_header(draw, width,
+                'Master-resolution comparison — regular candies (1024px, 1:1)',
+                'Left: previous refinement pass master. Right: authentic pass master. Both rendered at 1024px 16-bit RGBA; '
+                'displayed at native pixel scale. Local reference comparison is kept outside the repository.')
+    for j, title in enumerate(('Previous pass', 'Authentic candidate')):
+        x = margin + label_w + j * (cell + gap)
+        draw.text((x, header_h - 18), title, font=font(15, True), fill=INK)
+    for i, family in enumerate(FAMILIES):
+        y = header_h + i * row_h
+        draw.text((margin, y + cell // 2 - 8), family.title(), font=font(18, True), fill=INK)
+        for j, root in enumerate((old, new)):
+            x = margin + label_w + j * (cell + gap)
+            draw.rounded_rectangle((x, y, x + cell, y + cell), radius=12, fill=CARD, outline=CARD_LINE, width=2)
+            p = root / f'candy-{family}-normal.png'
+            if p.exists():
+                im = Image.open(p).convert('RGBA')
+                if im.size != (cell, cell):
+                    im = im.resize((cell, cell), Image.Resampling.LANCZOS)
+                canvas.alpha_composite(im, (x, y))
+    draw_footer(draw, width, height, 'All 31 authentic masters (regular, striped, wrapped, fish, Color Bomb) are stored at docs/artwork/authentic/masters/.')
+    canvas.convert('RGB').save(out / 'master-regular-comparison.png', optimize=True)
+    print('[sheet] master-regular-comparison.png')
 
 
 def build_board_comparison(out: Path) -> None:
@@ -469,7 +559,7 @@ def build_board_comparison(out: Path) -> None:
         [('orange', 'vertical'), ('purple', 'normal'), ('yellow', 'wrapped'), ('green', 'normal'), ('blue', 'normal'), ('red', 'wrapped'), ('purple', 'horizontal'), ('orange', 'normal')],
     ]
     special_bomb = (7, 4)
-    roots = [(0, 'Existing production textures', ROOT / 'docs/artwork/source'),
+    roots = [(0, 'Previous production textures', BASELINE),
              (1, 'Authentic candidate textures', out / 'candidates')]
     for side, label, root in roots:
         bx = margin + side * (board_px + gap)
@@ -494,7 +584,7 @@ def build_board_comparison(out: Path) -> None:
                 art.thumbnail((int(cell * 0.86), int(cell * 0.86)), Image.Resampling.LANCZOS)
                 canvas.alpha_composite(art, (cx + (cell - art.width) // 2, cy + (cell - art.height) // 2))
     draw_footer(draw, width, height,
-                'Board tile is identical; candies use the actual 256px textures from each set. Candidate textures are review artifacts until wired into the atlas.')
+                'Board tile is identical; candies use the actual 256px textures from each set. Authentic candidates are adopted into docs/artwork/source/ and the runtime atlas.')
     canvas.convert('RGB').save(out / 'board-comparison.png', optimize=True)
     print('[sheet] board-comparison.png')
 
@@ -548,12 +638,14 @@ def build_experiment_sheets(out: Path, meta: dict) -> None:
         print('[sheet]', filename)
 
     sheet('lighting-comparison.png',
-          'Lighting ablation — refined blue geometry and material',
-          'Same geometry, material and Khronos PBR Neutral. Each card changes lighting only. Selected rig: 2.6x1.5 key at 900 W, '
-          'horizontal strip 3.6x0.42 at 240 W, fill 55 W, rim 85 W, world 0.06.',
-          ['lighting-baseline-rig', 'lighting-reduced-fill', 'lighting-key-dimensions',
-           'lighting-strip-added', 'lighting-environment-only'], 5,
-          footer='The selected rig keeps a strong key-to-fill ratio and a narrow strip for deliberate elongated reflections.')
+          'Lighting ablation — isolated light contributions',
+          'Same geometry, material, exposure (-0.40 EV) and Khronos PBR Neutral. New-rig cards add one source at a time: environment only, '
+          'key only, key+fill, key+strip, key+strip+fill, then selected all-lights. Selected rig: key 850 W 2.6x1.5, strip 220 W 3.6x0.42, '
+          'fill 35 W, rim 85 W, world 0.035.',
+          ['lighting-baseline-rig', 'lighting-environment-only', 'lighting-key-only',
+           'lighting-key-fill', 'lighting-key-strip', 'lighting-key-strip-fill',
+           'lighting-strip-added'], 4,
+          footer='Only the enabled light set changes within the new rig; the baseline card shows the previous pass rig for reference.')
 
     # Color management 3 rows × 6 families
     names = [f'color-{slug}-{c}' for slug in ('standard', 'agx', 'khronos-pbr-neutral') for c in FAMILIES]
@@ -583,17 +675,21 @@ def build_experiment_sheets(out: Path, meta: dict) -> None:
     print('[sheet] color-management-comparison.png')
 
     names = ['mat-roughness-008', 'mat-roughness-014', 'mat-roughness-020',
-             'mat-coat-020', 'mat-coat-035', 'mat-coat-050',
+             'mat-coat-weight-020', 'mat-coat-weight-035', 'mat-coat-weight-050',
+             'mat-coat-roughness-003', 'mat-coat-roughness-010', 'mat-coat-roughness-020',
              'mat-transmission-000', 'mat-transmission-008', 'mat-transmission-018',
              'mat-sss-000', 'mat-sss-012', 'mat-sss-024',
+             'mat-ior-145', 'mat-ior-152', 'mat-ior-160',
+             'mat-specular-025', 'mat-specular-045', 'mat-specular-070',
              'mat-chroma-muted-red', 'mat-chroma-selected-red', 'mat-chroma-saturated-red',
              'mat-chroma-muted-blue', 'mat-chroma-selected-blue', 'mat-chroma-saturated-blue']
     sheet('material-comparison.png',
-          'Material ablations — single property at a time',
-          'Top to bottom: roughness 0.08/0.14/0.20, coat 0.20/0.35/0.50, orange transmission 0/0.08/0.18, '
-          'purple subsurface 0/0.12/0.24, red chroma direction, blue chroma direction.',
+          'Material ablations — isolated single properties',
+          'Rows: roughness 0.08/0.14/0.20; coat weight 0.20/0.35/0.50 at fixed coat roughness; coat roughness '
+          '0.03/0.10/0.20 at fixed coat weight; orange transmission 0/0.08/0.18; purple subsurface 0/0.12/0.24; '
+          'green IOR 1.45/1.52/1.60; red specular IOR level 0.25/0.45/0.70; red and blue chroma direction.',
           names, 3,
-          footer='Selected values balance gloss, translucency and saturated shadow separation without metallic shading.')
+          footer='Each row varies one property only. Selected values balance gloss, translucency and saturated shadow separation without metallic shading.')
 
     sheet('blue-directional-comparison.png',
           'Blue directional surface finish — mechanism isolation',
@@ -604,11 +700,12 @@ def build_experiment_sheets(out: Path, meta: dict) -> None:
 
     sheet('stripe-construction-comparison.png',
           'Stripe construction — mapping and white material ablations',
-          'Top row: blue horizontal legacy planar cream vs attribute cream vs attribute neutral white. Bottom row: red vertical legacy planar vs '
-          'selected geometry-aware neutral, plus purple horizontal geometry-aware.',
-          ['stripe-planar-cream-blue-h', 'stripe-attr-cream-blue-h', 'stripe-attr-neutral-blue-h',
-           'stripe-planar-cream-red-v', 'stripe-attr-neutral-red-v', 'stripe-attr-neutral-purple-h'], 3,
-          footer='Selected: geometry-aware vertex coordinates + neutral-white base-color mix; normals, roughness, coat and height remain shared.')
+          'Blue horizontal: legacy planar cream, attribute cream, attribute with controlled 0.06 inclination, selected attribute neutral. '
+          'Red vertical legacy planar vs selected geometry-aware neutral; purple horizontal geometry-aware selected.',
+          ['stripe-planar-cream-blue-h', 'stripe-attr-cream-blue-h', 'stripe-attr-inclined-blue-h',
+           'stripe-attr-neutral-blue-h', 'stripe-planar-cream-red-v', 'stripe-attr-neutral-red-v',
+           'stripe-attr-neutral-purple-h'], 3,
+          footer='Selected: geometry-aware vertex coordinates + neutral-white base-color mix; inclination rejected; normals, roughness, coat and height remain shared.')
 
 
 def build_diagnostics_sheet(out: Path, meta: dict) -> None:
@@ -663,6 +760,7 @@ def main() -> None:
     build_comparison_sheets(out, reference_dir, reference_out)
     build_candidate_overview(out)
     build_readability_sheets(out, reference_dir, reference_out)
+    build_master_comparison_sheet(out)
     build_board_comparison(out)
     build_experiment_sheets(out, meta)
     build_diagnostics_sheet(out, meta)

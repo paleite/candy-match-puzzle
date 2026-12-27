@@ -1,9 +1,13 @@
 # Authentic confectionery artwork pass
 
 Second refinement pass over the original Blender-generated candy artwork. The
-previous pass lives in `docs/artwork/refinement/` and remains the comparison
-baseline; its outputs and the canonical source PNGs are preserved in git history
-and under `docs/artwork/source/`.
+previous pass lives in `docs/artwork/refinement/` and remains the reproducible
+comparison baseline (its scripts and outputs are untouched; its 256px production
+baseline is `docs/artwork/refinement/candidates/`); the prior canonical source
+PNGs are recoverable from git history. The canonical source PNGs and runtime
+sprites now contain the accepted authentic-pass candidates. Comparison sheets
+read the previous pass baseline from `docs/artwork/refinement/candidates/` so
+before/after evidence stays reproducible after adoption.
 
 This pass addresses the 31 runtime candy assets: 6 regular, 6 horizontal, 6
 vertical, 6 wrapped, 6 fish and 1 Color Bomb. It does not copy any reference
@@ -33,6 +37,19 @@ python3 tools/blender/build_authentic_sheets.py \
 ```
 
 The reference arguments are optional; without them no reference crops are read.
+
+## Implementation plan (executed)
+
+| Stage | Actions | Dependencies | Expected result / validation |
+|---|---|---|---|
+| 0. Baseline and measurements | Inventory 31 assets, atlas contract and existing scripts; copy previous metrics and keep `artlib.py` + `docs/artwork/refinement/` intact | Repo checkout | Previous pass can be rerendered unchanged; baseline metrics and comparison sheets exist |
+| 1. Geometry | Rework red bean, blue flanged sphere, green waist/lips, orange boss/ring, yellow dome/rim and purple cluster in separate builders | Stage 0 | Rendered silhouettes match target aspect/proportion and show the specified molded features |
+| 2. Geometry-aware stripes | Generate per-vertex `stripe_h`/`stripe_v` in each builder before presentation tilt; mix neutral white before the BSDF | Stage 1 | Bands follow curvature/poles; normals, roughness, coat and height are shared |
+| 3. Materials | Add per-family dielectric materials; add blue vertex tangent field for circumferential anisotropy; ablate roughness, coat, transmission, SSS and chroma | Stage 1 | Families read as distinct confectionery materials; no metallic shading; selected values preserve chroma |
+| 4. Lighting and color management | Build key/strip/fill/rim rig; isolate light contributions incrementally; compare Standard/AgX/Khronos at fixed exposure | Stages 1–3 | Selected rig and Khronos −0.40 EV reproduce target direction without post saturation |
+| 5. Special construction | Replace wrapped box/fasteners with conformal film + enclosed core; rebuild gummy fish with integrated fins; build deterministic chocolate/pearl Color Bomb | Stage 1 | Specials read at gameplay size and keep alpha/pivot contract; uncertainties documented |
+| 6. Experiments and diagnostics | Render lighting, color, material, blue-directional and stripe ablations; export diagnostic passes and stripe mask | Stages 2–5 | Controlled comparison sheets, multilayer EXR and metadata identify the selected configuration |
+| 7. Validation and adoption | Build 256px candidates, perceptual metrics, comparison/readability/board sheets; review acceptance checklist; adopt sources and run `pnpm sprites` | Stage 6 | All 31 assets pass structural/readability review; atlas rebuilt; typecheck/lint/build pass |
 
 ## Rendering configuration
 
@@ -71,8 +88,9 @@ All regular shapes are original parametric meshes. Parameters are recorded in
   rounded circumferential flange (`flange_protrusion` 0.074,
   `flange_width` 0.150) plus shoulder transitions (`shoulder_relief` 0.016).
 - The flange is a projecting molded feature, not a zero-width parting line.
-- Circumferential tangent field is generated from object-space X/Y and used by
-  the anisotropic Principled socket.
+- Circumferential tangent field is stored per vertex as `anisotropic_tangent`
+  in the molded flange axis, then rotated with the presentation tilt; the
+  anisotropic Principled `Tangent` socket reads that geometry-aware vector.
 - Selected: body radius 0.985, half-height 1.00, inclination 12°.
 
 ### Green — waisted gum pillow
@@ -114,7 +132,7 @@ Exact selected values are in `renders/metadata.json` under `materials`.
 | Yellow | Translucent hard-boiled sugar | Roughness 0.095, coat 0.22/0.04, SSS 0.08, transmission 0.05, IOR 1.53 |
 | Purple | Translucent gummy | Roughness 0.17, coat 0.20/0.06, SSS 0.08, transmission 0.03 |
 | Fish | Translucent molded gummy | Roughness 0.155, coat 0.20/0.06, SSS 0.12, transmission 0.06 |
-| Wrap | Colored packaging film | Roughness 0.075, coat 0.82/0.025, transmission 0.12, IOR 1.44 |
+| Film | Predominantly opaque colored packaging film (low translucency) | Roughness 0.075, coat 0.82/0.025, transmission 0.12, IOR 1.44 |
 | Chocolate | Chocolate substrate | Roughness 0.235, coat 0.24/0.09, SSS 0.02, no metallic |
 | Pearl | Sugar dragee | Roughness 0.095, coat 0.62/0.022, IOR 1.55 |
 
@@ -152,6 +170,8 @@ complexity after visual comparison. Exact candidate renders are in
 
 - **Coordinates:** `stripe_h` and `stripe_v` per-vertex float attributes are
   generated by each builder. They are not a universal camera-aligned cube map.
+  An experimental controlled-inclination skew (`0.06`) was rendered and
+  rejected; the selected mapping keeps pure surface coordinates.
 - Blue: longitude/latitude mapping with front-hemisphere meridians; red:
   transverse centerline bands and longitudinal bands across the curved body;
   orange/yellow: meridional mapping converging toward rounded ends/apex; green:
@@ -168,8 +188,9 @@ complexity after visual comparison. Exact candidate renders are in
 ## Wrapped candies
 
 - Replaced the rigid square pillow + front-mounted candy + metallic fasteners
-  with an opaque conformal film shell, an enclosed candy core, pleated gathered
-  film ends and crimp rings in the same film family.
+  with a predominantly opaque colored film shell (0.12 transmission; not a
+  transparent film), an enclosed candy core, pleated gathered film ends and
+  crimp rings in the same film family.
 - Added shallow film crease tubes on the shell for fold/contact definition.
 - No gold fasteners, metallic shading or decorative hardware remain.
 - **Remaining uncertainty:** the supplied reference atlas does not conclusively
@@ -217,15 +238,20 @@ No post-process saturation boost is used to compensate for tone mapping.
 Every experiment row in `renders/metadata.json` records its changed property and
 description. Raw renders are in `experiments/`; comparison sheets are:
 
-- `lighting-comparison.png`
+- `lighting-comparison.png` — fixed exposure/environment with incremental
+  enabled sets: environment only, key only, key+fill, key+strip,
+  key+strip+fill, and selected all-lights (plus previous-rig reference).
 - `color-management-comparison.png`
 - `material-comparison.png`
 - `blue-directional-comparison.png`
 - `stripe-construction-comparison.png`
 
-Material ablations cover roughness 0.08/0.14/0.20, coat 0.20/0.35/0.50, orange
-transmission 0/0.08/0.18, purple subsurface 0/0.12/0.24 and red/blue chroma
-directions. See metadata for exact values.
+Material ablations isolate roughness 0.08/0.14/0.20; coat weight 0.20/0.35/0.50
+at fixed coat roughness; coat roughness 0.03/0.10/0.20 at fixed coat weight;
+orange transmission 0/0.08/0.18; purple subsurface 0/0.12/0.24; green IOR
+1.45/1.52/1.60; red specular IOR level 0.25/0.45/0.70; and red/blue chroma
+directions. Stripe ablations additionally include geometry-aware mapping with a
+controlled 0.06 inclination. See metadata for exact values.
 
 ## Diagnostic passes
 
@@ -250,9 +276,10 @@ the beauty render.
 | `comparison-specials.png` | Current vs candidate wrapped, fish and Color Bomb (13 assets) |
 | `candidate-overview.png` | All 31 candidate textures |
 | `readability-regular.png` | Regular candies at 256/128/64/48/32px, current vs candidate |
-| `readability-all.png` | All 31 assets at 64/48/32px, current vs candidate |
+| `readability-all.png` | All 31 assets at 128/64/48/32px, current vs candidate |
+| `master-regular-comparison.png` | 1024px 1:1 regular comparison: previous pass vs authentic master |
 | `board-comparison.png` | 8×8 gameplay board composite, current vs candidate |
-| `metrics.json` | Alpha, bbox/aspect, luminance percentiles, OKLCH midtone chroma, neutral-white ratio |
+| `metrics.json` | Alpha, bbox/aspect, luminance percentiles, OKLCH midtone chroma, neutral-white ratio, highlight area/orientation/elongation; local-only normalized silhouette IoU when reference crops are supplied |
 
 A local-only reference comparison sheet (with King reference crops) is written
 outside the repository to
@@ -293,7 +320,9 @@ from reference RGB pixels.
 | Khronos PBR Neutral | Experimentally verified improvement | 3-way transform sheet |
 | Geometry-aware vertex stripe coordinates | Directly observed reference characteristic (curved, conforming stripes) + experiment | Stripe construction sheet; red/blue/purple comparisons |
 | Neutral `#F5F6FA` white stripes | Directly observed reference (brighter, less cream) + experiment | Stripe sheet + `neutralWhiteBlueRedRatio` metric |
-| Blue anisotropy + strip light | Inferred mechanism; experimentally verified | Blue directional 5-way ablation |
+| Blue anisotropy + strip light | Inferred mechanism; experimentally verified | Blue directional 5-way ablation; vertex tangent follows molded axis |
+| Isolated lighting contributions | Controlled incremental ablation | Lighting sheet: environment → key → fill → strip → rim |
+| Reject stripe inclination | Controlled ablation | Stripe sheet: 0.06 inclination vs selected geometry-aware neutral |
 | No directional micro-normal for blue | Experimentally rejected complexity | Micro-only vs selected combined |
 | Separate transmission vs SSS per family | Inferred material direction; visual validation | Material ablations + family sheet |
 | Wrapped film redesign | Inferred from confectionery packaging; reference inconclusive | Wrapped comparison sheet; documented uncertainty |
@@ -320,5 +349,9 @@ atlas. The previous production sources remain recoverable from git history.
 - [x] Fish uses molded gummy body and integrated fins
 - [x] Color Bomb has separate chocolate/pearl materials and embedded pearls
 - [x] Recognizable at gameplay sizes (readability sheets + board preview)
+- [x] Blue anisotropy tangent follows the molded flange axis, not a world axis
+- [x] Lighting ablations isolate environment, key, fill, strip and rim
+- [x] Material ablations isolate roughness, coat weight, coat roughness, IOR, specular, transmission, SSS and chroma
+- [x] Comparison evidence includes 1024px masters, 256px production, and 128/64/48/32px readability
 - [x] Runtime asset contract/identifiers unchanged
 - [x] Entire collection regenerable from documented source and commands

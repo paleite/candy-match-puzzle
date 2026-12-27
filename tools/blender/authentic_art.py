@@ -286,6 +286,18 @@ def set_vertex_attribute(obj, name: str, values: list[float]) -> None:
     attr.data.foreach_set('value', values)
 
 
+def set_vector_attribute(obj, name: str, vectors: list[tuple[float, float, float]]) -> None:
+    if obj.type != 'MESH':
+        return
+    mesh = obj.data
+    existing = mesh.attributes.get(name)
+    if existing is not None:
+        mesh.attributes.remove(existing)
+    attr = mesh.attributes.new(name=name, type='FLOAT_VECTOR', domain='POINT')
+    flat = [component for vector in vectors for component in vector]
+    attr.data.foreach_set('vector', flat)
+
+
 def normalized_range(values: list[float]) -> list[float]:
     lo = min(values)
     hi = max(values)
@@ -327,27 +339,21 @@ def add_stripe_attributes(obj, color: str, params: dict | None = None) -> None:
 
 
 def _add_tangent_field(mat, bsdf):
-    """Circumferential object-space tangent for the blue revolved body."""
+    """Geometry-aware circumferential tangent stored on the blue mesh.
+
+    The blue builder writes `anisotropic_tangent` per vertex in the molded
+    flange axis before the presentation tilt, then rotates the vectors with the
+    mesh. This follows the actual circumferential direction rather than the
+    screen/world axis.
+    """
     nodes = mat.node_tree.nodes
     links = mat.node_tree.links
-    tc = nodes.new('ShaderNodeTexCoord')
-    sep = nodes.new('ShaderNodeSeparateXYZ')
-    links.new(tc.outputs['Object'], sep.inputs['Vector'])
-    comb = nodes.new('ShaderNodeCombineXYZ')
-    links.new(sep.outputs['X'], comb.inputs['X'])
-    links.new(sep.outputs['Y'], comb.inputs['Y'])
-    # Keep the tangent horizontal; it lies in the equatorial plane.
+    attr = nodes.new('ShaderNodeAttribute')
+    attr.attribute_name = 'anisotropic_tangent'
     norm = nodes.new('ShaderNodeVectorMath')
     norm.operation = 'NORMALIZE'
-    links.new(comb.outputs['Vector'], norm.inputs[0])
-    cross = nodes.new('ShaderNodeVectorMath')
-    cross.operation = 'CROSS_PRODUCT'
-    links.new(norm.outputs['Vector'], cross.inputs[0])
-    cross.inputs[1].default_value = (0.0, 0.0, 1.0)
-    norm2 = nodes.new('ShaderNodeVectorMath')
-    norm2.operation = 'NORMALIZE'
-    links.new(cross.outputs['Vector'], norm2.inputs[0])
-    links.new(norm2.outputs['Vector'], bsdf.inputs['Tangent'])
+    links.new(attr.outputs['Vector'], norm.inputs[0])
+    links.new(norm.outputs['Vector'], bsdf.inputs['Tangent'])
 
 
 def _add_directional_micro(mat, bsdf, strength: float, scale: float = 1.0):
@@ -379,6 +385,7 @@ def make_confection_material(
     stripe_white: str = STRIPE_WHITE,
     stripe_mapping: str = 'attribute',
     directional_micro: float = 0.0,
+    stripe_inclination: float = 0.0,
 ):
     """Create a dielectric confectionery material.
 
@@ -447,6 +454,24 @@ def make_confection_material(
             attr = nodes.new('ShaderNodeAttribute')
             attr.attribute_name = 'stripe_h' if stripes == 'horizontal' else 'stripe_v'
             coord = attr.outputs['Fac']
+            if stripe_inclination:
+                # Experimental controlled inclination: skew the primary
+                # coordinate slightly along its orthogonal surface coordinate.
+                other = nodes.new('ShaderNodeAttribute')
+                other.attribute_name = 'stripe_v' if stripes == 'horizontal' else 'stripe_h'
+                sub = nodes.new('ShaderNodeMath')
+                sub.operation = 'SUBTRACT'
+                sub.inputs[1].default_value = 0.5
+                links.new(other.outputs['Fac'], sub.inputs[0])
+                mul = nodes.new('ShaderNodeMath')
+                mul.operation = 'MULTIPLY'
+                mul.inputs[1].default_value = stripe_inclination
+                links.new(sub.outputs[0], mul.inputs[0])
+                add = nodes.new('ShaderNodeMath')
+                add.operation = 'ADD'
+                links.new(coord, add.inputs[0])
+                links.new(mul.outputs[0], add.inputs[1])
+                coord = add.outputs[0]
         # Three crisp white bands. The path tracer antialiases the threshold;
         # the band positions/widths are explicit and reproducible.
         centers = STRIPE_CENTERS
@@ -690,17 +715,27 @@ def build_blue(prefix, mat, loc=(0, 0, 0), scale=1.0, params=None):
     # Geometry-aware coordinates are computed before the presentation tilt.
     hvals = []
     vvals = []
+    tangents = []
     for v in obj.data.vertices:
         x, y, z = v.co
         hvals.append((z / (p['half_height'] * 1.35)) * 0.5 + 0.5)
         # Front-hemisphere meridian angle: longitudinal bands converge toward
         # the poles while three bands remain readable across the front view.
         vvals.append(0.5 + atan2(x, -y) / pi)
+        tangent = Vector((-y, x, 0.0))
+        if tangent.length < 1e-8:
+            tangent = Vector((1.0, 0.0, 0.0))
+        tangent.normalize()
+        tangents.append(tangent)
     set_vertex_attribute(obj, 'stripe_h', hvals)
     set_vertex_attribute(obj, 'stripe_v', vvals)
     rot = artlib._rotate_x_verts([tuple(v.co) for v in obj.data.vertices], p['inclination_degrees'])
     for v, co in zip(obj.data.vertices, rot):
         v.co = co
+    angle = math.radians(p['inclination_degrees'])
+    ca, sa = cos(angle), sin(angle)
+    rotated_tangents = [(t.x, t.y * ca - t.z * sa, t.y * sa + t.z * ca) for t in tangents]
+    set_vector_attribute(obj, 'anisotropic_tangent', rotated_tangents)
     obj.data.update()
     return artlib._finalize_scaled_loc(obj, loc, scale)
 
@@ -828,13 +863,15 @@ BUILDERS = {
 
 def make_regular_candy(color, prefix=None, stripes=None, material=None, params=None,
                        loc=(0, 0, 0), scale=1.0, overrides=None, stripe_white=STRIPE_WHITE,
-                       stripe_mapping='attribute', directional_micro=0.0):
+                       stripe_mapping='attribute', directional_micro=0.0,
+                       stripe_inclination=0.0):
     prefix = prefix or f'candy_{color}'
     kind = material or color
     mat = make_confection_material(prefix + '_mat', PALETTE[color], kind, stripes,
                                    overrides=overrides, stripe_white=stripe_white,
                                    stripe_mapping=stripe_mapping,
-                                   directional_micro=directional_micro)
+                                   directional_micro=directional_micro,
+                                   stripe_inclination=stripe_inclination)
     return BUILDERS[color](prefix + '_' + color, mat, loc=loc, scale=scale, params=params)
 
 
