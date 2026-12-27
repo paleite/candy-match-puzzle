@@ -1,6 +1,6 @@
 import { type CSSProperties,useCallback, useEffect, useRef, useState } from 'react'
 
-import { imageUrl } from '../assets/manifest'
+import { SpriteIcon } from '../assets/SpriteIcon'
 import { audioManager } from '../audio/audio-manager'
 import type { BoosterId } from '../domain/boosters'
 import type { Game } from '../domain/core'
@@ -121,9 +121,9 @@ export function Overworld() {
     <h1>Candy Match</h1>
     <p className="menu-reward">Reward points: <strong>{progress.rewardPoints}</strong></p>
     <div className="menu-boosters" aria-label="Booster inventory">
-      <span><img className="booster-icon" src={imageUrl('booster-hammer')} alt="" />Hammer {progress.boosters.hammer}</span>
-      <span><img className="booster-icon" src={imageUrl('booster-free-switch')} alt="" />Shuffle {progress.boosters.shuffle}</span>
-      <span><img className="booster-icon" src={imageUrl('booster-extra-moves')} alt="" />+3 Moves {progress.boosters.extraMoves}</span>
+      <span><SpriteIcon id="booster-hammer" className="booster-icon" />Hammer {progress.boosters.hammer}</span>
+      <span><SpriteIcon id="booster-free-switch" className="booster-icon" />Shuffle {progress.boosters.shuffle}</span>
+      <span><SpriteIcon id="booster-extra-moves" className="booster-icon" />+3 Moves {progress.boosters.extraMoves}</span>
     </div>
     {storageFailed && <p role="alert">Progress could not be stored. This session keeps progress in memory.</p>}
     <section aria-labelledby="campaign-map-heading">
@@ -156,7 +156,7 @@ export function Overworld() {
                   aria-current={state === 'available' ? 'step' : undefined}
                   onClick={() => openLevel(level)}
                 >
-                  <span className="map-node-marker"><img src={imageUrl(marker)} alt="" draggable={false} /></span>
+                  <span className="map-node-marker"><SpriteIcon id={marker} /></span>
                   <span className="map-node-body">
                     <span className="map-node-title">{level.title}</span>
                     <span className="map-node-meta">

@@ -83,7 +83,7 @@ def current_stats() -> dict[str, dict[str, float]]:
 
     stats: dict[str, dict[str, float]] = {}
     for family in ORDER:
-        image = Image.open(ROOT / "public/assets/images" / BASELINE_FILES[family]).convert("RGBA")
+        image = Image.open(ROOT / "docs/artwork/source" / BASELINE_FILES[family]).convert("RGBA")
         alpha = np.array(image)[:, :, 3]
         mask = alpha > 16
         ys, xs = np.where(mask)
@@ -178,7 +178,7 @@ def build_weight_sheet(metadata: dict, stats: dict[str, dict[str, float]], out_p
         draw.rounded_rectangle((x, cy, x + col_w, cy + row_h), radius=14, fill=CARD, outline=CARD_LINE, width=2)
         draw.text((x + 14, cy + 12), metadata["familyLabels"][family], font=font(15, bold=True), fill=INK)
         current = stats[family]
-        paste_art(canvas, ROOT / "public/assets/images" / BASELINE_FILES[family], (x + 14, cy + 42, 140, 140), CARD)
+        paste_art(canvas, ROOT / "docs/artwork/source" / BASELINE_FILES[family], (x + 14, cy + 42, 140, 140), CARD)
         selected_shot = shots.get(f"reference-weight-{family}")
         if selected_shot:
             paste_art(canvas, Path(metadata["renderDir"]) / selected_shot["image"], (x + col_w - 154, cy + 42, 140, 140), CARD)

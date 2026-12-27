@@ -1,6 +1,8 @@
-import { type ArtTier, getArtTier } from './resolution'
+import { type ArtTier } from './resolution'
+import type { STANDALONE_IMAGES } from './sprite-atlas'
 
 export type ImageAssetSpec = {
+  /** Canonical source filename under docs/artwork/source/. */
   readonly file: string
   readonly width: number
   readonly height: number
@@ -87,13 +89,11 @@ export const IMAGE_ASSETS = {
 export type ImageId = keyof typeof IMAGE_ASSETS
 
 /**
- * Artwork that is displayed larger than a half-size derivative could serve at 2x CSS
- * pixels, so it has no `images/standard/` file and always loads from the full master.
- * Every other manifest entry expects a half-size derivative under
- * `public/assets/images/standard/<name>`; if that file is missing or fails, the
- * preload gate falls back to the full master for that asset and pins its URL.
+ * Artwork that is displayed larger than a half-size atlas frame could serve at 2x CSS
+ * pixels. These frames keep their full source dimensions in the standard atlas.
+ * Every other atlas frame is alpha-aware downsampled to half size for the standard tier.
  */
-const FULL_TIER_ONLY: Readonly<Partial<Record<ImageId, true>>> = {
+export const FULL_TIER_ONLY: Readonly<Partial<Record<ImageId, true>>> = {
   'board-background': true,
   'ui-panel': true,
   'ui-victory': true,
@@ -101,13 +101,8 @@ const FULL_TIER_ONLY: Readonly<Partial<Record<ImageId, true>>> = {
   'special-fish': true,
 }
 
-/** File and intrinsic size for an image in the selected resolution tier. */
-export function imageVariant(id: ImageId, tier: ArtTier = getArtTier()): ImageAssetSpec {
-  const spec = IMAGE_ASSETS[id]
-  if (tier === 'full' || FULL_TIER_ONLY[id] === true) return spec
-  const name = spec.file.startsWith('images/') ? spec.file.slice('images/'.length) : spec.file
-  return { ...spec, file: `images/standard/${name}`, width: spec.width / 2, height: spec.height / 2 }
-}
+/** Non-atlas artwork rendered directly by CSS with `background-size: cover`. */
+export type StandaloneImageId = keyof typeof STANDALONE_IMAGES
 
 export type AudioCategory = 'music' | 'ambient' | 'effects' | 'ui'
 
@@ -144,21 +139,30 @@ export function assetUrl(file: string): string {
   return `${base}assets/${file}`
 }
 
-const resolvedUrls = new Map<ImageId, string>()
+/** Runtime atlas URL for a resolution tier and format. */
+export function spriteAtlasUrl(tier: ArtTier, format: 'webp' | 'png'): string {
+  return assetUrl(`sprites/${tier}.${format}`)
+}
+
+/** Primary WebP URL first, PNG fallback second. */
+export function standaloneImageUrls(id: StandaloneImageId): readonly [string, string] {
+  return [assetUrl(`sprites/${id}.webp`), assetUrl(`sprites/${id}.png`)]
+}
+
+const resolvedUrls = new Map<StandaloneImageId, string>()
 
 /**
- * Records the URL the preload gate actually decoded for an asset, so DOM `<img>`
- * sources match the loaded/decoded resource (including full-tier fallbacks when a
- * standard derivative was unavailable). Pass `null` to clear the pin.
+ * Records the URL the preload gate actually decoded for a standalone image, so CSS
+ * consumers match the loaded/decoded resource (WebP or PNG fallback). Pass `null` to
+ * clear the pin.
  */
-export function setResolvedImageUrl(id: ImageId, url: string | null): void {
+export function setResolvedImageUrl(id: StandaloneImageId, url: string | null): void {
   if (url === null) resolvedUrls.delete(id)
   else resolvedUrls.set(id, url)
 }
 
-export function imageUrl(id: ImageId, tier?: ArtTier): string {
-  if (tier === undefined) return resolvedUrls.get(id) ?? assetUrl(imageVariant(id, getArtTier()).file)
-  return assetUrl(imageVariant(id, tier).file)
+export function imageUrl(id: StandaloneImageId): string {
+  return resolvedUrls.get(id) ?? assetUrl(`sprites/${id}.png`)
 }
 
 export function audioUrl(id: SoundId): string {

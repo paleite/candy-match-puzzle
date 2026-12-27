@@ -193,7 +193,7 @@ def build_hero_sheet(metadata: dict, out_path: Path) -> None:
 
 
 def build_baseline_sheet(metadata: dict, out_path: Path) -> None:
-    images_dir = ROOT / "public/assets/images"
+    images_dir = ROOT / "docs/artwork/source"
     shots = {shot["name"]: shot for shot in metadata["shots"] if shot["experiment"] == "hero_closeups"}
     order = ["hard_candy", "gummy_fish", "chocolate", "frosting", "licorice", "jelly"]
     width, height = 1160, 760

@@ -90,8 +90,8 @@ These items close the UI-stylization gap without copying King assets or changing
 ### Blocking artwork preload and resolution delivery
 
 - `ArtPreloadGate` wraps the game campaign and editor screens in `src/main.tsx`; the mechanical evidence workbench stays outside the gate and makes zero artwork requests.
-- `preloadArt()` fetches and `decode()`s all manifest images as browser images, builds Pixi textures from the already-decoded bitmaps, tracks progress and keeps settled textures across remounts. `retryFailedArt()` retries only failures.
-- `src/assets/resolution.ts` selects `standard` for `devicePixelRatio <= 2` and `full` for higher densities once per page load. `public/assets/images/standard/` contains 67 half-size derivatives of original repository artwork; five assets displayed larger than a 2x half-size derivative remain full-tier only. A failed standard derivative falls back to the full master and pins that resolved URL so DOM `<img>` and Pixi use the same decoded resource.
+- `preloadArt()` fetches and `decode()`s the active sprite atlas once (WebP primary, PNG fallback), slices Pixi frame textures from the decoded atlas, loads the standalone `ui-panel` background, tracks progress and keeps settled textures across remounts. `retryFailedArt()` retries only failures.
+- `src/assets/resolution.ts` selects `standard` for `devicePixelRatio <= 2` and `full` for higher densities once per page load. `public/assets/sprites/standard.{webp,png}` contains half-size frames of original repository artwork; five assets displayed larger than a 2x half-size frame keep their full source dimensions. `SpriteIcon` renders DOM UI icons from the same atlas while `pixi-art.ts` uses frame textures from the decoded atlas.
 - Loading/error screens expose `role="status"`/`role="alert"`, progressbar semantics and a retry action; animations respect `prefers-reduced-motion`.
 
 ### Jelly controls, confirmations and persistence

@@ -24,7 +24,7 @@ export function ArtPreloadGate({ children }: Readonly<{ children: ReactNode }>) 
         <section className="art-gate-card art-gate-card-error" role="alert">
           <h1 className="art-gate-title">Artwork could not be loaded</h1>
           <p className="art-gate-detail">
-            {art.failed.length} of {art.total} artwork files failed. Retry before the game starts so every screen uses its real artwork.
+            {art.failed.length} of {art.total} artwork frames failed. Retry before the game starts so every screen uses its real artwork.
           </p>
           <button className="art-gate-retry" type="button" onClick={() => { void retryFailedArt() }}>
             Retry loading artwork

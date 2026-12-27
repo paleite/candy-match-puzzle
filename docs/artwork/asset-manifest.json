@@ -2,7 +2,7 @@
   "project": "Candy Match Puzzle",
   "specification": "Candy Match Puzzle \u2014 Artwork Generation Specification (67 production assets)",
   "renderer": "Blender 5.3.0, EEVEE, 256\u00d7256 RGBA PNG, generated via Blender MCP",
-  "productionDirectory": "public/assets/images/",
+  "productionDirectory": "docs/artwork/source/",
   "assetCount": 67,
   "assets": [
     {
@@ -1249,18 +1249,23 @@
     }
   ],
   "atlas": {
-    "image": "docs/artwork/atlas/candy-match-atlas.png",
-    "metadata": "docs/artwork/atlas/candy-match-atlas.json",
-    "frameCount": 67,
-    "frameSize": [
-      256,
-      256
-    ],
-    "atlasSize": [
-      2340,
-      2080
-    ],
-    "padding": 2
+    "generatedBy": "tools/build_sprites.py",
+    "metadata": "src/assets/sprite-atlas.ts",
+    "standard": {
+      "image": "public/assets/sprites/standard.webp",
+      "fallback": "public/assets/sprites/standard.png",
+      "frameCount": 73,
+      "size": [2048, 1162]
+    },
+    "full": {
+      "image": "public/assets/sprites/full.webp",
+      "fallback": "public/assets/sprites/full.png",
+      "frameCount": 73,
+      "size": [2048, 3092]
+    },
+    "standalone": {
+      "ui-panel": ["public/assets/sprites/ui-panel.webp", "public/assets/sprites/ui-panel.png"]
+    }
   },
   "reviewDeliverables": [
     "docs/artwork/regular-candies-contact-sheet.png",

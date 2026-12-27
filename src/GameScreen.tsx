@@ -4,6 +4,7 @@ import { useMachine } from '@xstate/react'
 import { useEffect, useRef, useState } from 'react'
 
 import { type ImageId, imageUrl } from './assets/manifest'
+import { SpriteIcon } from './assets/SpriteIcon'
 import { audioManager } from './audio/audio-manager'
 import { playPresentationSounds } from './audio/sound-events'
 import { clearAttempt, saveAttempt } from './campaign/progress'
@@ -279,7 +280,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
       <h1 className="level-title">{level.title}</h1>
       <div className="top-actions">
         <JellyButton className="icon-button mute-toggle" aria-label={muted ? 'Turn sound on' : 'Turn sound off'} aria-pressed={muted} title={muted ? 'Sound off' : 'Sound on'} onClick={toggleMute}>
-          <img className="sound-icon" src={imageUrl(muted ? 'ui-sound-off' : 'ui-sound-on')} alt="" draggable={false} />
+          <SpriteIcon id={muted ? 'ui-sound-off' : 'ui-sound-on'} className="sound-icon" />
         </JellyButton>
         <JellyButton className="icon-button restart-button" aria-label="Restart level" title="Restart" onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>
           <span className="button-glyph" aria-hidden="true">↻</span>
@@ -302,7 +303,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
           title={label}
           onClick={() => booster === 'hammer' ? toggleHammer() : activateBooster(booster)}
         >
-          <img className="booster-icon" src={imageUrl(boosterIcons[booster])} alt="" draggable={false} />
+          <SpriteIcon id={boosterIcons[booster]} className="booster-icon" />
           <span className="booster-count" aria-hidden="true">{count}</span>
         </JellyButton>
       })}
@@ -333,7 +334,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
           onTerminalPresented={(attempt, presentedStatus) => setPresented({ attempt, status: presentedStatus })}
         />
         {terminalPresented && game.status === 'won' && <section className="victory victory-won" role="status" aria-label="Level complete" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
-          <img className="victory-art" src={imageUrl('ui-victory')} alt="" draggable={false} />
+          <SpriteIcon id="ui-victory" className="victory-art" />
           <h2>Level complete!</h2>
           <p className="victory-subtitle">All objectives completed</p>
           <div className="victory-stars" role="img" aria-label={`Stars: ${result.stars} of 3`}><StarRating stars={result.stars} /></div>
@@ -349,7 +350,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
           </div>
         </section>}
         {terminalPresented && game.status === 'lost' && <section className="victory defeat" role="status" aria-label="Out of moves">
-          <img className="victory-art" src={imageUrl('ui-failure')} alt="" draggable={false} />
+          <SpriteIcon id="ui-failure" className="victory-art" />
           <h2>Out of moves</h2>
           <p>The objectives remain. Try this level again.</p>
           <div className="victory-actions">

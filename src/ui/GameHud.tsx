@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { type ImageId, imageUrl } from '../assets/manifest'
+import { type ImageId } from '../assets/manifest'
+import { SpriteIcon } from '../assets/SpriteIcon'
 import type { Color, Game } from '../domain/core'
 import { type AttemptResult, objectivesComplete, type ObjectiveState } from '../domain/scoring'
 import type { Level } from '../levels/schema'
@@ -84,7 +85,7 @@ export function GameHud({ level, game, objectives, result }: GameHudProps) {
     <div className="hud-objectives" aria-label="Objectives">
       {items.map(item => <div key={`${item.key}-${item.remaining}`} className={`hud-objective${item.remaining === 0 ? ' is-done' : ''}`} role="group" aria-label={`${item.label}: ${item.remaining} remaining`}>
         <span className="hud-objective-art">
-          <img src={imageUrl(item.icon)} alt="" draggable={false} />
+          <SpriteIcon id={item.icon} />
           {item.remaining === 0 && <span className="hud-check" aria-hidden="true">✓</span>}
         </span>
         <strong className="hud-objective-count hud-value">{item.remaining}</strong>

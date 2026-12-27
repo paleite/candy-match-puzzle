@@ -2,7 +2,7 @@
 
 This script uses the existing production Blender source (tools/blender/artlib.py)
 and extends it with the geometry/look-development pass described in the
-artwork refinement brief. It never writes into public/assets/images/; all
+artwork refinement brief. It never writes into docs/artwork/source/; all
 master renders, comparison views and metadata go to
 docs/artwork/refinement/ for review.
 

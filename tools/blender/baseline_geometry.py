@@ -1,7 +1,7 @@
 """Baseline regular-candy geometry for before/after comparisons.
 
 This reproduces the geometry builders from the production Blender art library
-that generated the existing 256px EEVEE textures under public/assets/images/.
+that generated the original 256px EEVEE textures now kept under docs/artwork/source/.
 Only the regular-candy shapes are included here; the full original pipeline is
 preserved in tools/blender/artlib.py history and the rendered production PNGs
 remain untouched as the visual baseline.

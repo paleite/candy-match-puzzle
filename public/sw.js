@@ -1,4 +1,4 @@
-const CACHE_VERSION = '2'
+const CACHE_VERSION = '3'
 const CACHE_PREFIX = 'candy-match-puzzle-'
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`
 const RUNTIME_CACHE = `${CACHE_PREFIX}runtime-${CACHE_VERSION}`
@@ -15,7 +15,7 @@ const OPTIONAL_STATIC_PATHS = [
   './assets/icons/maskable-512.png',
 ]
 const REVALIDATED_ASSET_PREFIXES = [
-  `${SCOPE_PATH}assets/images/`,
+  `${SCOPE_PATH}assets/sprites/`,
   `${SCOPE_PATH}assets/audio/`,
   `${SCOPE_PATH}assets/icons/`,
 ]

@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "build": "pnpm typecheck && vite build",
+    "sprites": "python3 tools/build_sprites.py",
     "difficulty": "node tools/difficulty-report.mjs",
     "preview": "vite preview"
   },

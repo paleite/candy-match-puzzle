@@ -62,7 +62,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--only", default="", help="Comma-separated views: hero,top,three-quarter,side,detail")
     parser.add_argument("--no-assets", action="store_true", help="Skip saving turtle-candy.blend and turtle-candy.glb (preview runs)")
     parser.add_argument("--board-sprites", action="store_true", help="Render the 256/128 transparent turtle blocker sprites and exit")
-    parser.add_argument("--sprites-out", default=str(ROOT / "public/assets/images"), help="Master image directory for --board-sprites")
+    parser.add_argument("--sprites-out", default=str(ROOT / "docs/artwork/source"), help="Master image directory for --board-sprites")
     return parser.parse_args(argv)
 
 

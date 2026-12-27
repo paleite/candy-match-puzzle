@@ -1,0 +1,35 @@
+# Runtime sprite atlas
+
+The game serves artwork from WebP sprite atlases with PNG fallbacks. Individual runtime PNGs are not shipped under `public/assets/images/`.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `docs/artwork/source/` | Canonical 74 source PNGs. Regular candy files include the refined artwork adopted from `docs/artwork/refinement/candidates/`. |
+| `public/assets/sprites/standard.webp` | Primary standard-tier atlas (73 frames, 2048×1162, half-size frames except full-tier-only assets). |
+| `public/assets/sprites/standard.png` | Lossless fallback for `standard.webp`. |
+| `public/assets/sprites/full.webp` | Primary full-tier atlas (73 frames, 2048×3092, source-size masters). |
+| `public/assets/sprites/full.png` | Lossless fallback for `full.webp`. |
+| `public/assets/sprites/ui-panel.webp` / `.png` | Standalone victory-panel background; CSS stretches it with `background-size: cover`, so it is not part of the square atlas. |
+| `src/assets/sprite-atlas.ts` | Generated frame rectangles, atlas dimensions and standalone-image metadata. |
+
+`public/assets/sprites/` replaces the previous `public/assets/images/` tree (including the old `standard/` derivatives). Source files are kept outside `public/` so Vite does not copy them into `dist/`.
+
+## Delivery contract
+
+- `src/assets/resolution.ts` selects `standard` at `devicePixelRatio <= 2` or `full` above it, once per page load.
+- `src/assets/art-loader.ts` requests `{standard|full}.webp` first and retries with `{standard|full}.png` when WebP decoding fails. The standalone `ui-panel` follows the same WebP → PNG order.
+- The decoded atlas is reused by both Pixi and DOM CSS sprites:
+  - `art-loader.ts` creates one `ImageSource` and `Texture` frames for Pixi (`OccupantArt`, `BoardBackdrop`, `CellLayerArt`, effects).
+  - `src/assets/SpriteIcon.tsx` renders DOM icons as CSS `background-position`/`background-size` crops from the same atlas image.
+- `public/sw.js` revalidates `assets/sprites/` requests network-first with cache fallback and bumps its cache version when the atlas format changes.
+- `FULL_TIER_ONLY` in `src/assets/manifest.ts` marks the five assets that keep source dimensions in the `standard` atlas: `board-background`, `ui-panel`, `ui-victory`, `ui-failure` and `special-fish`.
+
+## Rebuilding
+
+```sh
+pnpm sprites
+```
+
+`tools/build_sprites.py` reads `src/assets/manifest.ts` and `docs/artwork/source/`, writes both tiers and the standalone background, then regenerates `src/assets/sprite-atlas.ts`. It requires Python 3 with Pillow and NumPy, matching the existing Blender artwork tooling. Commit the generated sprites and metadata together.

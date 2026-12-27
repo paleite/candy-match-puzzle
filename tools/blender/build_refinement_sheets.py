@@ -4,7 +4,7 @@
 System-Python post-process for tools/blender/render_candy_refinement.py. Reads
 1024px master renders and comparison views from docs/artwork/refinement/, writes
 alpha-aware 256px candidate textures and labeled contact sheets. It never
-touches public/assets/images/.
+touches docs/artwork/source/.
 """
 
 from __future__ import annotations
@@ -151,7 +151,7 @@ def build_hero(meta: dict, out: Path) -> None:
         draw, width,
         'Refined regular candy artwork — production candidates',
         'Six original parametric candy forms rendered in Blender 5.3 Cycles (Khronos PBR Neutral, '
-        'transparent film, 1024px masters downsampled to 256px). Runtime artwork under public/assets/images/ is unchanged.',
+        'transparent film, 1024px masters downsampled to 256px). Source artwork lives under docs/artwork/source/.',
     )
     card_w = (width - 64 - 5 * 12) // 6
     for index, family in enumerate(FAMILIES):
@@ -201,7 +201,7 @@ def build_geometry_comparison(meta: dict, out: Path, reference_dir: Path | None 
             draw.rounded_rectangle((x0, y0, x0 + col_w, y0 + row_h), radius=14, fill=CARD, outline=CARD_LINE, width=2)
         draw.text((margin + 8, y0 + 8), family.title(), font=font(15, bold=True), fill=INK)
         files = [
-            ROOT / 'public/assets/images' / f'candy-{family}-normal.png',
+            ROOT / 'docs/artwork/source' / f'candy-{family}-normal.png',
             out / 'comparison' / f'legacy-clay-{family}.png',
             out / 'comparison' / f'revised-clay-{family}.png',
             out / 'candidates' / f'candy-{family}-normal.png',
@@ -497,7 +497,7 @@ def build_readability_sheet(out: Path) -> None:
             for j, kind in enumerate(['existing', 'revised']):
                 bx = x + j * (box + sub_gap)
                 draw.rounded_rectangle((bx, y, bx + box, y + row_h), radius=10, fill=CARD, outline=CARD_LINE, width=1)
-                path = (ROOT / 'public/assets/images' / f'candy-{family}-normal.png') if kind == 'existing' else (out / 'candidates' / f'candy-{family}-normal.png')
+                path = (ROOT / 'docs/artwork/source' / f'candy-{family}-normal.png') if kind == 'existing' else (out / 'candidates' / f'candy-{family}-normal.png')
                 if path.exists():
                     paste_exact(canvas, path, (bx + box // 2, y + row_h // 2), size)
                 if size == 256:
@@ -526,7 +526,7 @@ def build_board_comparison(out: Path) -> None:
         'Left: existing public textures. Right: refined 256px candidates (regular, striped, wrapped). '
         'Both boards are texture composites, not gameplay captures.',
     )
-    tile = Image.open(ROOT / 'public/assets/images/board-tile.png').convert('RGBA').resize((cell, cell), Image.Resampling.LANCZOS)
+    tile = Image.open(ROOT / 'docs/artwork/source/board-tile.png').convert('RGBA').resize((cell, cell), Image.Resampling.LANCZOS)
     # Deterministic pattern using all six families, striped orientations and wrapped forms.
     pattern = [
         [('green', 'normal'), ('blue', 'horizontal'), ('yellow', 'normal'), ('red', 'vertical'), ('purple', 'normal'), ('orange', 'horizontal'), ('blue', 'normal'), ('green', 'vertical')],
@@ -538,7 +538,7 @@ def build_board_comparison(out: Path) -> None:
         [('green', 'wrapped'), ('blue', 'normal'), ('orange', 'horizontal'), ('purple', 'normal'), ('red', 'vertical'), ('yellow', 'normal'), ('green', 'normal'), ('blue', 'wrapped')],
         [('orange', 'vertical'), ('purple', 'normal'), ('yellow', 'wrapped'), ('green', 'normal'), ('blue', 'normal'), ('red', 'wrapped'), ('purple', 'horizontal'), ('orange', 'normal')],
     ]
-    existing_root = ROOT / 'public/assets/images'
+    existing_root = ROOT / 'docs/artwork/source'
     candidate_root = out / 'candidates'
     for side, label, root in [(0, 'Existing production textures', existing_root), (1, 'Refined candidate textures', candidate_root)]:
         bx = margin + side * (board_px + gap)
@@ -592,7 +592,7 @@ def build_candidate_sheet(out: Path) -> None:
             if path.exists():
                 paste_fit(canvas, path, (x0 + 8, y0 + 26, col_w - 16, row_h - 36))
             draw.text((x0 + 10, y0 + 6), f'{family} - {suffix}', font=font(11, bold=True), fill=INK)
-    draw_footer(draw, width, height, 'Candidate directory: docs/artwork/refinement/candidates/. Existing runtime inventory remains public/assets/images/.')
+    draw_footer(draw, width, height, 'Candidate directory: docs/artwork/refinement/candidates/. Source inventory lives under docs/artwork/source/.')
     canvas.convert('RGB').save(out / 'candidate-textures.png', optimize=True)
     print('[sheet] candidate-textures.png')
 
@@ -615,7 +615,7 @@ def build_optical_weight_sheet(metrics: dict, out: Path) -> None:
         y0 = 154 + i * (row_h + 12)
         draw.rounded_rectangle((32, y0, width - 32, y0 + row_h), radius=14, fill=CARD, outline=CARD_LINE, width=2)
         draw.text((48, y0 + 12), family.title(), font=font(17, bold=True), fill=INK)
-        paste_fit(canvas, ROOT / 'public/assets/images' / f'candy-{family}-normal.png', (48, y0 + 40, 120, 120))
+        paste_fit(canvas, ROOT / 'docs/artwork/source' / f'candy-{family}-normal.png', (48, y0 + 40, 120, 120))
         draw.text((54, y0 + 152), 'existing', font=font(10), fill=MUTED)
         paste_fit(canvas, out / 'candidates' / f'candy-{family}-normal.png', (180, y0 + 40, 120, 120))
         draw.text((186, y0 + 152), 'refined', font=font(10), fill=MUTED)
@@ -664,7 +664,7 @@ def build_special_compatibility_sheet(out: Path) -> None:
         'Fish geometry is preserved and receives the refined gummy material and studio rig. The color bomb keeps its chocolate sphere and sugar decorations. '
         'Candidates are review artifacts; runtime special textures remain untouched.',
     )
-    existing_root = ROOT / 'public/assets/images'
+    existing_root = ROOT / 'docs/artwork/source'
     candidate_root = out / 'candidates'
     items = [(family, f'candy-{family}-fish.png', f'Fish {family}') for family in FAMILIES] + [
         ('color-bomb', 'candy-color-bomb.png', 'Color bomb'),
@@ -688,7 +688,7 @@ def build_special_compatibility_sheet(out: Path) -> None:
 
 
 def write_metrics(out: Path) -> dict:
-    current = {family: alpha_metrics(ROOT / 'public/assets/images' / f'candy-{family}-normal.png') for family in FAMILIES}
+    current = {family: alpha_metrics(ROOT / 'docs/artwork/source' / f'candy-{family}-normal.png') for family in FAMILIES}
     candidates_normal = {family: alpha_metrics(out / 'candidates' / f'candy-{family}-normal.png') for family in FAMILIES}
     candidates_all = {}
     for suffix in ['normal', 'horizontal', 'vertical', 'wrapped', 'fish']:

@@ -54,7 +54,7 @@ REFERENCE_COVERAGE = {
     "yellow": 0.3221,
 }
 
-# Current production texture median hues, from public/assets/images/candy-*-normal.png.
+# Current production texture median hues, from docs/artwork/source/candy-*-normal.png.
 FAMILY_COLORS = {
     "green": "#5bc843",
     "blue": "#3395eb",
