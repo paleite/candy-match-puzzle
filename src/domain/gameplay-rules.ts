@@ -18,10 +18,6 @@ function completeCommands(state: Resolution): Resolution {
     if (payload.kind === 'effect') for (const cause of payload.causes) pendingCauses.add(cause)
     if (payload.kind === 'arrival' && state.moving.has(payload.occupantId)) for (const cause of state.cellCauses.get(payload.destination) ?? []) pendingCauses.add(cause)
   }
-  // Vacancies may still be filled by a moving upstream occupant.
-  for (const [index, causes] of state.cellCauses) {
-    if (!game.board[index] && !game.chocolate[index] && !game.frosting[index] && state.moving.size) for (const cause of causes) pendingCauses.add(cause)
-  }
   const completed = new Set<number>()
   for (const [commandId, removed] of state.chocolateCommands.entries()) {
     if (removed === null || pendingCauses.has(commandId)) continue

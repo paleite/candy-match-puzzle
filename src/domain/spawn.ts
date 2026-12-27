@@ -2,6 +2,7 @@ import type { Color } from './core'
 import { schedule } from './event-queue'
 import { nextRandom } from './random'
 import type { Resolution } from './resolution'
+import { canReceiveCandy } from './transport'
 
 const colors: readonly Color[] = ['red', 'blue', 'green', 'yellow', 'purple', 'orange']
 
@@ -13,7 +14,7 @@ export function spawnDispensers(state: Resolution): Resolution {
   const weights = state.game.level.weights
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0)
   for (const destination of state.game.level.topology.dispensers) {
-    if (board[destination] || state.game.frosting[destination] || state.game.chocolate[destination]) continue
+    if (!canReceiveCandy(state.game, destination)) continue
     const [value, nextSeed] = nextRandom(seed)
     seed = nextSeed
     let threshold = value * totalWeight

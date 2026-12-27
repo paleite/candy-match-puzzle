@@ -14,9 +14,9 @@ export type ResolutionEvent =
   | { kind: 'match'; preferredAnchors?: readonly number[] }
   | { kind: 'transport' }
   | { kind: 'terminal' }
-export type Resolution = Readonly<{ game: Game; moving: ReadonlySet<number>; queue: EventQueue<ResolutionEvent>; chocolateCommands: readonly (boolean | null)[]; cellCauses: ReadonlyMap<number, Causes>; activeCauses: Causes; presentation: PresentationLog; wave: WaveState }>
+export type Resolution = Readonly<{ game: Game; moving: ReadonlySet<number>; settling: ReadonlySet<number>; queue: EventQueue<ResolutionEvent>; chocolateCommands: readonly (boolean | null)[]; cellCauses: ReadonlyMap<number, Causes>; activeCauses: Causes; presentation: PresentationLog; wave: WaveState }>
 export function createResolution(game: Game): Resolution {
-  return { game, moving: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], presentation: emptyPresentationLog(), wave: emptyWaveState() }
+  return { game, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], presentation: emptyPresentationLog(), wave: emptyWaveState() }
 }
 export function enqueueCommand(state: Resolution, command: SwapCommand): Resolution {
   return { ...state, queue: schedule(state.queue, state.queue.tick, 'input', { kind: 'input', command }) }
@@ -49,8 +49,9 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
         if (!state.moving.has(payload.occupantId)) break
         const moving = new Set(state.moving)
         moving.delete(payload.occupantId)
-        state = { ...state, moving }
-        if (state.game.board[payload.destination]?.id === payload.occupantId) state = { ...state, queue: schedule(state.queue, event.tick, 'match', { kind: 'match' }) }
+        const settling = new Set(state.settling)
+        settling.add(payload.occupantId)
+        state = { ...state, moving, settling }
         state = { ...state, queue: schedule(state.queue, event.tick, 'transport', { kind: 'transport' }) }
         break
       }
@@ -59,10 +60,11 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
         break
       case 'match': state = rules.match(state, payload.preferredAnchors); break
       case 'transport': {
+        const hadArrivals = state.settling.size > 0
         const transfers = planTransport(state.game, state.moving)
         const moving = new Set(state.moving)
-        let pending = state.queue
         const cellCauses = new Map(state.cellCauses)
+        let pending = state.queue
         for (const transfer of transfers) {
           moving.add(transfer.occupantId)
           const vacancyCauses = cellCauses.get(transfer.destination) ?? []
@@ -71,7 +73,8 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
           cellCauses.set(transfer.destination, mergeCauses(occupantCauses, vacancyCauses))
           pending = schedule(pending, event.tick + 1, 'arrival', { kind: 'arrival', occupantId: transfer.occupantId, destination: transfer.destination })
         }
-        state = rules.spawn({ ...state, cellCauses, moving, queue: pending, game: { ...state.game, board: applyTransport(state.game.board, transfers) } })
+        if (hadArrivals) pending = schedule(pending, event.tick, 'match', { kind: 'match' })
+        state = rules.spawn({ ...state, cellCauses, moving, settling: new Set(), queue: pending, game: { ...state.game, board: applyTransport(state.game.board, transfers) } })
         break
       }
       case 'terminal':

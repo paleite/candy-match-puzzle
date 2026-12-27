@@ -11,7 +11,7 @@ The [implemented architecture schematic](diagrams/implemented-architecture.svg) 
 - `src/main.tsx` mounts `Overworld` by default, `LevelEditor` with `?editor`, or the evidence workbench with `?evidence`. Game/editor screens are wrapped in `ArtPreloadGate`, which waits for every decoded image texture before mounting; the evidence workbench stays ungated. It calls `installPageLifecycle()`, `registerServiceWorker()` and renders `UpdatePrompt`.
 - `PixiBoard` captures pointer intent and `referenceAt()` reads authoritative `game.board` and `moving`, not sprite positions or animation timelines. `GameScreen` sends `PRESS`, `SWAP`, `USE_BOOSTER`, `TICK` and `RESTART` intents to the XState `gameMachine`.
 - `src/machine/game-machine.ts` owns attempt `resolution`, selection, attempt `generation`, booster inventory, receipts and errors. It validates input against the authoritative board and runs `advanceResolution` with `gameplayRules`; resolution budgets are bounded.
-- The domain is authoritative. `core`, `topology`, `event-queue`, `random`, `resolution` and `gameplay-rules` coordinate match resolution, match waves, direct versus adjacent damage, specials, combinations, causality, transport, delayed wrapped effects, dispenser spawning, scoring, bounded shuffle and boosters. Logical events determine outcomes; animation callbacks do not advance domain time.
+- The domain is authoritative. `core`, `topology`, `event-queue`, `random`, `resolution` and `gameplay-rules` coordinate match resolution, match waves, direct versus adjacent damage, specials, combinations, causality, transport, delayed wrapped effects, dispenser spawning, scoring, bounded shuffle and boosters. Logical events determine outcomes; animation callbacks do not advance domain time. `tests/domain` exercises the domain directly through Vitest (`pnpm test`).
 - Domain resolutions append sequenced payloads with `{ sequence, tick }` to a cumulative `PresentationLog` in `src/domain/presentation.ts`. The log lives in `Resolution` inside XState snapshots and is never reset mid-attempt.
 - `GameScreen` passes the log, snapshot and attempt generation to `PixiBoard`. `PixiBoard` hosts a `PresentationDriver` that consumes events in sequence order, owns per-occupant GSAP handles, cancels stale work, reconciles to the authoritative snapshot, respects reduced motion and signals `terminalPresented`. `GameScreen` gates the win/loss overlay and sound mapping on terminal presentation.
 - `src/assets/manifest.ts` defines typed image and audio inventories. `art-loader.ts` fetches and decodes the active sprite atlas once (WebP primary, PNG fallback, retrying failures), slices Pixi frame textures from the decoded atlas image, loads the standalone `ui-panel` background, and publishes load state; `resolution.ts` selects `standard` half-size frames for DPR <= 2 or `full` masters for higher densities. `SpriteIcon.tsx` renders CSS sprite backgrounds from the same atlas for DOM UI icons. `pixi-art.ts` renders texture-backed `OccupantArt`, `BoardBackdrop` and `CellLayerArt` including circular selection, hint glow behind occupants and Color Bomb target rings. `pixi-effects.ts` plays delayed damage, fish travel/impact, Color Bomb target-tinted beams, stripe traversal and staged wrapped blasts. `AudioManager` manages categorized music and effects, gesture unlock, mute preference and pause/resume; `sound-events.ts` maps presented log events to sound effects. See [runtime sprite atlas](artwork/runtime-sprites.md) for the build pipeline.
@@ -23,10 +23,13 @@ The [implemented architecture schematic](diagrams/implemented-architecture.svg) 
 
 ## Architectural contracts
 
-- Domain state is authoritative. Input identifies expected cell and occupant ID; validate at execution. Moving occupants logically occupy reserved destinations.
-- Domain time uses integer ticks and the scheduler phase order effect, arrival, match, transport, input, terminal. Earlier-phase same-tick work restarts selection. Resolution and effect budgets are bounded and exhaust to a failed attempt rather than unbounded looping.
-- Damage distinguishes direct hits (occupant removal, overlay, jelly, frosting, chocolate) from adjacent hits (blockers only: licorice, frosting, chocolate), deduplicated per effect. Adjacent match hits no longer damage jelly beneath a blocker.
-- Match waves carry identity, creation protection, activation deduplication and preferred creation anchors across matches, chains and delayed wrapped effects. Terminal evaluation clears wave state.
+- Domain state is authoritative. Input identifies expected cell and occupant ID; validate at execution. Moving occupants logically occupy reserved destinations. Arrivals move occupants into a `settling` set; match detection excludes moving and settling occupants and defers a settled pattern while a committed same-color pending arrival lies in the pattern's expanded nearby-column region, then retries after that arrival. Unrelated falling activity elsewhere does not defer an independent match.
+- Domain time uses integer ticks and the scheduler phase order effect, arrival, match, transport, input, terminal. An arrival only schedules transport; transport settles the arrival set and schedules a post-transport match when arrivals occurred. Earlier-phase same-tick work restarts selection. Resolution and effect budgets are bounded and exhaust to a failed attempt rather than unbounded looping.
+- Swap eligibility is identity- and occupancy-based. Two specials always combine; Color Bomb with a non-licorice ordinary candy and Fish with an adjacent ordinary non-licorice, non-armed, non-overlay candy activate without requiring a match. Other single-special swaps require a resulting match, and the special activates only when its destination anchor belongs to a resulting match group. Licorice swaps require a match; Color Bomb + licorice remains rejected.
+- Damage distinguishes direct hits (occupant removal, overlay, jelly, frosting, chocolate) from adjacent hits (blockers only: licorice, frosting, chocolate), deduplicated per effect. Overlay layers absorb direct hits before occupant removal while direct hits still decrement jelly/frosting; adjacent match hits do not damage jelly or overlay. Multiple distinct match groups in one wave remain separate until per-command causes settle.
+- Match waves carry identity, creation protection, activation deduplication and preferred creation anchors across matches, chains and delayed wrapped effects. Newly created specials are protected against another group and same-wave delayed Wrapped effects; independent later waves do not inherit protection. Wrapped second-blast delay also checks `settling` occupants. Terminal evaluation clears wave state.
+- Transport uses one shared destination contract, `canReceiveCandy`: playable, empty, no frosting and no chocolate; overlay is allowed as a destination because it locks the arriving occupant. Sources require a non-moving, non-overlay occupant. Explicit diagonal edges and dynamic diagonal fallback both defer to vertical supply; overlay cells block vertical supply and dispenser spawn uses the same destination contract.
+- Chocolate spread causality is per command. A command completes only when no pending effect or pending arrival destination still carries that command's cause; unrelated moving candies elsewhere do not suppress completion or spread.
 - Logical/presentation separation is enforced. Sequential presentation events are lossless through the cumulative log, `PresentationDriver` validates sequence order, and no animation callback advances domain time or gates pointer input.
 - Randomness is seeded through `nextRandom` (Mulberry32) with explicit state transitions; logical outcomes do not depend on wall-clock time or animation speed.
 - Imported data is validated at boundaries with Zod: level schema, editor JSON import, progress storage/migration and evidence import.
@@ -42,25 +45,27 @@ The [implemented architecture schematic](diagrams/implemented-architecture.svg) 
 | src/domain/topology.ts | `TopologySchema` and validated transport topology; campaign builder emits vertical edges only, while `transport.ts` adds bounded diagonal fallback into pockets with no vertical supply |
 | src/domain/event-queue.ts | Integer logical ticks, phase/sequence ordering and bounded `advance` |
 | src/domain/random.ts | `nextRandom` seeded Mulberry32 transition |
-| src/domain/resolution.ts | `Resolution`, `createResolution`, `enqueueCommand`, `emitPresentation`, `advanceResolution`, `ResolutionRules` |
+| src/domain/resolution.ts | `Resolution` including `moving` and `settling`, `createResolution`, `enqueueCommand`, `emitPresentation`, `advanceResolution` post-transport scheduling, `ResolutionRules` |
 | src/domain/gameplay-rules.ts | `gameplayRules` assembly, `completeCommands`, `evaluateTerminal`, wave clearing and legal-command re-export |
-| src/domain/interaction.ts | `OccupantReference`, `SwapCommand`, `validateCommand` |
-| src/domain/command-resolution.ts | `acceptCommand` execution-side validation and move spend |
-| src/domain/match-resolution.ts | `resolveMatches`, special creation and preferred anchors |
+| src/domain/interaction.ts | `OccupantReference`, `SwapCommand`, `validateCommand` with Fish explicit activation, Color Bomb targeting and match/locality checks |
+| src/domain/command-resolution.ts | `acceptCommand` execution-side validation, move spend and match-membership special activation |
+| src/domain/match-resolution.ts | `resolveMatches`, localized pending-arrival deferral, special creation and preferred anchors |
 | src/domain/match-wave.ts | `WaveState`, `startWave`, `activeWave`, `storeWave`, `activateStoredWave`, `clearWaves`, `protectedIndices`, `chooseCreationAnchor` |
 | src/domain/effects.ts | `DamageEffect`, direct/adjacent target normalization via `effectTargets` |
 | src/domain/execute-effects.ts | `executeEffects`, chain activation, activation deduplication and damage/special presentation payloads |
 | src/domain/damage.ts | `applyDamage` direct versus adjacent layer and occupant accounting |
 | src/domain/specials.ts, src/domain/special-effects.ts, src/domain/combinations.ts | Match groups, special footprints, damage effects and combination planning |
 | src/domain/causality.ts | Cause attribution, `mergeCauses`, `recordDamage` |
-| src/domain/transport.ts | Transport reservations and logical occupancy application |
-| src/domain/delayed-effects.ts | Wrapped effect scheduling and wave-preserving resolution |
-| src/domain/spawn.ts | Dispenser spawning |
+| src/domain/transport.ts | `canReceiveCandy`, transport reservations, vertical-supply priority and logical occupancy application |
+| src/domain/delayed-effects.ts | Wrapped effect scheduling, moving/settling guard and wave-preserving resolution |
+| src/domain/spawn.ts | Dispenser spawning through `canReceiveCandy` |
 | src/domain/drain-resolution.ts | Headless scheduler drain |
 | src/domain/presentation.ts | Sequenced `PresentationEvent`, cumulative `PresentationLog`, `appendPresentation` |
 | src/domain/scoring.ts | `scorePoints`, `scoreDamage`, `starsForWin`, `objectiveState`, `finalizeAttempt`, `attemptResult` |
 | src/domain/shuffle.ts | `hasLegalCommand` and bounded `shuffleEligible` |
 | src/domain/boosters.ts | `BOOSTER_IDS`, `BoosterInventory`, `validateBooster`, `spendBooster`, `submitBooster` |
+| tests/domain/fixtures.ts | Deterministic board/topology/blocker fixtures and `Resolution` event builders |
+| tests/domain/*.test.ts | Vitest regressions for cascade settlement, swap validation, special activation, groups/anchors, combinations, protection, blockers, wrapped timing, transport and chocolate causality |
 
 ### Application and presentation
 

@@ -23,6 +23,12 @@ export function validateCommand(game: Game, movingIds: ReadonlySet<number>, comm
     const partner = left.special === 'bomb' ? right : left
     if (!partner.special && !partner.licorice && !partner.armed) return true
   }
+  // Modern Fish activates by swapping with an adjacent ordinary candy, even
+  // when the swap does not create a match.
+  if (left.special === 'fish' || right.special === 'fish') {
+    const partner = left.special === 'fish' ? right : left
+    if (!partner.special && !partner.licorice && !partner.armed) return true
+  }
   const candidate = game.board.map(occupant => occupant && !movingIds.has(occupant.id) ? occupant : null)
   candidate[first.index] = right
   candidate[second.index] = left

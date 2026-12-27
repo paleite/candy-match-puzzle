@@ -29,23 +29,40 @@ Official reference to reopen: [King special candies help](https://candycrush.zen
 | ID | Candidate rule / observation | Status | Discriminating experiment |
 |---|---|---|---|
 | M01 | Orthogonal swaps and lines of three | Baseline documented in earlier research | Valid and invalid swaps, move counter |
-| M02 | Four, five, T/L and square create specials | Baseline documented, version dependent | Capture each orientation and creation cell |
-| M03 | Overlapping patterns | Blocked | Cross of two five-runs, four plus square, six-run, disjoint groups |
-| M04 | Special placement | Blocked | Reverse swipe direction, cascade-only matches, occupied anchor |
-| S01 | Direct tap/swipe activation | Variant dependent | Tap, drag, tap-selected neighbor, canceled pointer |
-| S02 | Combination matrix | Blocked | Each unordered pair of stripe H/V, wrapped, bomb, fish (15 pairs), both swipe directions |
-| S03 | Wrapped second explosion | Blocked | Record location before and after intervening gravity |
-| S04 | Fish targeting | Blocked | Competing jelly, blocker, delivery and normal targets, destroyed target before impact |
-| S05 | Chain reaction | Blocked | Newly created special in blast path, two simultaneous blasts |
-| B01 | Layer damage | Blocked | Direct match, adjacent match, blast, repeated hit for each layer and combination |
-| B02 | Chocolate and licorice | Blocked | Growth after overlapping moves, line blast obstruction |
-| G01 | Gravity | Blocked | Empty pocket under obstacle, competing diagonal sources, holes, dispenser |
+| M02 | Four, five, T/L and square create specials | Documented formation (King Special Candies 211939685); stripe orientation corroborated by Fandom wording but contradictory with historical swipe-direction guides — unresolved | Capture each orientation and creation cell |
+| M03 | Overlapping patterns | Project decision based on prior art; current precedence tested, not King-verified | Cross of two five-runs, four plus square, six-run, disjoint groups |
+| M04 | Special placement | Project decision; swap destination/source/intersection/row-major; cascade bias provisional | Reverse swipe direction, cascade-only matches, occupied anchor |
+| S01 | Direct tap/swipe activation | Documented Fish activation (King Fish help 25385670407709); match-membership activation and single-tap arming are project decisions | Tap, drag, tap-selected neighbor, canceled pointer |
+| S02 | Combination matrix | Corroborated for Color Bomb conversions and Wrapped/Fish basics; modern 2025 community reports that Fish+Stripe and Fish+Wrapped no longer work, contradictory with project table | Each unordered pair of stripe H/V, wrapped, bomb, fish (15 pairs), both swipe directions |
+| S03 | Wrapped second explosion | Corroborated observation (Fandom Wrapped Candy / King Community): second blast waits for gravity to finish | Record location before and after intervening gravity |
+| S04 | Fish targeting | Project decision; priority tiers and seeded ties are provisional | Competing jelly, blocker, delivery and normal targets, destroyed target before impact |
+| S05 | Chain reaction | Project decision based on prior art; wave protection and dedup tested, not King-verified | Newly created special in blast path, two simultaneous blasts |
+| B01 | Layer damage | Provisional project decision; overlay/jelly/frosting interaction and adjacent exclusion tested | Direct match, adjacent match, blast, repeated hit for each layer and combination |
+| B02 | Chocolate and licorice | Documented blocker movement/blast resistance (King Blockers 360000754717); Fandom Liquorice Swirl corroborates swap with candies but not Color Bomb; chocolate spread attribution is project decision | Growth after overlapping moves, line blast obstruction |
+| G01 | Gravity | Project decision plus Candy Crush level 2 observation (1:40.2–1:41.0); destination/overlay/vertical-supply rules are project decisions | Empty pocket under obstacle, competing diagonal sources, holes, dispenser |
 | G02 | Portals | Blocked | Occupied destination, simultaneous arrival, transport during blast |
 | C01 | Concurrent input | Blocked | Independent swap during fall, same-region swap, swap during clear |
 | C02 | Cross-region blast | Blocked | Blast through moving candy, pending swap, falling destination |
 | C03 | Terminal barrier | Blocked | Final move with cascade, objective completed during overlapping action |
 | R01 | Shuffle | Blocked | Deadlock with specials, locked candy and blockers |
 | R02 | Refill distribution | Not identifiable exactly from finite observations | Record empirical frequencies and uncertainty, do not claim hidden RNG parity |
+
+## Audit evidence (2026-12-27)
+
+Reference material was reviewed for the mechanical fidelity audit without claiming controlled modern-client recordings.
+
+| Source | Finding | Classification |
+|---|---|---|
+| King official "Learn all about the Fish" (article 25385670407709) | Fish is created by a 2x2 square and activates when swapped with an adjacent candy to clear obstacles and candies | Documented reference behavior |
+| King official "Creating and combining Special Candies" (article 211939685) | 4-line creates a striped candy, T/L creates wrapped, 5-line creates Color Bomb, 2x2 creates Fish; Wrapped clears a 3x3 area | Documented reference behavior for formation shapes and basic effects |
+| King official "Which Blockers can I find in the game?" (article 360000754717) | Licorice Swirls drop/move, are blast-resistant and stop blasts, and are cleared by adjacent matches; Licorice Locks prevent dropping/switching | Documented reference behavior |
+| Fandom Liquorice Swirl | Swirls can be selected and switched with candies, cannot be matched and cannot switch with Color Bomb/coconut wheel | Corroborated observation |
+| Fandom Striped Candy | 4 in a row creates vertical stripe; 4 in a column creates horizontal stripe. Historical swipe-direction guides conflict when swipe is perpendicular to the line | Corroborated wording / contradictory historical evidence; matched-line rule retained provisionally |
+| Fandom Colour Bomb | Color Bomb + Striped converts same-color candies to alternating horizontal/vertical stripes from top-left; conversion includes specials and locked candies and platform-dependent activation of converted specials is noted | Corroborated observation; current implementation converts eligible non-armed/non-licorice/non-bomb same-color occupants in row-major order |
+| Fandom Wrapped Candy / King Community | Second wrapped blast waits until candies finish dropping | Corroborated observation |
+| King Community (2025) Fish rework discussion | Fish + Fish creates 3 fish; community reports Fish + Wrapped and Fish + Stripe no longer work | Corroborated observation, contradictory with project combination table; no matrix change without controlled recording |
+
+Unresolved reference questions remain: stripe orientation for perpendicular swipes, modern Fish+Striped/Fish+Wrapped combinations, cascade creation-anchor selection, exact overlay/jelly/frosting layer interactions, whether modern clients allow all licorice special swaps, and platform-dependent activation of Color Bomb converted specials. Each is documented as contradictory or provisional rather than asserted parity.
 
 ## Observation protocol
 

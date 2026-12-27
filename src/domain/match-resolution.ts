@@ -9,10 +9,53 @@ import { awardScore, scorePoints } from './scoring'
 import { matchDamageEffect } from './special-effects'
 import { groups } from './specials'
 
+function pendingArrivalCanAffect(
+  state: Resolution,
+  pattern: Readonly<{ cells: readonly number[] }>,
+): number | undefined {
+  const color = state.game.board[pattern.cells[0] ?? -1]?.color
+  if (!color) return undefined
+  let maxRow = -1
+  let minColumn = 8
+  let maxColumn = -1
+  for (const index of pattern.cells) {
+    const row = Math.floor(index / 8)
+    const column = index % 8
+    maxRow = Math.max(maxRow, row)
+    minColumn = Math.min(minColumn, column)
+    maxColumn = Math.max(maxColumn, column)
+  }
+  let earliest: number | undefined
+  for (const event of state.queue.pending) {
+    if (event.payload.kind !== 'arrival') continue
+    const { occupantId, destination } = event.payload
+    if (!state.moving.has(occupantId)) continue
+    const occupant = state.game.board[destination]
+    if (!occupant || occupant.id !== occupantId || occupant.armed || occupant.licorice || occupant.special === 'bomb' || occupant.color !== color) continue
+    const row = Math.floor(destination / 8)
+    const column = destination % 8
+    // A committed same-color arrival can extend, intersect or square a pattern
+    // only when it is in the pattern's nearby columns and not already below it.
+    if (row <= maxRow + 1 && column >= minColumn - 1 && column <= maxColumn + 1) {
+      earliest = earliest === undefined ? event.tick : Math.min(earliest, event.tick)
+    }
+  }
+  return earliest
+}
+
 export function resolveMatches(state: Resolution, preferredAnchors: readonly number[] = []): Resolution {
+  if (state.settling.size) return state
   const settled = state.game.board.map(occupant => occupant && !state.moving.has(occupant.id) ? occupant : null)
   const patterns = groups(settled, 8)
   if (!patterns.length) return state
+  let retryTick: number | undefined
+  for (const pattern of patterns) {
+    const pendingTick = pendingArrivalCanAffect(state, pattern)
+    if (pendingTick !== undefined) retryTick = retryTick === undefined ? pendingTick + 1 : Math.min(retryTick, pendingTick + 1)
+  }
+  if (retryTick !== undefined) {
+    return { ...state, queue: schedule(state.queue, Math.max(state.queue.tick, retryTick), 'match', { kind: 'match' }) }
+  }
   const creations = new Map<number, Candy>()
   const reserved = new Set<number>()
   let nextId = state.game.nextId

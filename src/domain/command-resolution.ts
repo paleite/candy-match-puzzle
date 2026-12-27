@@ -10,6 +10,7 @@ import { startWave, storeWave } from './match-wave'
 import { emitPresentation, type Resolution } from './resolution'
 import { awardScore, scorePoints } from './scoring'
 import { specialCells } from './special-effects'
+import { groups } from './specials'
 
 /** Called only after identity and eligibility validation. */
 export function acceptCommand(state: Resolution, command: SwapCommand): Resolution {
@@ -45,7 +46,9 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
       const targetCells = specialCells(game, anchor, 'bomb', partner.color)
       bombEvent = { kind: 'special', special: 'bomb', anchor, targetColor: partner.color, targetCells }
       effects.push({ cells: targetCells, suppressActivation: new Set([game.board[anchor]!.id]) })
-    } else effects.push({ cells: [anchor] })
+    } else if (special === 'fish' || groups(game.board, 8).some(group => group.cells.includes(anchor))) {
+      effects.push({ cells: [anchor] })
+    }
   }
   const cellCauses = new Map(state.cellCauses)
   cellCauses.set(first, state.activeCauses)

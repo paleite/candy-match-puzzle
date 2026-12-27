@@ -14,7 +14,7 @@ export function resolveWrappedEffect(state: Resolution, occupantId: number, radi
   const anchor = state.game.board.findIndex(occupant => occupant?.id === occupantId)
   if (anchor < 0 || !state.game.board[anchor]?.armed) return state
   const wave = activeWave(state)
-  if (state.moving.has(occupantId)) return scheduleWrappedEffect(state, occupantId, radius, 1, wave.id)
+  if (state.moving.has(occupantId) || state.settling.has(occupantId)) return scheduleWrappedEffect(state, occupantId, radius, 1, wave.id)
   const game = { ...state.game, board: state.game.board.map(occupant => occupant?.id === occupantId ? { id: occupant.id, color: occupant.color } : occupant) }
   const executed = executeEffects(game, [{ cells: areaCells(8, anchor, radius).filter(index => state.game.level.topology.playable[index]) }], wave)
   const scored = executed.removedIds.has(occupantId) ? awardScore(executed.game, scorePoints.specialRemoval - scorePoints.candyRemoval) : executed.game
