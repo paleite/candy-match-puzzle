@@ -1,8 +1,8 @@
 # Cycles candy look-development experiments
 
-Status: historical look-development evidence. The selected geometry-first forms were adopted in the subsequent refinement pass and now feed the runtime sprite atlas; see [`../refinement/README.md`](../refinement/README.md) and [`../runtime-sprites.md`](../runtime-sprites.md).
+Status: historical look-development evidence. The selected geometry-first forms were later superseded by the authentic confectionery pass; the current production sources, atlas and decision record are in [`../authentic/README.md`](../authentic/README.md), [`../refinement/README.md`](../refinement/README.md) and [`../runtime-sprites.md`](../runtime-sprites.md).
 
-> **Follow-up:** the geometry-first refinement pass that implements this shortlist with custom parametric meshes, Cycles production candidates, controlled variant/lighting/material/color studies and comparison sheets is documented in [`../refinement/README.md`](../refinement/README.md).
+> **Follow-up:** the geometry-first pass is documented in [`../refinement/README.md`](../refinement/README.md); the subsequent higher-chroma, material-differentiated and geometry-aware-stripe pass is documented in [`../authentic/README.md`](../authentic/README.md).
 
 The experiments follow the rendering study supplied on 2026-12-26. They test camera/lighting/material/color-management hypotheses against the current 256x256 EEVEE artwork baseline; they do not recover or claim King's production settings.
 

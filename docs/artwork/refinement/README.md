@@ -1,6 +1,6 @@
 # Regular candy artwork refinement — geometry and look-development pass
 
-Status: **adopted in the runtime pass**. The approved candidates were copied into `docs/artwork/source/` and the game now loads WebP sprite atlases (with PNG fallbacks) under `public/assets/sprites/`; see [`../runtime-sprites.md`](../runtime-sprites.md). The 1024px 16-bit master renders, controlled experiment renders and comparison sheets remain in this directory as production evidence.
+Status: **superseded baseline pass**. The later authentic confectionery pass ([`../authentic/README.md`](../authentic/README.md)) replaced these candidates in `docs/artwork/source/` and rebuilt the WebP/PNG sprite atlases under `public/assets/sprites/`; see [`../runtime-sprites.md`](../runtime-sprites.md). The 1024px master renders, experiments and comparison sheets in this directory remain as baseline evidence.
 
 The pass follows the supplied artwork refinement brief. The primary change is geometry: all six regular candies now use custom parametric meshes instead of finished primitive shapes. Lighting, materials and color management were evaluated only after the geometry was established.
 

@@ -1,0 +1,1921 @@
+{
+  "project": "Candy Match Puzzle",
+  "purpose": "Authentic confectionery artwork refinement pass",
+  "blenderVersion": "5.3.0",
+  "renderConfig": {
+    "engine": "CYCLES",
+    "device": "CPU",
+    "samples": 64,
+    "adaptive_threshold": 0.01,
+    "denoise": true,
+    "max_bounces": 12,
+    "diffuse_bounces": 4,
+    "glossy_bounces": 6,
+    "transmission_bounces": 8,
+    "master_resolution": 1024,
+    "runtime_resolution": 256,
+    "master_color_depth": "16",
+    "view_transform": "Khronos PBR Neutral",
+    "world_strength": 0.035,
+    "exposure": -0.4
+  },
+  "lightRig": {
+    "key": {
+      "location": [
+        -3.4,
+        -5.0,
+        4.0
+      ],
+      "shape": "RECTANGLE",
+      "size": 2.6,
+      "size_y": 1.5,
+      "energy": 850.0,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "strip": {
+      "location": [
+        2.6,
+        -3.8,
+        2.8
+      ],
+      "shape": "RECTANGLE",
+      "size": 3.6,
+      "size_y": 0.42,
+      "energy": 220.0,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "fill": {
+      "location": [
+        3.0,
+        -4.2,
+        -1.6
+      ],
+      "shape": "DISK",
+      "size": 4.2,
+      "size_y": 4.2,
+      "energy": 35.0,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "rim": {
+      "location": [
+        2.0,
+        2.2,
+        3.4
+      ],
+      "shape": "RECTANGLE",
+      "size": 0.9,
+      "size_y": 2.4,
+      "energy": 85.0,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "baselineLightRig": {
+    "key": {
+      "location": [
+        -3.2,
+        -5.2,
+        4.2
+      ],
+      "shape": "RECTANGLE",
+      "size": 3.2,
+      "size_y": 2.2,
+      "energy": 680.0,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "fill": {
+      "location": [
+        3.2,
+        -4.2,
+        -1.2
+      ],
+      "shape": "DISK",
+      "size": 3.6,
+      "size_y": 3.6,
+      "energy": 145.0,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "rim": {
+      "location": [
+        2.2,
+        2.0,
+        3.2
+      ],
+      "shape": "RECTANGLE",
+      "size": 0.9,
+      "size_y": 2.4,
+      "energy": 55.0,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "palette": {
+    "red": "#F0000A",
+    "orange": "#FF8A00",
+    "yellow": "#FFE000",
+    "green": "#26BA00",
+    "blue": "#007AFF",
+    "purple": "#C400FF"
+  },
+  "stripeWhite": "#F5F6FA",
+  "stripeCenters": [
+    0.23,
+    0.5,
+    0.77
+  ],
+  "stripeWidth": 0.064,
+  "materials": {
+    "red": {
+      "roughness": 0.11,
+      "ior": 1.49,
+      "specular": 0.45,
+      "coat": 0.22,
+      "coat_roughness": 0.04,
+      "subsurface": 0.01,
+      "subsurface_radius": [
+        1.0,
+        0.14,
+        0.08
+      ],
+      "subsurface_scale": 0.18,
+      "transmission": 0.0,
+      "anisotropic": 0.0,
+      "bump_strength": 0.003,
+      "bump_scale": 60.0
+    },
+    "blue": {
+      "roughness": 0.12,
+      "ior": 1.52,
+      "specular": 0.45,
+      "coat": 0.18,
+      "coat_roughness": 0.05,
+      "subsurface": 0.0,
+      "subsurface_radius": [
+        0.1,
+        0.35,
+        1.0
+      ],
+      "subsurface_scale": 0.12,
+      "transmission": 0.0,
+      "anisotropic": 0.6,
+      "anisotropic_rotation": 0.0,
+      "bump_strength": 0.003,
+      "bump_scale": 55.0
+    },
+    "green": {
+      "roughness": 0.15,
+      "ior": 1.47,
+      "specular": 0.45,
+      "coat": 0.26,
+      "coat_roughness": 0.05,
+      "subsurface": 0.03,
+      "subsurface_radius": [
+        0.3,
+        1.0,
+        0.22
+      ],
+      "subsurface_scale": 0.15,
+      "transmission": 0.01,
+      "anisotropic": 0.0,
+      "bump_strength": 0.004,
+      "bump_scale": 48.0
+    },
+    "orange": {
+      "roughness": 0.1,
+      "ior": 1.53,
+      "specular": 0.45,
+      "coat": 0.2,
+      "coat_roughness": 0.04,
+      "subsurface": 0.04,
+      "subsurface_radius": [
+        1.0,
+        0.32,
+        0.05
+      ],
+      "subsurface_scale": 0.18,
+      "transmission": 0.02,
+      "anisotropic": 0.0,
+      "bump_strength": 0.003,
+      "bump_scale": 50.0
+    },
+    "yellow": {
+      "roughness": 0.095,
+      "ior": 1.53,
+      "specular": 0.45,
+      "coat": 0.22,
+      "coat_roughness": 0.04,
+      "subsurface": 0.08,
+      "subsurface_radius": [
+        1.0,
+        0.68,
+        0.1
+      ],
+      "subsurface_scale": 0.18,
+      "transmission": 0.05,
+      "anisotropic": 0.0,
+      "bump_strength": 0.003,
+      "bump_scale": 50.0
+    },
+    "purple": {
+      "roughness": 0.17,
+      "ior": 1.46,
+      "specular": 0.45,
+      "coat": 0.2,
+      "coat_roughness": 0.06,
+      "subsurface": 0.08,
+      "subsurface_radius": [
+        0.55,
+        0.1,
+        1.0
+      ],
+      "subsurface_scale": 0.18,
+      "transmission": 0.03,
+      "anisotropic": 0.0,
+      "bump_strength": 0.004,
+      "bump_scale": 44.0
+    },
+    "fish": {
+      "roughness": 0.155,
+      "ior": 1.46,
+      "specular": 0.45,
+      "coat": 0.2,
+      "coat_roughness": 0.06,
+      "subsurface": 0.12,
+      "subsurface_radius": [
+        0.55,
+        0.16,
+        0.7
+      ],
+      "subsurface_scale": 0.2,
+      "transmission": 0.06,
+      "anisotropic": 0.0,
+      "bump_strength": 0.004,
+      "bump_scale": 42.0
+    },
+    "film": {
+      "roughness": 0.075,
+      "ior": 1.44,
+      "specular": 0.72,
+      "coat": 0.82,
+      "coat_roughness": 0.025,
+      "subsurface": 0.0,
+      "transmission": 0.12,
+      "anisotropic": 0.0,
+      "bump_strength": 0.01,
+      "bump_scale": 34.0
+    },
+    "chocolate": {
+      "roughness": 0.235,
+      "ior": 1.46,
+      "specular": 0.48,
+      "coat": 0.24,
+      "coat_roughness": 0.09,
+      "subsurface": 0.02,
+      "subsurface_radius": [
+        0.35,
+        0.15,
+        0.08
+      ],
+      "subsurface_scale": 0.18,
+      "transmission": 0.0,
+      "anisotropic": 0.0,
+      "bump_strength": 0.016,
+      "bump_scale": 28.0
+    },
+    "pearl": {
+      "roughness": 0.095,
+      "ior": 1.55,
+      "specular": 0.62,
+      "coat": 0.62,
+      "coat_roughness": 0.022,
+      "subsurface": 0.0,
+      "transmission": 0.0,
+      "anisotropic": 0.0,
+      "bump_strength": 0.002,
+      "bump_scale": 70.0
+    }
+  },
+  "geometryParams": {
+    "blue": {
+      "body_radius": 0.985,
+      "half_height": 1.0,
+      "flange_protrusion": 0.074,
+      "flange_width": 0.15,
+      "flange_offset": 0.015,
+      "upper_dome_swell": 0.075,
+      "lower_dome_swell": -0.018,
+      "shoulder_relief": 0.016,
+      "inclination_degrees": 12.0
+    },
+    "green": {
+      "width": 2.08,
+      "height": 2.0,
+      "thickness_ratio": 0.56,
+      "superellipse_exponent": 3.15,
+      "waist_depth": 0.14,
+      "front_inflation": 0.6,
+      "rear_inflation": 0.44,
+      "front_profile_exponent": 0.56,
+      "lip_relief": 0.032,
+      "lip_position": 0.62,
+      "lip_width": 0.2
+    },
+    "orange": {
+      "width_to_height": 0.75,
+      "height": 1.333333,
+      "thickness_to_width_ratio": 0.56,
+      "perimeter_relief": 0.06,
+      "ridge_radius": 0.84,
+      "ridge_width": 0.07,
+      "groove_radius": 0.68,
+      "groove_width": 0.085,
+      "groove_depth": 0.05,
+      "boss_relief": 0.04,
+      "boss_width": 0.48,
+      "front_profile_exponent": 0.54,
+      "rear_profile_exponent": 0.65
+    },
+    "red": {
+      "length": 1.78,
+      "half_width": 0.66,
+      "half_thickness": 0.45,
+      "bend": 0.42,
+      "rotation_degrees": -40.0,
+      "taper_asymmetry": 0.11,
+      "section_exponent": 2.08,
+      "end_bulge": 0.05
+    },
+    "yellow": {
+      "width_to_height": 0.8,
+      "height": 1.0,
+      "thickness_to_width_ratio": 0.55,
+      "teardrop_taper": 0.39,
+      "perimeter_relief": 0.014,
+      "ridge_radius": 0.86,
+      "ridge_width": 0.08,
+      "groove_radius": 0.75,
+      "groove_width": 0.07,
+      "groove_depth": 0.01,
+      "boss_relief": 0.036,
+      "boss_width": 0.5,
+      "front_profile_exponent": 0.55,
+      "rear_profile_exponent": 0.62
+    },
+    "purple": {
+      "ring_radius": 0.545,
+      "center_radius": 0.64,
+      "lobe_radius": 0.545,
+      "lobe_variation": [
+        0.535,
+        0.555,
+        0.54,
+        0.548,
+        0.53,
+        0.558
+      ],
+      "depth_ratio": 0.86,
+      "aspect_x": 1.015,
+      "lobe_angles_degrees": [
+        0.0,
+        60.0,
+        120.0,
+        180.0,
+        240.0,
+        300.0
+      ],
+      "voxel_size": 0.026,
+      "smooth_iterations": 2
+    }
+  },
+  "targetCoverage": {
+    "green": 0.6,
+    "blue": 0.52,
+    "orange": 0.26,
+    "red": 0.31,
+    "purple": 0.47,
+    "yellow": 0.4,
+    "wrapped": 0.482,
+    "fish": 0.362,
+    "color-bomb": 0.475
+  },
+  "shots": [
+    {
+      "name": "candy-red-normal",
+      "file": "masters/candy-red-normal.png",
+      "family": "red",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 48,
+      "targetCoverage": 0.31,
+      "material": "red",
+      "geometryParams": {
+        "length": 1.78,
+        "half_width": 0.66,
+        "half_thickness": 0.45,
+        "bend": 0.42,
+        "rotation_degrees": -40.0,
+        "taper_asymmetry": 0.11,
+        "section_exponent": 2.08,
+        "end_bulge": 0.05
+      },
+      "viewTransform": "Khronos PBR Neutral"
+    },
+    {
+      "name": "candy-orange-normal",
+      "file": "masters/candy-orange-normal.png",
+      "family": "orange",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 48,
+      "targetCoverage": 0.26,
+      "material": "orange",
+      "geometryParams": {
+        "width_to_height": 0.75,
+        "height": 1.333333,
+        "thickness_to_width_ratio": 0.56,
+        "perimeter_relief": 0.06,
+        "ridge_radius": 0.84,
+        "ridge_width": 0.07,
+        "groove_radius": 0.68,
+        "groove_width": 0.085,
+        "groove_depth": 0.05,
+        "boss_relief": 0.04,
+        "boss_width": 0.48,
+        "front_profile_exponent": 0.54,
+        "rear_profile_exponent": 0.65
+      },
+      "viewTransform": "Khronos PBR Neutral"
+    },
+    {
+      "name": "candy-yellow-normal",
+      "file": "masters/candy-yellow-normal.png",
+      "family": "yellow",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 48,
+      "targetCoverage": 0.4,
+      "material": "yellow",
+      "geometryParams": {
+        "width_to_height": 0.8,
+        "height": 1.0,
+        "thickness_to_width_ratio": 0.55,
+        "teardrop_taper": 0.39,
+        "perimeter_relief": 0.014,
+        "ridge_radius": 0.86,
+        "ridge_width": 0.08,
+        "groove_radius": 0.75,
+        "groove_width": 0.07,
+        "groove_depth": 0.01,
+        "boss_relief": 0.036,
+        "boss_width": 0.5,
+        "front_profile_exponent": 0.55,
+        "rear_profile_exponent": 0.62
+      },
+      "viewTransform": "Khronos PBR Neutral"
+    },
+    {
+      "name": "candy-green-normal",
+      "file": "masters/candy-green-normal.png",
+      "family": "green",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 48,
+      "targetCoverage": 0.6,
+      "material": "green",
+      "geometryParams": {
+        "width": 2.08,
+        "height": 2.0,
+        "thickness_ratio": 0.56,
+        "superellipse_exponent": 3.15,
+        "waist_depth": 0.14,
+        "front_inflation": 0.6,
+        "rear_inflation": 0.44,
+        "front_profile_exponent": 0.56,
+        "lip_relief": 0.032,
+        "lip_position": 0.62,
+        "lip_width": 0.2
+      },
+      "viewTransform": "Khronos PBR Neutral"
+    },
+    {
+      "name": "candy-blue-normal",
+      "file": "masters/candy-blue-normal.png",
+      "family": "blue",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 48,
+      "targetCoverage": 0.52,
+      "material": "blue",
+      "geometryParams": {
+        "body_radius": 0.985,
+        "half_height": 1.0,
+        "flange_protrusion": 0.074,
+        "flange_width": 0.15,
+        "flange_offset": 0.015,
+        "upper_dome_swell": 0.075,
+        "lower_dome_swell": -0.018,
+        "shoulder_relief": 0.016,
+        "inclination_degrees": 12.0
+      },
+      "viewTransform": "Khronos PBR Neutral"
+    },
+    {
+      "name": "candy-purple-normal",
+      "file": "masters/candy-purple-normal.png",
+      "family": "purple",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 48,
+      "targetCoverage": 0.47,
+      "material": "purple",
+      "geometryParams": {
+        "ring_radius": 0.545,
+        "center_radius": 0.64,
+        "lobe_radius": 0.545,
+        "lobe_variation": [
+          0.535,
+          0.555,
+          0.54,
+          0.548,
+          0.53,
+          0.558
+        ],
+        "depth_ratio": 0.86,
+        "aspect_x": 1.015,
+        "lobe_angles_degrees": [
+          0.0,
+          60.0,
+          120.0,
+          180.0,
+          240.0,
+          300.0
+        ],
+        "voxel_size": 0.026,
+        "smooth_iterations": 2
+      },
+      "viewTransform": "Khronos PBR Neutral"
+    },
+    {
+      "name": "candy-red-horizontal",
+      "file": "masters/candy-red-horizontal.png",
+      "family": "red",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.31,
+      "material": "red striped",
+      "stripeMapping": "geometry-aware attributes",
+      "stripeWhite": "#F5F6FA"
+    },
+    {
+      "name": "candy-red-vertical",
+      "file": "masters/candy-red-vertical.png",
+      "family": "red",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.31,
+      "material": "red striped",
+      "stripeMapping": "geometry-aware attributes",
+      "stripeWhite": "#F5F6FA"
+    },
+    {
+      "name": "candy-orange-horizontal",
+      "file": "masters/candy-orange-horizontal.png",
+      "family": "orange",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.26,
+      "material": "orange striped",
+      "stripeMapping": "geometry-aware attributes",
+      "stripeWhite": "#F5F6FA"
+    },
+    {
+      "name": "candy-orange-vertical",
+      "file": "masters/candy-orange-vertical.png",
+      "family": "orange",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.26,
+      "material": "orange striped",
+      "stripeMapping": "geometry-aware attributes",
+      "stripeWhite": "#F5F6FA"
+    },
+    {
+      "name": "candy-yellow-horizontal",
+      "file": "masters/candy-yellow-horizontal.png",
+      "family": "yellow",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.4,
+      "material": "yellow striped",
+      "stripeMapping": "geometry-aware attributes",
+      "stripeWhite": "#F5F6FA"
+    },
+    {
+      "name": "candy-yellow-vertical",
+      "file": "masters/candy-yellow-vertical.png",
+      "family": "yellow",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.4,
+      "material": "yellow striped",
+      "stripeMapping": "geometry-aware attributes",
+      "stripeWhite": "#F5F6FA"
+    },
+    {
+      "name": "candy-green-horizontal",
+      "file": "masters/candy-green-horizontal.png",
+      "family": "green",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.6,
+      "material": "green striped",
+      "stripeMapping": "geometry-aware attributes",
+      "stripeWhite": "#F5F6FA"
+    },
+    {
+      "name": "candy-green-vertical",
+      "file": "masters/candy-green-vertical.png",
+      "family": "green",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.6,
+      "material": "green striped",
+      "stripeMapping": "geometry-aware attributes",
+      "stripeWhite": "#F5F6FA"
+    },
+    {
+      "name": "candy-blue-horizontal",
+      "file": "masters/candy-blue-horizontal.png",
+      "family": "blue",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.52,
+      "material": "blue striped",
+      "stripeMapping": "geometry-aware attributes",
+      "stripeWhite": "#F5F6FA"
+    },
+    {
+      "name": "candy-blue-vertical",
+      "file": "masters/candy-blue-vertical.png",
+      "family": "blue",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.52,
+      "material": "blue striped",
+      "stripeMapping": "geometry-aware attributes",
+      "stripeWhite": "#F5F6FA"
+    },
+    {
+      "name": "candy-purple-horizontal",
+      "file": "masters/candy-purple-horizontal.png",
+      "family": "purple",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.47,
+      "material": "purple striped",
+      "stripeMapping": "geometry-aware attributes",
+      "stripeWhite": "#F5F6FA"
+    },
+    {
+      "name": "candy-purple-vertical",
+      "file": "masters/candy-purple-vertical.png",
+      "family": "purple",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.47,
+      "material": "purple striped",
+      "stripeMapping": "geometry-aware attributes",
+      "stripeWhite": "#F5F6FA"
+    },
+    {
+      "name": "candy-red-wrapped",
+      "file": "masters/candy-red-wrapped.png",
+      "family": "red",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.482,
+      "material": "conformal packaging film + enclosed candy",
+      "notes": "Gathered/crimped film ends, no decorative fasteners."
+    },
+    {
+      "name": "candy-orange-wrapped",
+      "file": "masters/candy-orange-wrapped.png",
+      "family": "orange",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.482,
+      "material": "conformal packaging film + enclosed candy",
+      "notes": "Gathered/crimped film ends, no decorative fasteners."
+    },
+    {
+      "name": "candy-yellow-wrapped",
+      "file": "masters/candy-yellow-wrapped.png",
+      "family": "yellow",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.482,
+      "material": "conformal packaging film + enclosed candy",
+      "notes": "Gathered/crimped film ends, no decorative fasteners."
+    },
+    {
+      "name": "candy-green-wrapped",
+      "file": "masters/candy-green-wrapped.png",
+      "family": "green",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.482,
+      "material": "conformal packaging film + enclosed candy",
+      "notes": "Gathered/crimped film ends, no decorative fasteners."
+    },
+    {
+      "name": "candy-blue-wrapped",
+      "file": "masters/candy-blue-wrapped.png",
+      "family": "blue",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.482,
+      "material": "conformal packaging film + enclosed candy",
+      "notes": "Gathered/crimped film ends, no decorative fasteners."
+    },
+    {
+      "name": "candy-purple-wrapped",
+      "file": "masters/candy-purple-wrapped.png",
+      "family": "purple",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.482,
+      "material": "conformal packaging film + enclosed candy",
+      "notes": "Gathered/crimped film ends, no decorative fasteners."
+    },
+    {
+      "name": "candy-red-fish",
+      "file": "masters/candy-red-fish.png",
+      "family": "red",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.362,
+      "material": "translucent gummy fish",
+      "notes": "Streamlined body, integrated fins, subtle molded eye."
+    },
+    {
+      "name": "candy-orange-fish",
+      "file": "masters/candy-orange-fish.png",
+      "family": "orange",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.362,
+      "material": "translucent gummy fish",
+      "notes": "Streamlined body, integrated fins, subtle molded eye."
+    },
+    {
+      "name": "candy-yellow-fish",
+      "file": "masters/candy-yellow-fish.png",
+      "family": "yellow",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.362,
+      "material": "translucent gummy fish",
+      "notes": "Streamlined body, integrated fins, subtle molded eye."
+    },
+    {
+      "name": "candy-green-fish",
+      "file": "masters/candy-green-fish.png",
+      "family": "green",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.362,
+      "material": "translucent gummy fish",
+      "notes": "Streamlined body, integrated fins, subtle molded eye."
+    },
+    {
+      "name": "candy-blue-fish",
+      "file": "masters/candy-blue-fish.png",
+      "family": "blue",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.362,
+      "material": "translucent gummy fish",
+      "notes": "Streamlined body, integrated fins, subtle molded eye."
+    },
+    {
+      "name": "candy-purple-fish",
+      "file": "masters/candy-purple-fish.png",
+      "family": "purple",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.362,
+      "material": "translucent gummy fish",
+      "notes": "Streamlined body, integrated fins, subtle molded eye."
+    },
+    {
+      "name": "candy-color-bomb",
+      "file": "masters/candy-color-bomb.png",
+      "family": "color-bomb",
+      "stage": "masters",
+      "resolution": 1024,
+      "samples": 32,
+      "targetCoverage": 0.475,
+      "material": "chocolate + sugar pearls",
+      "notes": "Deterministic Poisson-disk sugar dragees embedded in chocolate."
+    },
+    {
+      "name": "lighting-baseline-rig",
+      "file": "experiments/lighting-baseline-rig.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "lighting",
+      "description": "Previous pass rig (key 3.2x2.2 / fill 145 W / rim 55 W, world 0.15)",
+      "enabledLights": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "worldStrength": 0.15,
+      "lightRig": {
+        "key": {
+          "location": [
+            -3.2,
+            -5.2,
+            4.2
+          ],
+          "shape": "RECTANGLE",
+          "size": 3.2,
+          "size_y": 2.2,
+          "energy": 680.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "fill": {
+          "location": [
+            3.2,
+            -4.2,
+            -1.2
+          ],
+          "shape": "DISK",
+          "size": 3.6,
+          "size_y": 3.6,
+          "energy": 145.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "rim": {
+          "location": [
+            2.2,
+            2.0,
+            3.2
+          ],
+          "shape": "RECTANGLE",
+          "size": 0.9,
+          "size_y": 2.4,
+          "energy": 55.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "lighting-reduced-fill",
+      "file": "experiments/lighting-reduced-fill.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "lighting",
+      "description": "New rig with environment reduced further",
+      "enabledLights": [
+        "key",
+        "strip",
+        "fill",
+        "rim"
+      ],
+      "worldStrength": 0.015,
+      "lightRig": {
+        "key": {
+          "location": [
+            -3.4,
+            -5.0,
+            4.0
+          ],
+          "shape": "RECTANGLE",
+          "size": 2.6,
+          "size_y": 1.5,
+          "energy": 850.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "strip": {
+          "location": [
+            2.6,
+            -3.8,
+            2.8
+          ],
+          "shape": "RECTANGLE",
+          "size": 3.6,
+          "size_y": 0.42,
+          "energy": 220.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "fill": {
+          "location": [
+            3.0,
+            -4.2,
+            -1.6
+          ],
+          "shape": "DISK",
+          "size": 4.2,
+          "size_y": 4.2,
+          "energy": 35.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "rim": {
+          "location": [
+            2.0,
+            2.2,
+            3.4
+          ],
+          "shape": "RECTANGLE",
+          "size": 0.9,
+          "size_y": 2.4,
+          "energy": 85.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "lighting-key-dimensions",
+      "file": "experiments/lighting-key-dimensions.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "lighting",
+      "description": "New key 2.6x1.5 plus fill/rim, strip disabled",
+      "enabledLights": [
+        "key",
+        "fill",
+        "rim"
+      ],
+      "worldStrength": 0.035,
+      "lightRig": {
+        "key": {
+          "location": [
+            -3.4,
+            -5.0,
+            4.0
+          ],
+          "shape": "RECTANGLE",
+          "size": 2.6,
+          "size_y": 1.5,
+          "energy": 850.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "strip": {
+          "location": [
+            2.6,
+            -3.8,
+            2.8
+          ],
+          "shape": "RECTANGLE",
+          "size": 3.6,
+          "size_y": 0.42,
+          "energy": 220.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "fill": {
+          "location": [
+            3.0,
+            -4.2,
+            -1.6
+          ],
+          "shape": "DISK",
+          "size": 4.2,
+          "size_y": 4.2,
+          "energy": 35.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "rim": {
+          "location": [
+            2.0,
+            2.2,
+            3.4
+          ],
+          "shape": "RECTANGLE",
+          "size": 0.9,
+          "size_y": 2.4,
+          "energy": 85.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "lighting-strip-added",
+      "file": "experiments/lighting-strip-added.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "lighting",
+      "description": "Selected studio rig: key + narrow horizontal strip + fill + rim, world 0.035",
+      "enabledLights": [
+        "key",
+        "strip",
+        "fill",
+        "rim"
+      ],
+      "worldStrength": 0.035,
+      "lightRig": {
+        "key": {
+          "location": [
+            -3.4,
+            -5.0,
+            4.0
+          ],
+          "shape": "RECTANGLE",
+          "size": 2.6,
+          "size_y": 1.5,
+          "energy": 850.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "strip": {
+          "location": [
+            2.6,
+            -3.8,
+            2.8
+          ],
+          "shape": "RECTANGLE",
+          "size": 3.6,
+          "size_y": 0.42,
+          "energy": 220.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "fill": {
+          "location": [
+            3.0,
+            -4.2,
+            -1.6
+          ],
+          "shape": "DISK",
+          "size": 4.2,
+          "size_y": 4.2,
+          "energy": 35.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "rim": {
+          "location": [
+            2.0,
+            2.2,
+            3.4
+          ],
+          "shape": "RECTANGLE",
+          "size": 0.9,
+          "size_y": 2.4,
+          "energy": 85.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "lighting-environment-only",
+      "file": "experiments/lighting-environment-only.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "lighting",
+      "description": "Neutral environment only, no area lights",
+      "enabledLights": [],
+      "worldStrength": 0.5,
+      "lightRig": {
+        "key": {
+          "location": [
+            -3.4,
+            -5.0,
+            4.0
+          ],
+          "shape": "RECTANGLE",
+          "size": 2.6,
+          "size_y": 1.5,
+          "energy": 850.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "strip": {
+          "location": [
+            2.6,
+            -3.8,
+            2.8
+          ],
+          "shape": "RECTANGLE",
+          "size": 3.6,
+          "size_y": 0.42,
+          "energy": 220.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "fill": {
+          "location": [
+            3.0,
+            -4.2,
+            -1.6
+          ],
+          "shape": "DISK",
+          "size": 4.2,
+          "size_y": 4.2,
+          "energy": 35.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "rim": {
+          "location": [
+            2.0,
+            2.2,
+            3.4
+          ],
+          "shape": "RECTANGLE",
+          "size": 0.9,
+          "size_y": 2.4,
+          "energy": 85.0,
+          "color": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    {
+      "name": "color-standard-red",
+      "file": "experiments/color-standard-red.png",
+      "family": "red",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform Standard",
+      "viewTransform": "Standard"
+    },
+    {
+      "name": "color-standard-orange",
+      "file": "experiments/color-standard-orange.png",
+      "family": "orange",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform Standard",
+      "viewTransform": "Standard"
+    },
+    {
+      "name": "color-standard-yellow",
+      "file": "experiments/color-standard-yellow.png",
+      "family": "yellow",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform Standard",
+      "viewTransform": "Standard"
+    },
+    {
+      "name": "color-standard-green",
+      "file": "experiments/color-standard-green.png",
+      "family": "green",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform Standard",
+      "viewTransform": "Standard"
+    },
+    {
+      "name": "color-standard-blue",
+      "file": "experiments/color-standard-blue.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform Standard",
+      "viewTransform": "Standard"
+    },
+    {
+      "name": "color-standard-purple",
+      "file": "experiments/color-standard-purple.png",
+      "family": "purple",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform Standard",
+      "viewTransform": "Standard"
+    },
+    {
+      "name": "color-agx-red",
+      "file": "experiments/color-agx-red.png",
+      "family": "red",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform AgX",
+      "viewTransform": "AgX"
+    },
+    {
+      "name": "color-agx-orange",
+      "file": "experiments/color-agx-orange.png",
+      "family": "orange",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform AgX",
+      "viewTransform": "AgX"
+    },
+    {
+      "name": "color-agx-yellow",
+      "file": "experiments/color-agx-yellow.png",
+      "family": "yellow",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform AgX",
+      "viewTransform": "AgX"
+    },
+    {
+      "name": "color-agx-green",
+      "file": "experiments/color-agx-green.png",
+      "family": "green",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform AgX",
+      "viewTransform": "AgX"
+    },
+    {
+      "name": "color-agx-blue",
+      "file": "experiments/color-agx-blue.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform AgX",
+      "viewTransform": "AgX"
+    },
+    {
+      "name": "color-agx-purple",
+      "file": "experiments/color-agx-purple.png",
+      "family": "purple",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform AgX",
+      "viewTransform": "AgX"
+    },
+    {
+      "name": "color-khronos-pbr-neutral-red",
+      "file": "experiments/color-khronos-pbr-neutral-red.png",
+      "family": "red",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform Khronos PBR Neutral",
+      "viewTransform": "Khronos PBR Neutral"
+    },
+    {
+      "name": "color-khronos-pbr-neutral-orange",
+      "file": "experiments/color-khronos-pbr-neutral-orange.png",
+      "family": "orange",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform Khronos PBR Neutral",
+      "viewTransform": "Khronos PBR Neutral"
+    },
+    {
+      "name": "color-khronos-pbr-neutral-yellow",
+      "file": "experiments/color-khronos-pbr-neutral-yellow.png",
+      "family": "yellow",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform Khronos PBR Neutral",
+      "viewTransform": "Khronos PBR Neutral"
+    },
+    {
+      "name": "color-khronos-pbr-neutral-green",
+      "file": "experiments/color-khronos-pbr-neutral-green.png",
+      "family": "green",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform Khronos PBR Neutral",
+      "viewTransform": "Khronos PBR Neutral"
+    },
+    {
+      "name": "color-khronos-pbr-neutral-blue",
+      "file": "experiments/color-khronos-pbr-neutral-blue.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform Khronos PBR Neutral",
+      "viewTransform": "Khronos PBR Neutral"
+    },
+    {
+      "name": "color-khronos-pbr-neutral-purple",
+      "file": "experiments/color-khronos-pbr-neutral-purple.png",
+      "family": "purple",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "color-management",
+      "description": "View transform Khronos PBR Neutral",
+      "viewTransform": "Khronos PBR Neutral"
+    },
+    {
+      "name": "mat-roughness-008",
+      "file": "experiments/mat-roughness-008.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Roughness 0.08",
+      "familyColor": "blue",
+      "overrides": {
+        "roughness": 0.08
+      }
+    },
+    {
+      "name": "mat-roughness-014",
+      "file": "experiments/mat-roughness-014.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Roughness 0.14",
+      "familyColor": "blue",
+      "overrides": {
+        "roughness": 0.14
+      }
+    },
+    {
+      "name": "mat-roughness-020",
+      "file": "experiments/mat-roughness-020.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Roughness 0.20",
+      "familyColor": "blue",
+      "overrides": {
+        "roughness": 0.2
+      }
+    },
+    {
+      "name": "mat-coat-020",
+      "file": "experiments/mat-coat-020.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Coat 0.20",
+      "familyColor": "blue",
+      "overrides": {
+        "coat": 0.2,
+        "coat_roughness": 0.09
+      }
+    },
+    {
+      "name": "mat-coat-035",
+      "file": "experiments/mat-coat-035.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Coat 0.35",
+      "familyColor": "blue",
+      "overrides": {
+        "coat": 0.35,
+        "coat_roughness": 0.05
+      }
+    },
+    {
+      "name": "mat-coat-050",
+      "file": "experiments/mat-coat-050.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Coat 0.50",
+      "familyColor": "blue",
+      "overrides": {
+        "coat": 0.5,
+        "coat_roughness": 0.03
+      }
+    },
+    {
+      "name": "mat-transmission-000",
+      "file": "experiments/mat-transmission-000.png",
+      "family": "orange",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Orange transmission 0.0",
+      "familyColor": "orange",
+      "overrides": {
+        "transmission": 0.0
+      }
+    },
+    {
+      "name": "mat-transmission-008",
+      "file": "experiments/mat-transmission-008.png",
+      "family": "orange",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Orange transmission 0.08",
+      "familyColor": "orange",
+      "overrides": {
+        "transmission": 0.08
+      }
+    },
+    {
+      "name": "mat-transmission-018",
+      "file": "experiments/mat-transmission-018.png",
+      "family": "orange",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Orange transmission 0.18",
+      "familyColor": "orange",
+      "overrides": {
+        "transmission": 0.18
+      }
+    },
+    {
+      "name": "mat-sss-000",
+      "file": "experiments/mat-sss-000.png",
+      "family": "purple",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Purple subsurface 0.0",
+      "familyColor": "purple",
+      "overrides": {
+        "subsurface": 0.0
+      }
+    },
+    {
+      "name": "mat-sss-012",
+      "file": "experiments/mat-sss-012.png",
+      "family": "purple",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Purple subsurface 0.12",
+      "familyColor": "purple",
+      "overrides": {
+        "subsurface": 0.12
+      }
+    },
+    {
+      "name": "mat-sss-024",
+      "file": "experiments/mat-sss-024.png",
+      "family": "purple",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Purple subsurface 0.24",
+      "familyColor": "purple",
+      "overrides": {
+        "subsurface": 0.24
+      }
+    },
+    {
+      "name": "mat-chroma-muted-red",
+      "file": "experiments/mat-chroma-muted-red.png",
+      "family": "red",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Previous muted red palette",
+      "familyColor": "red",
+      "overrides": {
+        "_color": "#E83C4B"
+      }
+    },
+    {
+      "name": "mat-chroma-selected-red",
+      "file": "experiments/mat-chroma-selected-red.png",
+      "family": "red",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Selected chroma red",
+      "familyColor": "red",
+      "overrides": {}
+    },
+    {
+      "name": "mat-chroma-saturated-red",
+      "file": "experiments/mat-chroma-saturated-red.png",
+      "family": "red",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "More saturated red albedo",
+      "familyColor": "red",
+      "overrides": {
+        "_color": "#FF0000"
+      }
+    },
+    {
+      "name": "mat-chroma-muted-blue",
+      "file": "experiments/mat-chroma-muted-blue.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Previous muted blue palette",
+      "familyColor": "blue",
+      "overrides": {
+        "_color": "#3295ED"
+      }
+    },
+    {
+      "name": "mat-chroma-selected-blue",
+      "file": "experiments/mat-chroma-selected-blue.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "Selected chroma blue",
+      "familyColor": "blue",
+      "overrides": {}
+    },
+    {
+      "name": "mat-chroma-saturated-blue",
+      "file": "experiments/mat-chroma-saturated-blue.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "material",
+      "description": "More saturated blue albedo",
+      "familyColor": "blue",
+      "overrides": {
+        "_color": "#001CFF"
+      }
+    },
+    {
+      "name": "blue-dir-isotropic",
+      "file": "experiments/blue-dir-isotropic.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "blue-directional",
+      "description": "Isotropic baseline material, no strip light",
+      "anisotropic": 0.0,
+      "directionalMicro": 0.0,
+      "enabledLights": [
+        "key",
+        "fill",
+        "rim"
+      ]
+    },
+    {
+      "name": "blue-dir-anisotropy-only",
+      "file": "experiments/blue-dir-anisotropy-only.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "blue-directional",
+      "description": "Circumferential anisotropy only, no strip light",
+      "anisotropic": 0.58,
+      "directionalMicro": 0.0,
+      "enabledLights": [
+        "key",
+        "fill",
+        "rim"
+      ]
+    },
+    {
+      "name": "blue-dir-micro-only",
+      "file": "experiments/blue-dir-micro-only.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "blue-directional",
+      "description": "Directional micro-normal only, no strip light",
+      "anisotropic": 0.0,
+      "directionalMicro": 0.035,
+      "enabledLights": [
+        "key",
+        "fill",
+        "rim"
+      ]
+    },
+    {
+      "name": "blue-dir-strip-only",
+      "file": "experiments/blue-dir-strip-only.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "blue-directional",
+      "description": "Elongated strip-light reflections only, isotropic material",
+      "anisotropic": 0.0,
+      "directionalMicro": 0.0,
+      "enabledLights": [
+        "key",
+        "strip",
+        "fill",
+        "rim"
+      ]
+    },
+    {
+      "name": "blue-dir-combined",
+      "file": "experiments/blue-dir-combined.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "blue-directional",
+      "description": "Selected: circumferential anisotropy + elongated strip light (no microtexture)",
+      "anisotropic": 0.58,
+      "directionalMicro": 0.0,
+      "enabledLights": [
+        "key",
+        "strip",
+        "fill",
+        "rim"
+      ]
+    },
+    {
+      "name": "stripe-planar-cream-blue-h",
+      "file": "experiments/stripe-planar-cream-blue-h.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "stripe-construction",
+      "description": "Legacy planar Generated mapping with cream white",
+      "stripeMapping": "planar",
+      "stripeWhite": "#FFF4D9",
+      "orientation": "horizontal"
+    },
+    {
+      "name": "stripe-attr-cream-blue-h",
+      "file": "experiments/stripe-attr-cream-blue-h.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "stripe-construction",
+      "description": "Geometry-aware attributes with legacy cream white",
+      "stripeMapping": "attribute",
+      "stripeWhite": "#FFF4D9",
+      "orientation": "horizontal"
+    },
+    {
+      "name": "stripe-attr-neutral-blue-h",
+      "file": "experiments/stripe-attr-neutral-blue-h.png",
+      "family": "blue",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "stripe-construction",
+      "description": "Selected: geometry-aware attributes + neutral white",
+      "stripeMapping": "attribute",
+      "stripeWhite": "#F5F6FA",
+      "orientation": "horizontal"
+    },
+    {
+      "name": "stripe-attr-neutral-red-v",
+      "file": "experiments/stripe-attr-neutral-red-v.png",
+      "family": "red",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "stripe-construction",
+      "description": "Selected red longitudinal mapping + neutral white",
+      "stripeMapping": "attribute",
+      "stripeWhite": "#F5F6FA",
+      "orientation": "vertical"
+    },
+    {
+      "name": "stripe-planar-cream-red-v",
+      "file": "experiments/stripe-planar-cream-red-v.png",
+      "family": "red",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "stripe-construction",
+      "description": "Legacy planar Generated mapping on red vertical",
+      "stripeMapping": "planar",
+      "stripeWhite": "#FFF4D9",
+      "orientation": "vertical"
+    },
+    {
+      "name": "stripe-attr-neutral-purple-h",
+      "file": "experiments/stripe-attr-neutral-purple-h.png",
+      "family": "purple",
+      "stage": "experiments",
+      "resolution": 512,
+      "samples": 16,
+      "experiment": "stripe-construction",
+      "description": "Selected purple horizontal mapping",
+      "stripeMapping": "attribute",
+      "stripeWhite": "#F5F6FA",
+      "orientation": "horizontal"
+    },
+    {
+      "name": "blue-diagnostic-beauty",
+      "file": "diagnostics/blue-beauty.png",
+      "family": "blue",
+      "stage": "diagnostics",
+      "resolution": 512,
+      "passes": [
+        "DiffuseColor",
+        "DiffuseDirect",
+        "DiffuseIndirect",
+        "GlossyDirect",
+        "GlossyIndirect",
+        "Transmission",
+        "AmbientOcclusion",
+        "Normal"
+      ]
+    },
+    {
+      "name": "blue-diagnostic-passes",
+      "file": "diagnostics/blue-diagnostic.exr",
+      "family": "blue",
+      "stage": "diagnostics",
+      "resolution": 512,
+      "passes": [
+        "DiffuseColor",
+        "DiffuseDirect",
+        "DiffuseIndirect",
+        "GlossyDirect",
+        "GlossyIndirect",
+        "Transmission",
+        "AmbientOcclusion",
+        "Normal"
+      ],
+      "note": "Multilayer EXR containing view-layer diagnostic passes."
+    },
+    {
+      "name": "stripe-mask",
+      "file": "diagnostics/stripe-mask.png",
+      "family": "blue",
+      "stage": "diagnostics",
+      "resolution": 512,
+      "note": "Emission mask from stripe_h attribute"
+    }
+  ]
+}

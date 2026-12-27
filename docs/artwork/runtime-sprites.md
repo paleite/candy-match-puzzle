@@ -6,7 +6,7 @@ The game serves artwork from WebP sprite atlases with PNG fallbacks. Individual 
 
 | Path | Contents |
 |---|---|
-| `docs/artwork/source/` | Canonical 74 source PNGs. Regular candy files include the refined artwork adopted from `docs/artwork/refinement/candidates/`. |
+| `docs/artwork/source/` | Canonical 74 source PNGs. Candy files include the authentic confectionery pass adopted from `docs/artwork/authentic/candidates/`. |
 | `public/assets/sprites/standard.webp` | Primary standard-tier atlas (73 frames, 2048×1162, half-size frames except full-tier-only assets). |
 | `public/assets/sprites/standard.png` | Lossless fallback for `standard.webp`. |
 | `public/assets/sprites/full.webp` | Primary full-tier atlas (73 frames, 2048×3092, source-size masters). |
