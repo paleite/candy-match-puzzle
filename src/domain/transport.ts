@@ -23,6 +23,46 @@ function hasVerticalSupply(game: Game, index: number, dispensers: ReadonlySet<nu
   return false
 }
 
+/** Immediate next transport destinations for one occupant under the current snapshot. */
+export function transportSuccessors(game: Game, source: number): number[] {
+  if (!openCell(game, source) || game.overlay[source]) return []
+  const dispensers = new Set(game.level.topology.dispensers)
+  const priority = { vertical: 0, diagonal: 1, portal: 2 }
+  const edges = game.level.topology.edges.filter(edge => edge.source === source).sort((a, b) => priority[a.kind] - priority[b.kind] || b.destination - a.destination || a.source - b.source)
+  for (const edge of edges) {
+    if (!canReceiveCandy(game, edge.destination)) continue
+    if (edge.kind === 'diagonal' && hasVerticalSupply(game, edge.destination, dispensers)) continue
+    return [edge.destination]
+  }
+  const result = new Set<number>()
+  const row = Math.floor(source / 8)
+  const column = source % 8
+  if (row < 7) {
+    const below = source + 8
+    if (!(openCell(game, below) && !game.board[below])) {
+      for (const destination of [column > 0 ? source + 7 : -1, column < 7 ? source + 9 : -1]) {
+        if (destination < 0 || !canReceiveCandy(game, destination) || hasVerticalSupply(game, destination, dispensers)) continue
+        result.add(destination)
+      }
+    }
+  }
+  return [...result]
+}
+
+/** Possible match-phase positions after future transport steps; includes source only when it cannot move. */
+export function futureTransportCells(game: Game, source: number): Set<number> {
+  const positions = new Set<number>()
+  const pending = transportSuccessors(game, source)
+  if (!pending.length) return new Set([source])
+  while (pending.length) {
+    const cell = pending.pop()!
+    if (positions.has(cell)) continue
+    positions.add(cell)
+    for (const next of transportSuccessors(game, cell)) if (!positions.has(next)) pending.push(next)
+  }
+  return positions
+}
+
 /** Reserve disjoint endpoints against one immutable board snapshot. */
 export function planTransport(game: Game, movingIds: ReadonlySet<number>): Transport[] {
   const priority = { vertical: 0, diagonal: 1, portal: 2 }

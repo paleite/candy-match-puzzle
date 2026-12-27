@@ -7,16 +7,17 @@ import { appendPresentation, emptyPresentationLog, type PresentationLog, type Pr
 import { finalizeAttempt } from './scoring'
 import { applyTransport, planTransport } from './transport'
 
+export type MatchRequest = Readonly<{ preferredAnchors?: readonly number[]; preferredOccupantIds?: readonly number[]; causes?: Causes }>
 export type ResolutionEvent =
   | { kind: 'input'; command: SwapCommand }
   | { kind: 'arrival'; occupantId: number; destination: number }
   | { kind: 'effect'; occupantId: number; radius: number; causes: Causes; waveId: number }
-  | { kind: 'match'; preferredAnchors?: readonly number[] }
+  | ({ kind: 'match' } & MatchRequest)
   | { kind: 'transport' }
   | { kind: 'terminal' }
-export type Resolution = Readonly<{ game: Game; moving: ReadonlySet<number>; settling: ReadonlySet<number>; queue: EventQueue<ResolutionEvent>; chocolateCommands: readonly (boolean | null)[]; cellCauses: ReadonlyMap<number, Causes>; activeCauses: Causes; presentation: PresentationLog; wave: WaveState }>
+export type Resolution = Readonly<{ game: Game; moving: ReadonlySet<number>; settling: ReadonlySet<number>; queue: EventQueue<ResolutionEvent>; chocolateCommands: readonly (boolean | null)[]; cellCauses: ReadonlyMap<number, Causes>; activeCauses: Causes; pendingMatch?: MatchRequest; presentation: PresentationLog; wave: WaveState }>
 export function createResolution(game: Game): Resolution {
-  return { game, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], presentation: emptyPresentationLog(), wave: emptyWaveState() }
+  return { game, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], pendingMatch: undefined, presentation: emptyPresentationLog(), wave: emptyWaveState() }
 }
 export function enqueueCommand(state: Resolution, command: SwapCommand): Resolution {
   return { ...state, queue: schedule(state.queue, state.queue.tick, 'input', { kind: 'input', command }) }
@@ -29,7 +30,7 @@ export function emitPresentation(state: Resolution, ...payloads: readonly Presen
 export type ResolutionRules = {
   accept: (state: Resolution, command: SwapCommand) => Resolution
   effect: (state: Resolution, occupantId: number, radius: number) => Resolution
-  match: (state: Resolution, preferredAnchors?: readonly number[]) => Resolution
+  match: (state: Resolution, request?: MatchRequest) => Resolution
   spawn: (state: Resolution) => Resolution
   complete: (state: Resolution) => Resolution
   terminal: (state: Resolution) => Resolution
@@ -58,7 +59,7 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
       case 'effect':
         if (state.game.board.some(occupant => occupant?.id === payload.occupantId)) state = rules.effect(activateStoredWave({ ...state, activeCauses: payload.causes }, payload.waveId), payload.occupantId, payload.radius)
         break
-      case 'match': state = rules.match(state, payload.preferredAnchors); break
+      case 'match': state = rules.match(state, payload); break
       case 'transport': {
         const hadArrivals = state.settling.size > 0
         const transfers = planTransport(state.game, state.moving)
@@ -73,16 +74,16 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
           cellCauses.set(transfer.destination, mergeCauses(occupantCauses, vacancyCauses))
           pending = schedule(pending, event.tick + 1, 'arrival', { kind: 'arrival', occupantId: transfer.occupantId, destination: transfer.destination })
         }
-        if (hadArrivals) pending = schedule(pending, event.tick, 'match', { kind: 'match' })
+        if (hadArrivals) pending = schedule(pending, event.tick, 'match', { kind: 'match', ...(state.pendingMatch ?? {}) })
         state = rules.spawn({ ...state, cellCauses, moving, settling: new Set(), queue: pending, game: { ...state.game, board: applyTransport(state.game.board, transfers) } })
         break
       }
       case 'terminal':
-        if (!state.moving.size && !state.queue.pending.length) state = rules.terminal(state)
+        if (!state.moving.size && !state.queue.pending.length && !state.pendingMatch) state = rules.terminal(state)
         break
     }
     if (payload.kind !== 'terminal' && !state.queue.pending.some(item => item.tick === event.tick && item.phase !== 'input' && item.phase !== 'terminal')) state = rules.complete(state)
-    if (payload.kind !== 'terminal' && !state.moving.size && !state.queue.pending.length) {
+    if (payload.kind !== 'terminal' && !state.moving.size && !state.queue.pending.length && !state.pendingMatch) {
       state = { ...state, queue: schedule(state.queue, event.tick, 'terminal', { kind: 'terminal' }) }
     }
     return { state, queue: state.queue }

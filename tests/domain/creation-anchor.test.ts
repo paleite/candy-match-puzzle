@@ -4,7 +4,7 @@ import { resolveMatches } from '../../src/domain/match-resolution'
 import { chooseCreationAnchor } from '../../src/domain/match-wave'
 import { boardLayout, createFixture } from './fixtures'
 
-describe('P1 special creation anchors', () => {
+describe('[characterization] P1 special creation anchors', () => {
   it('prefers the requested swap destination order within the pattern', () => {
     const fixture = createFixture({ layout: boardLayout() })
     const pattern = { cells: [10, 11, 12], intersections: [] }
@@ -44,13 +44,13 @@ describe('P1 special creation anchors', () => {
     const horizontal = createFixture({
       layout: boardLayout({ '3,1': 'B', '3,2': 'B', '3,3': 'B', '3,4': 'B' }),
     })
-    const horizontalResult = resolveMatches(horizontal.resolution, [horizontal.index(3, 4), horizontal.index(3, 3)])
+    const horizontalResult = resolveMatches(horizontal.resolution, { preferredAnchors: [horizontal.index(3, 4), horizontal.index(3, 3)] })
     expect(horizontalResult.game.board[horizontal.index(3, 4)]?.special).toBe('vertical')
 
     const vertical = createFixture({
       layout: boardLayout({ '1,3': 'B', '2,3': 'B', '3,3': 'B', '4,3': 'B', '1,2': 'G', '1,4': 'G' }),
     })
-    const verticalResult = resolveMatches(vertical.resolution, [vertical.index(4, 3), vertical.index(3, 3)])
+    const verticalResult = resolveMatches(vertical.resolution, { preferredAnchors: [vertical.index(4, 3), vertical.index(3, 3)] })
     expect(verticalResult.game.board[vertical.index(4, 3)]?.special).toBe('horizontal')
   })
 })

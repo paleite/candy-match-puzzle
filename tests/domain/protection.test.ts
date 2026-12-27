@@ -8,7 +8,7 @@ import { startWave } from '../../src/domain/match-wave'
 import { advanceResolution, createResolution } from '../../src/domain/resolution'
 import { boardLayout, createFixture, withEvents } from './fixtures'
 
-describe('P1 effect execution and protection', () => {
+describe('[characterization] P1 effect execution and protection', () => {
   it('preserves a newly created special at a cell hit by another group in the same wave', () => {
     const fixture = createFixture({
       layout: boardLayout({
@@ -17,7 +17,7 @@ describe('P1 effect execution and protection', () => {
       }),
     })
     const anchor = fixture.index(1, 2)
-    const result = resolveMatches(fixture.resolution, [anchor])
+    const result = resolveMatches(fixture.resolution, { preferredAnchors: [anchor] })
     expect(result.game.board[anchor]?.special).toBe('vertical')
   })
 
@@ -30,7 +30,7 @@ describe('P1 effect execution and protection', () => {
     })
     const anchor = fixture.index(1, 2)
     const wrappedId = fixture.idAt(2, 2)
-    const resolved = resolveMatches(fixture.resolution, [anchor])
+    const resolved = resolveMatches(fixture.resolution, { preferredAnchors: [anchor] })
     const delayed = resolveWrappedEffect(resolved, wrappedId, 1)
     expect(delayed.game.board[anchor]?.special).toBe('vertical')
   })
@@ -89,7 +89,7 @@ describe('P1 effect execution and protection', () => {
     })
     const anchor = fixture.index(3, 3)
     const originalId = fixture.idAt(3, 3)
-    const result = resolveMatches(fixture.resolution, [anchor])
+    const result = resolveMatches(fixture.resolution, { preferredAnchors: [anchor] })
     expect(result.game.board[anchor]?.special).toBe('vertical')
     expect(result.game.board[anchor]?.id).not.toBe(originalId)
     expect(result.game.board.some(occupant => occupant?.id === originalId)).toBe(false)

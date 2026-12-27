@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Candy, Color } from '../../src/domain/core'
+import { drainResolution } from '../../src/domain/drain-resolution'
 import { schedule } from '../../src/domain/event-queue'
 import { gameplayRules } from '../../src/domain/gameplay-rules'
+import { resolveMatches } from '../../src/domain/match-resolution'
 import { advanceResolution, type Resolution } from '../../src/domain/resolution'
-import { boardLayout, createFixture, type Fixture, makeTopology, withEvents, withPendingArrival } from './fixtures'
+import { boardLayout, createFixture, digitGrid, type Fixture, makeTopology, withEvents, withPendingArrival } from './fixtures'
 
 function atTick(state: Resolution, tick: number): Resolution {
   return advanceResolution(state, tick, gameplayRules)
@@ -18,7 +20,7 @@ function idsInRow(fixture: Fixture, row: number, columns: readonly number[]): nu
   return columns.map(column => fixture.idAt(row, column))
 }
 
-describe('P0 cascade settlement: committed arrivals before match resolution', () => {
+describe('[reference-conformance] P0 cascade settlement: committed arrivals before match resolution', () => {
   it('waits for a fourth adjacent incoming candy before resolving a triple as a four-match', () => {
     const fixture = createFixture({
       layout: boardLayout({
@@ -205,5 +207,111 @@ describe('P0 cascade settlement: committed arrivals before match resolution', ()
     const state = withEvents(fixture.resolution, { tick: 0, phase: 'transport', payload: { kind: 'transport' } })
     const result = advanceResolution(state, 1, gameplayRules)
     expect(result.game.board[anchor]?.special).toBe(special)
+  })
+})
+
+function blockerGrid(row: number, column: number): string[] {
+  return Array.from({ length: 8 }, (_rowIndex, currentRow) =>
+    Array.from({ length: 8 }, (_columnIndex, currentColumn) => currentRow === row && currentColumn === column ? '1' : '0').join(''),
+  )
+}
+
+describe('[reference-conformance] P0 causal transport dependencies and independent match groups', () => {
+  it('resolves a triple when a distant same-color mover is blocked by the pattern itself', () => {
+    const fixture = createFixture({
+      layout: boardLayout({
+        '0,1': 'B',
+        '3,0': 'B', '3,1': 'B', '3,2': 'B',
+      }),
+    })
+    const mover = fixture.idAt(0, 1)
+    const state = withPendingArrival(fixture.resolution, mover, fixture.index(0, 1), 1)
+    const result = resolveMatches(state)
+    expect(result.game.board[fixture.index(3, 0)]).toBeNull()
+    expect(result.game.board[fixture.index(3, 1)]).toBeNull()
+    expect(result.game.board[fixture.index(3, 2)]).toBeNull()
+  })
+
+  it('resolves a triple when blockers prevent an otherwise aligned mover from reaching it', () => {
+    const fixture = createFixture({
+      layout: boardLayout({
+        '0,3': 'B',
+        '3,0': 'B', '3,1': 'B', '3,2': 'B',
+      }),
+      level: { frosting: digitGrid(blockerGrid(1, 3)) },
+    })
+    const mover = fixture.idAt(0, 3)
+    const state = withPendingArrival(fixture.resolution, mover, fixture.index(0, 3), 1)
+    const result = resolveMatches(state)
+    expect(result.game.board[fixture.index(3, 0)]).toBeNull()
+    expect(result.game.board[fixture.index(3, 1)]).toBeNull()
+    expect(result.game.board[fixture.index(3, 2)]).toBeNull()
+  })
+
+  it.each(['portal', 'diagonal'] as const)('defers for a %s arrival outside the previous geometric region', kind => {
+    const playable = Array<boolean>(64).fill(false)
+    for (const index of [7, 24, 25, 26, 27]) playable[index] = true
+    const topology = makeTopology({
+      playable,
+      dispensers: [7, 24, 25, 26],
+      edges: [{ source: 7, destination: 27, kind }],
+    })
+    const board: Array<Candy | null> = Array<Candy | null>(64).fill(null)
+    let id = 1
+    for (const index of [7, 24, 25, 26]) board[index] = { id: id++, color: 'blue' }
+    const fixture = createFixture({ board, level: { topology } })
+    const mover = board[7]!.id
+    const state = withPendingArrival(fixture.resolution, mover, 7, 1)
+    const deferred = resolveMatches(state)
+    expect(deferred.game.board[24]).not.toBeNull()
+    expect(deferred.game.board[25]).not.toBeNull()
+    expect(deferred.game.board[26]).not.toBeNull()
+    const final = drainResolution(deferred, gameplayRules)
+    expect(final.game.board[24]?.special).toBe('vertical')
+  })
+
+  it('resolves ready groups while only deferring the group with a transport dependency', () => {
+    const playable = Array<boolean>(64).fill(false)
+    for (const index of [1, 9, 17, 24, 25, 26, 43, 44, 45, 46]) playable[index] = true
+    const topology = makeTopology({
+      playable,
+      dispensers: [1, 24, 25, 26, 43, 44, 45, 46],
+      edges: [
+        { source: 1, destination: 9, kind: 'vertical' },
+        { source: 9, destination: 17, kind: 'vertical' },
+      ],
+    })
+    const board: Array<Candy | null> = Array<Candy | null>(64).fill(null)
+    let id = 1
+    for (const index of [1, 24, 25, 26]) board[index] = { id: id++, color: 'red' }
+    for (const index of [43, 44, 45, 46]) board[index] = { id: id++, color: 'blue' }
+    const fixture = createFixture({ board, level: { topology } })
+    let state = withPendingArrival(fixture.resolution, board[1]!.id, 1, 1)
+    state = withPendingArrival(state, board[43]!.id, 43, 1)
+    const result = resolveMatches(state)
+    expect(result.game.board[24]).toBeNull()
+    expect(result.game.board[25]).toBeNull()
+    expect(result.game.board[26]).toBeNull()
+    expect(result.game.board[44]).not.toBeNull()
+    expect(result.game.board[45]).not.toBeNull()
+    expect(result.game.board[46]).not.toBeNull()
+    expect(result.queue.pending.some(event => event.payload.kind === 'match' && event.tick === 1)).toBe(true)
+  })
+
+  it('preserves originating occupant preference when a formation is deferred', () => {
+    const fixture = createFixture({
+      layout: boardLayout({
+        '3,0': 'B', '3,1': 'B', '3,2': 'B', '3,3': 'B',
+      }),
+    })
+    const preferredId = fixture.idAt(3, 2)
+    const mover = fixture.idAt(3, 3)
+    const state = withPendingArrival(fixture.resolution, mover, fixture.index(3, 3), 1)
+    const deferred = resolveMatches(state, { preferredAnchors: [fixture.index(3, 2)], preferredOccupantIds: [preferredId] })
+    const retry = deferred.queue.pending.find(event => event.payload.kind === 'match')
+    expect(retry?.payload.kind === 'match' ? retry.payload.preferredOccupantIds : undefined).toEqual([preferredId])
+    const final = drainResolution(deferred, gameplayRules)
+    expect(final.game.board[fixture.index(3, 2)]?.special).toBe('bomb')
+    expect(final.game.board[fixture.index(3, 0)]?.special).toBeUndefined()
   })
 })

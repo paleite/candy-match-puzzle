@@ -40,7 +40,7 @@ function swappedGame(fixture: Fixture, command: SwapCommand): Game {
   return { ...fixture.game, board }
 }
 
-describe('P1 special candy combinations: all 15 pairs in both swap directions', () => {
+describe('[characterization] P1 special candy combinations: all 15 pairs in both swap directions', () => {
   for (const [left, right] of PAIRS) {
     for (const direction of ['forward', 'reverse'] as const) {
       it(`${left} + ${right} (${direction})`, () => {
@@ -84,7 +84,7 @@ describe('P1 special candy combinations: all 15 pairs in both swap directions', 
   }
 })
 
-describe('P1 Color Bomb conversion ordering', () => {
+describe('[characterization] P1 Color Bomb conversion ordering', () => {
   it('converts same-color candies to alternating horizontal and vertical stripes from top-left', () => {
     const layout = [
       'B:w B:overlay1 B:a B:l B B . .',

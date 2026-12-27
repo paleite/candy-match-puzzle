@@ -10,7 +10,7 @@ function classify(overrides: Readonly<Record<string, string>>) {
   return found[0]!
 }
 
-describe('P1 match classification and overlapping formations', () => {
+describe('[characterization] P1 match classification and overlapping formations', () => {
   it('classifies a six-line as a Color Bomb', () => {
     const group = classify({ '3,0': 'B', '3,1': 'B', '3,2': 'B', '3,3': 'B', '3,4': 'B', '3,5': 'B' })
     expect(group.special).toBe('bomb')

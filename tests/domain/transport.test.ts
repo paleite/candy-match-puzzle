@@ -16,7 +16,7 @@ function playable(...indices: number[]): boolean[] {
   return cells
 }
 
-describe('P1 transport destination and source contract', () => {
+describe('[characterization] P1 transport destination and source contract', () => {
   it('allows an overlay cell as an empty destination but not as a source', () => {
     const topology = makeTopology({
       playable: playable(9, 17),

@@ -18,7 +18,7 @@ function gridAt(row: number, column: number, value = '1'): string[] {
   )
 }
 
-describe('P1 blocker layer damage interactions', () => {
+describe('[characterization] P1 blocker layer damage interactions', () => {
   it('consumes overlay layers before removing the occupant while jelly takes direct hits', () => {
     const fixture = createFixture({
       layout: boardLayout(),
@@ -113,7 +113,7 @@ describe('P1 blocker layer damage interactions', () => {
   })
 })
 
-describe('P1 licorice behavior', () => {
+describe('[reference-conformance] P1 licorice behavior', () => {
   it('is not matched as a color candy', () => {
     const fixture = createFixture({
       layout: boardLayout({ '3,1': 'B', '3,2': 'B', '3,3': 'B:l' }),

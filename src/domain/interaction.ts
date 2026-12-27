@@ -1,6 +1,6 @@
 import type { Game } from './core'
 import { objectivesComplete,objectiveState } from './scoring'
-import { groups } from './specials'
+import { eligibleGroups } from './specials'
 
 export type OccupantReference = Readonly<{ index: number; id: number }>
 export type SwapCommand = Readonly<{ first: OccupantReference; second: OccupantReference }>
@@ -29,8 +29,8 @@ export function validateCommand(game: Game, movingIds: ReadonlySet<number>, comm
     const partner = left.special === 'fish' ? right : left
     if (!partner.special && !partner.licorice && !partner.armed) return true
   }
-  const candidate = game.board.map(occupant => occupant && !movingIds.has(occupant.id) ? occupant : null)
+  const candidate = [...game.board]
   candidate[first.index] = right
   candidate[second.index] = left
-  return groups(candidate, size).some(group => group.cells.includes(first.index) || group.cells.includes(second.index))
+  return eligibleGroups(candidate, movingIds, size).some(group => group.cells.includes(first.index) || group.cells.includes(second.index))
 }

@@ -10,7 +10,7 @@ import { startWave, storeWave } from './match-wave'
 import { emitPresentation, type Resolution } from './resolution'
 import { awardScore, scorePoints } from './scoring'
 import { specialCells } from './special-effects'
-import { groups } from './specials'
+import { eligibleGroups } from './specials'
 
 /** Called only after identity and eligibility validation. */
 export function acceptCommand(state: Resolution, command: SwapCommand): Resolution {
@@ -20,6 +20,8 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   board[first] = right
   board[second] = left
   let game: Game = { ...state.game, board, moves: state.game.moves - 1 }
+  const matchGroups = eligibleGroups(game.board, state.moving, 8)
+  const preferredOccupantIds = [left.id, right.id].filter(id => game.board.some(occupant => occupant?.id === id))
   const effects: Effect[] = []
   const delayed: { occupantId: number; radius: number }[] = []
   let bombEvent: DamagePresentationEvent | undefined
@@ -46,7 +48,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
       const targetCells = specialCells(game, anchor, 'bomb', partner.color)
       bombEvent = { kind: 'special', special: 'bomb', anchor, targetColor: partner.color, targetCells }
       effects.push({ cells: targetCells, suppressActivation: new Set([game.board[anchor]!.id]) })
-    } else if (special === 'fish' || groups(game.board, 8).some(group => group.cells.includes(anchor))) {
+    } else if (special === 'fish' && !matchGroups.some(group => group.cells.includes(anchor))) {
       effects.push({ cells: [anchor] })
     }
   }
@@ -54,13 +56,13 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   cellCauses.set(first, state.activeCauses)
   cellCauses.set(second, state.activeCauses)
   state = { ...state, game, cellCauses }
-  if (!effects.length) return resolveMatches(state, [second, first])
+  if (!effects.length) return resolveMatches(state, { preferredAnchors: [second, first], preferredOccupantIds })
   const started = startWave(state, 'command')
   const damage = executeEffects(game, effects, started.wave)
   const recorded = recordDamage(started.state, damage.game, started.state.activeCauses)
   const stored = storeWave(recorded, damage.wave)
   const moving = new Set([...stored.moving].filter(id => !damage.removedIds.has(id)))
-  let next: Resolution = { ...emitPresentation({ ...stored, moving }, ...(bombEvent ? [bombEvent] : []), ...damage.presentation), queue: schedule(stored.queue, stored.queue.tick, 'match', { kind: 'match', preferredAnchors: [second, first] }) }
+  let next: Resolution = { ...emitPresentation({ ...stored, moving }, ...(bombEvent ? [bombEvent] : []), ...damage.presentation), queue: schedule(stored.queue, stored.queue.tick, 'match', { kind: 'match', preferredAnchors: [second, first], preferredOccupantIds }) }
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
   for (const effect of [...delayed, ...damage.delayed]) if (!damage.removedIds.has(effect.occupantId)) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, started.wave.id)
   return next

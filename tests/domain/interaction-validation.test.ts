@@ -11,7 +11,7 @@ function swap(fixture: Fixture, firstRow: number, firstColumn: number, secondRow
   }
 }
 
-describe('P0 Fish swap validation', () => {
+describe('[reference-conformance] P0 Fish swap validation', () => {
   it('accepts Fish swapped with an adjacent ordinary candy without a match', () => {
     const fixture = createFixture({ layout: boardLayout({ '3,3': 'P:f' }) })
     expect(validateCommand(fixture.game, new Set(), swap(fixture, 3, 3, 3, 4), 8)).toBe(true)
@@ -37,6 +37,16 @@ describe('P0 Fish swap validation', () => {
     expect(validateCommand(fixture.game, new Set(), swap(fixture, 3, 3, 3, 4), 8)).toBe(false)
   })
 
+  it('rejects an ordinary match that exists only with a moving occupant', () => {
+    const fixture = createFixture({
+      layout: boardLayout({
+        '3,0': 'B', '3,1': 'R', '3,2': 'B', '3,3': 'B',
+      }),
+    })
+    const movingId = fixture.idAt(3, 3)
+    expect(validateCommand(fixture.game, new Set([movingId]), swap(fixture, 3, 0, 3, 1), 8)).toBe(false)
+  })
+
   it('reports a legal command when the only legal action is a Fish activation', () => {
     const deadlock = [
       'R B G Y R B G Y',
@@ -56,7 +66,7 @@ describe('P0 Fish swap validation', () => {
   })
 })
 
-describe('P0 licorice swap eligibility', () => {
+describe('[reference-conformance] P0 licorice swap eligibility', () => {
   it('accepts a licorice swap with a candy that completes a match in either direction', () => {
     const layout = boardLayout({
       '3,1': 'G',

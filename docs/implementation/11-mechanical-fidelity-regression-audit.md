@@ -243,6 +243,10 @@ pnpm build
 - No additional confirmed defects were found in group classification, creation-anchor eligibility, the provisional combination matrix, wave protection, or blocker damage; those tests pin current project behavior and explicitly label reference uncertainty.
 - Validation: `pnpm test` (11 files, 111 tests passing), `pnpm typecheck`, `pnpm lint` and `pnpm build` passed after the final edits.
 
+## Follow-up re-evaluation
+
+The `a9bbe14` re-evaluation findings are addressed in `docs/implementation/12-mechanical-fidelity-reevaluation.md`: causal transport dependencies, ready/deferred match partitioning, shared validation/activation snapshots, deferred match anchor/cause context, match-wave special classification, deferred chocolate causality and explicit test-category labels.
+
 ## Acceptance criteria
 
 - `pnpm test` runs real domain tests through Vitest.

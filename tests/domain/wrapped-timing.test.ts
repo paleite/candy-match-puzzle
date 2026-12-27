@@ -20,7 +20,7 @@ function wrappedAnchors(state: Resolution): number[] {
   return state.presentation.events.flatMap(event => event.kind === 'special' && event.special === 'wrapped' ? [event.anchor] : [])
 }
 
-describe('P1 Wrapped second-blast timing', () => {
+describe('[reference-conformance] P1 Wrapped second-blast timing', () => {
   it('waits for a one-cell fall to settle before the second blast', () => {
     const fixture = createFixture({
       layout: boardLayout({
@@ -63,6 +63,25 @@ describe('P1 Wrapped second-blast timing', () => {
     const state = advanceResolution(armedEffectState(fixture), 4, gameplayRules)
     expect(wrappedAnchors(state)).toContain(19)
     expect(wrappedAnchors(state)).toEqual([19])
+  })
+
+  it('settles two moving armed Wrapped candies independently before their second blasts', () => {
+    const fixture = createFixture({
+      layout: boardLayout({
+        '0,1': 'P:a', '1,1': '.', '2,1': '.', '3,1': '.',
+        '0,6': 'P:a', '1,6': '.', '2,6': '.', '3,6': '.',
+      }),
+    })
+    const armed = fixture.game.board.flatMap(occupant => occupant?.armed ? [occupant] : [])
+    expect(armed).toHaveLength(2)
+    const started = startWave(fixture.resolution, 'command')
+    const state = withEvents(
+      started.state,
+      { tick: 0, phase: 'transport', payload: { kind: 'transport' } },
+      ...armed.map(occupant => ({ tick: 1, phase: 'effect' as const, payload: { kind: 'effect' as const, occupantId: occupant.id, radius: 1, causes: [], waveId: started.wave.id } })),
+    )
+    const result = advanceResolution(state, 8, gameplayRules)
+    expect(wrappedAnchors(result).sort((first, second) => first - second)).toEqual([25, 30])
   })
 
   it('waits for a portal transport path to settle', () => {

@@ -37,6 +37,9 @@ export function groups(board: Board, size: number): MatchGroup[] {
     return { cells, special, intersections }
   })
 }
+export function eligibleGroups(board: Board, movingIds: ReadonlySet<number>, size: number): MatchGroup[] {
+  return groups(board.map(occupant => occupant && !movingIds.has(occupant.id) ? occupant : null), size)
+}
 export function footprint(board: Board, size: number, anchor: number, special: Special, color?: Color): number[] {
   const row = Math.floor(anchor / size), column = anchor % size
   if (special === 'fish') {
