@@ -37,9 +37,12 @@ type OwnedOperation = {
   active: boolean
 }
 
+const defaultNow = (): number => typeof performance !== 'undefined' ? performance.now() / 1000 : Date.now() / 1000
+
 export class PresentationDriver {
   private readonly host: PresentationHost
   private readonly timing: PresentationTiming
+  private readonly now: () => number
   private readonly motionQuery: MediaQueryList | null
   private readonly motionListener = (event: MediaQueryListEvent) => { this.setReducedMotion(event.matches) }
   private generation = -1
@@ -58,11 +61,13 @@ export class PresentationDriver {
   private updateConversionAnchors: number[] = []
   private updateBaseDelay = 0
   private updateSpecialDelays = new Map<number, number>()
+  private creationReadyAt = new Map<number, number>()
   private reducedMotion: boolean
 
-  constructor(host: PresentationHost, timing: PresentationTiming = PRESENTATION_TIMING) {
+  constructor(host: PresentationHost, timing: PresentationTiming = PRESENTATION_TIMING, now: () => number = defaultNow) {
     this.host = host
     this.timing = timing
+    this.now = now
     this.suspended = typeof document !== 'undefined' && document.hidden
     this.motionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
     this.reducedMotion = this.motionQuery?.matches ?? false
@@ -79,6 +84,7 @@ export class PresentationDriver {
       this.pending = null
       this.pendingFishImpacts.clear()
       this.updateSpecialDelays.clear()
+      this.creationReadyAt.clear()
     } else if (update.log.nextSequence < this.log.nextSequence) {
       throw new Error('Presentation log regressed within attempt')
     }
@@ -132,6 +138,8 @@ export class PresentationDriver {
       : []
     this.updateBaseDelay = incoming.some(event => event.kind === 'swap' && event.accepted) ? this.timing.swapSeconds : 0
     this.updateSpecialDelays.clear()
+    const now = this.now()
+    for (const [occupantId, readyAt] of this.creationReadyAt) if (readyAt <= now) this.creationReadyAt.delete(occupantId)
     for (let index = start; index < events.length; index++) {
       const event = events[index]
       if (!event || event.sequence !== index) throw new Error('Presentation sequence gap')
@@ -168,7 +176,11 @@ export class PresentationDriver {
 
   private presentEffect(event: PresentationEffectEvent): void {
     let causalDelay = this.updateBaseDelay
-    if (event.kind === 'special' && event.special === 'wrapped' && event.phase === 'second') {
+    if (event.kind === 'creation') {
+      causalDelay = this.updateBaseDelay + this.timing.crushWindupSeconds + this.timing.crushCollapseSeconds
+      const creationDuration = event.special === 'bomb' ? this.timing.bombCreationSeconds : this.timing.specialCreationSeconds
+      this.creationReadyAt.set(event.occupantId, this.now() + causalDelay + creationDuration)
+    } else if (event.kind === 'special' && event.special === 'wrapped' && event.phase === 'second') {
       causalDelay = this.timing.wrappedInterBlastAnticipationSeconds
       this.pendingWrappedDelay = {
         occupantId: event.occupantId,
@@ -189,11 +201,11 @@ export class PresentationDriver {
         causalDelay = Math.max(causalDelay, activationDelay + this.timing.wrappedFirstBlastSeconds * 0.4)
       }
     }
-    if (event.cause && (event.cause.special === 'horizontal' || event.cause.special === 'vertical') && event.kind === 'special') {
+    if (event.kind !== 'creation' && event.cause && (event.cause.special === 'horizontal' || event.cause.special === 'vertical') && event.kind === 'special') {
       const target = event.special === 'fish' ? event.target ?? event.anchor : event.anchor
       causalDelay = Math.max(causalDelay, stripeImpactSeconds(event.cause.anchor, target, event.cause.special, size, this.timing))
     }
-    if (event.cause?.special === 'bomb') {
+    if (event.kind !== 'creation' && event.cause?.special === 'bomb') {
       const beamDelay = this.timing.bombAnticipationSeconds + this.timing.bombBeamSeconds
       const order = this.updateConversionAnchors.indexOf(event.kind === 'special' ? event.anchor : event.kind === 'conversion' ? event.anchor : -1)
       const damageOrder = event.kind === 'damage'
@@ -210,6 +222,10 @@ export class PresentationDriver {
           : 0
         causalDelay = Math.max(causalDelay, beamDelay + conversionDelay)
       }
+    }
+    if (event.kind !== 'creation') {
+      const remainingCreation = this.creationRemaining(event)
+      if (remainingCreation > 0) causalDelay = Math.max(causalDelay, remainingCreation)
     }
     if (event.kind === 'special') this.updateSpecialDelays.set(event.anchor, causalDelay)
     if (event.kind === 'special' && event.special === 'fish' && event.target !== undefined) {
@@ -228,6 +244,24 @@ export class PresentationDriver {
       this.maybePresentTerminal()
     }, causalDelay)
     if (handle) this.effects.add(handle)
+  }
+
+  private creationRemaining(event: PresentationEffectEvent): number {
+    let remaining = 0
+    const now = this.now()
+    const check = (occupantId: number | undefined): void => {
+      if (occupantId === undefined) return
+      const readyAt = this.creationReadyAt.get(occupantId)
+      if (readyAt !== undefined) remaining = Math.max(remaining, readyAt - now)
+    }
+    if (event.kind === 'damage') {
+      for (const occupantId of event.removedIds) check(occupantId)
+    } else if (event.kind === 'special' || event.kind === 'conversion') {
+      check(event.occupantId)
+      const anchorOccupant = this.snapshot?.game.board[event.anchor]
+      if (anchorOccupant) check(anchorOccupant.id)
+    }
+    return remaining
   }
 
   private startOperation(destinations: ReadonlyMap<number, number>, animate: (onComplete: () => void) => AnimationHandle | null, allowRemoved = false): void {
@@ -304,6 +338,7 @@ export class PresentationDriver {
     for (const handle of this.effects) handle.cancel()
     this.effects.clear()
     this.pendingWrappedDelay = null
+    this.creationReadyAt.clear()
   }
 
   private setReducedMotion(reduced: boolean): void {

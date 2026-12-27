@@ -135,6 +135,54 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
       fallback.circle(x, y, 28).fill({ color: 0xffdc70, alpha: 0.55 })
       timeline.to(fallback, { alpha: 0, duration: conversionDuration * 0.88, ease: 'power1.out' }, 0)
     }
+  } else if (event.kind === 'creation') {
+    const { x, y } = center(event.anchor)
+    const isBomb = event.special === 'bomb'
+    const duration = isBomb ? timing.bombCreationSeconds : timing.specialCreationSeconds
+    const tint = isBomb ? 0xffe27a : COLOR_HEX[event.color]
+    const core = addSprite('effect-shockwave', x, y, isBomb ? 92 : 76, isBomb ? 92 : 76, 1)
+    if (core) {
+      core.sprite.tint = 0xffffff
+      core.sprite.scale.set(core.baseScaleX * 0.25, core.baseScaleY * 0.25)
+      timeline.to(core.sprite.scale, { x: core.baseScaleX * (isBomb ? 1.75 : 1.4), y: core.baseScaleY * (isBomb ? 1.75 : 1.4), duration: duration * 0.6, ease: 'power2.out' }, 0)
+      timeline.to(core.sprite, { alpha: 0, duration: duration * 0.6, ease: 'power1.out' }, duration * 0.15)
+    } else {
+      fallback.circle(x, y, isBomb ? 40 : 32).fill({ color: 0xffffff, alpha: 0.85 })
+      timeline.to(fallback, { alpha: 0, duration: duration * 0.7, ease: 'power1.out' }, 0)
+    }
+    const ring = addSprite('effect-shockwave', x, y, isBomb ? 136 : 108, isBomb ? 136 : 108, 0.9)
+    if (ring) {
+      ring.sprite.tint = tint
+      ring.sprite.scale.set(ring.baseScaleX * 0.3, ring.baseScaleY * 0.3)
+      timeline.to(ring.sprite.scale, { x: ring.baseScaleX * (isBomb ? 1.9 : 1.5), y: ring.baseScaleY * (isBomb ? 1.9 : 1.5), duration: duration * 0.72, ease: 'power2.out' }, 0)
+      timeline.to(ring.sprite, { alpha: 0, duration: duration * 0.72, ease: 'power1.out' }, duration * 0.08)
+    }
+    const sparkleCount = compact ? (isBomb ? 6 : 5) : (isBomb ? 12 : 8)
+    const bombColors = [0xffffff, 0xffd13b, 0xff922f, 0xe83c53, 0x45b953, 0x3297ee, 0xa450d7]
+    for (let index = 0; index < sparkleCount; index++) {
+      const angle = index * Math.PI * 2 / sparkleCount + (randomAt(event.sequence, event.anchor, index + 3) - 0.5) * 0.4
+      const distance = (isBomb ? 42 : 32) + randomAt(event.sequence, event.anchor, index + 13) * 18
+      const sparkle = addSprite('effect-sparkle', x, y, 30 + randomAt(event.sequence, event.anchor, index + 23) * 18, 30 + randomAt(event.sequence, event.anchor, index + 23) * 18, 1)
+      if (!sparkle) continue
+      sparkle.sprite.tint = isBomb ? bombColors[index % bombColors.length]! : tint
+      sparkle.sprite.scale.set(sparkle.baseScaleX * 0.2, sparkle.baseScaleY * 0.2)
+      const delay = duration * 0.08 + index * 0.012
+      timeline.to(sparkle.sprite, { x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance, rotation: angle, alpha: 0, duration: duration * 0.72, ease: 'power2.out' }, delay)
+      timeline.to(sparkle.sprite.scale, { x: sparkle.baseScaleX * 0.85, y: sparkle.baseScaleY * 0.85, duration: duration * 0.38, ease: 'power2.out' }, delay)
+      timeline.to(sparkle.sprite.scale, { x: sparkle.baseScaleX * 0.12, y: sparkle.baseScaleY * 0.12, duration: duration * 0.34, ease: 'power1.in' }, delay + duration * 0.38)
+    }
+    if (isBomb) {
+      const bitCount = compact ? 5 : 8
+      for (let index = 0; index < bitCount; index++) {
+        const angle = index * Math.PI * 2 / bitCount + randomAt(event.sequence, event.anchor, index + 41) * 0.5
+        const distance = 30 + randomAt(event.sequence, event.anchor, index + 51) * 24
+        const bit = new Graphics()
+        bit.circle(0, 0, 5 + randomAt(event.sequence, event.anchor, index + 61) * 2).fill(bombColors[(index + 1) % bombColors.length])
+        bit.position.set(x, y)
+        container.addChild(bit)
+        timeline.to(bit, { x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance + 12, alpha: 0, duration: duration * 0.7, ease: 'power2.out' }, duration * 0.05 + index * 0.01)
+      }
+    }
   } else if (event.special === 'horizontal' || event.special === 'vertical') {
     const { x: anchorX, y: anchorY } = center(event.anchor)
     const horizontal = event.special === 'horizontal'

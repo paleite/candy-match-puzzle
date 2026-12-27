@@ -165,7 +165,7 @@ Browser visual check: run the game, trigger deterministic Wrapped Candy and spec
 
 | Area | Logical support | Presentation status | Evidence / tests | Gap or next action |
 |---|---|---|---|---|
-| Normal matches, cascades, special formation | Implemented: runs, squares, creation anchors, protected creations, bounded resolution | Cascade progression feedback is basic; special creation transition not dedicated | Domain tests and rule ledger M03–M05/S05 | P1 cascade/special-creation transition polish |
+| Normal matches, cascades, special formation | Implemented: runs, squares, creation anchors, protected creations, bounded resolution | Anchored creation burst and reveal before activation implemented in follow-up pass 4 | Domain/presentation sequencing tests and Chromium captures | Special-creation transition verified; cascade feedback remains P1 |
 | Striped Candy | Implemented: line clearing, orientation, combination table; stripe footprint bounded by licorice | Beam, target flashes, distance-staggered impacts and downstream cause delay corrected | Rule ledger S02/S06; `presentation-sequencing.test.ts`; stripe visual evidence | Exact reference beam shape/timing unmeasured |
 | Wrapped Candy | Implemented: 3x3 twice, in-flight wait, settled second anchor, stable occupant ID | Distinct phases, armed intermediate pulse, anticipation delay before second blast and crush corrected | `wrapped-timing.test.ts`, `presentation-sequencing.test.ts`; wrapped visual evidence | Reference frame timing unmeasured |
 | Color Bomb | Implemented: color clear, same-color conversion, alternating stripes, 15-pair combinations | Bomb beams, conversion morph, then converted activation/removal corrected | `combinations.test.ts`, `presentation-sequencing.test.ts`; Color Bomb visual evidence | Converted-special activation platform variance unresolved |
@@ -201,7 +201,9 @@ Browser visual check: run the game, trigger deterministic Wrapped Candy and spec
 | King official Fish help (25385670407709) | `docs/research/mechanical-evidence.md` | Fish formation and activation concept | Target priority and modern combinations not documented |
 | "NEW Striped + Wrapped Candy Combo Animation! - Old vs New Comparison" (EO - King Community, YouTube `4ea9s8DbBqs`, 2023-08-24, 30 fps) and King Community discussion 414875 | `docs/research/mechanical-evidence.md` | Combination pacing calibration: old blast ~2.4 s, new two-phase blast ~3.4 s before popup | Single public recording; not engine timing; no controlled per-frame reference for every combination |
 | "Candy crush saga//Colour bomb and stripped candy combo" (Candy Khiladi, YouTube `yCT_kjS_Tck`, 2022-02-10, 30 fps) | `docs/research/mechanical-evidence.md` | Color Bomb + Striped impact behavior and pacing: lightning burst ~18.8 s, beam/clear waves with visible debris through ~21.8 s, refill ~22.0 s | Community gameplay recording; qualitative impact and approximate durations |
-| "A Sweet Throwback to Level 1" (Candy Crush Saga Official, YouTube `cC3EvwKsFvM`, 2017-06-21, 30 fps) | `docs/research/mechanical-evidence.md` | Normal match flash/glow and particles around matched candies before refill (~12.8–13.2 s) | Official but older 2017 client; not modern exact timing |
+| "A Sweet Throwback to Level 1" (Candy Crush Saga Official, YouTube `cC3EvwKsFvM`, 2017-06-21, 30 fps) | `docs/research/mechanical-evidence.md` | Normal match flash/glow and particles around matched candies before refill (~12.8–13.2 s); also source of the one-off recreated verification board | Official but older 2017 client; not modern exact timing |
+| "Candy Crush Saga Gameplay 4k 60fps" (Abhi Game Khelo, YouTube `B-47Lh8ylvs`, 2025-06-11, 60 fps) and package notes in `docs/research/animation-resources.md` | `docs/research/mechanical-evidence.md` | Matched candies pale, special appears at anchor with creation burst, refill settles around it; creation particle envelopes up to 1.1 s, Color Bomb creation timeline 1.417 s (~46.8–48.2 s) | Single public recording plus static resource metadata; qualitative anchor/visibility |
+| Recreated original Level 1 verification board | One-off manual check; not committed | 8×8 reduction of the official 2017 opening board (6 colors, corners adapted to campaign mask); vertical purple 4-match created a horizontal stripe with anchored burst | Manual verification only; no parity fixture |
 | "Candy Crush Saga Android Gameplay #14" (DroidCheat, YouTube `d5Rf0An-jEg`, 2014-11-30, 30 fps) | `docs/research/mechanical-evidence.md` | Special activation bright white burst/popups; candies clear inside the flash | Older Android recording; qualitative impact only |
 | "Candy Crush Saga (2024) 1 to 21, Gameplay." (Gaming Tech By RCS, YouTube `G0HZi1xx_4s`, uploaded 2025-12-08, 30 fps) | `docs/research/mechanical-evidence.md` | Recent match/activation white flash, sparkles, then clear/refill | Single vertical community recording; qualitative timing |
 | Current source and tests | `src/domain/**`, `src/presentation/**`, `src/assets/pixi-effects.ts`, `tests/domain/**` | Root cause and regression coverage | Project behavior, not reference parity proof |
@@ -222,6 +224,7 @@ Browser visual check: run the game, trigger deterministic Wrapped Candy and spec
 | D09 | Unsupported mechanics | Not implemented | Must not be represented as parity | Documented in [unsupported-mechanics-backlog](../research/unsupported-mechanics-backlog.md) |
 | D10 | Normal match crush visibility | Match effects started during the swap; the crushed sprite later alpha-faded into falling candies, producing a muddy ghost instead of a readable crush | Reference normal matches flash bright white and burst into particles/debris before/while cells clear | Corrected: accepted swaps finish first; opaque candy pulses 1.2× then collapses with spin over 0.10 + 0.24 s, triggers a white flash and 4–8 colored shard fragments (0.34 s); refill sprites and falls are held hidden/paused until all crushed sprites are gone, with cascades queued behind the hold; regression tests assert swap delay |
 | D11 | Bomb impact | Color Bomb + Color Bomb rendered no target beams/flashes; bomb target candies lacked a distinct impact reaction | Reference Color Bomb + Striped shows beams striking targeted candies with visible fragments | Corrected: target beams/flashes render for all bomb target sets; bomb damage gets a 1.35× pulse and colored shards after beam delay; refill is held until every target crush finishes; Chromium frames show beams, shrunken purple targets, then empty cleared cells with shards before refill and whole-board shrink/debris |
+| D12 | Special creation clarity and activation order | Match-created specials had no presentation event; the new special was hidden or popped in after the clear without a dedicated anchor burst, and a fast cascade could activate/remove a striped candy before it visibly spawned | Reference creation shows matched candies clearing, the special appearing at the anchor with a bright creation burst, and refill settling around it before any cascade reacts | Corrected: domain emits `creation` events; driver reveals the special at the anchored crush-clear delay, renders a dedicated burst (stronger gold/colored burst for Color Bombs), and delays cascade activation/removal until the creation burst completes; regression tests and Chromium captures added |
 
 ## Timing analysis
 
@@ -240,7 +243,8 @@ All values are project calibration in `src/presentation/timing.ts`, not measured
 | Color Bomb conversion / stagger | 0.28 s / 0.05 s | converted-special morph interval and row-major morph stagger |
 | Converted activation stagger | 0.16 s | row-major converted-special activation pacing |
 | Fish travel | 0.62 s | target impact and crush delay |
-| Damage / special creation / blocker / objective / reshuffle / completion | 0.55 / 0.28 / 0.28 / 0.32 / 0.42 / 0.44 s | effect and UI transitions |
+| Special creation (stripe/wrapped/fish) / Color Bomb creation | 0.42 / 0.62 s | anchored creation burst; both start after swap + crush clear and gate activation of the created occupant |
+| Damage / blocker / objective / reshuffle / completion | 0.55 / 0.28 / 0.32 / 0.42 / 0.44 s | effect and UI transitions |
 
 Reference observation: sampled 5 fps frames of the public striped+wrapped comparison video place the old blast at ~9.9–12.3 s (~2.4 s) and the newer two-phase blast at ~16.9–20.3 s (~3.4 s), with a visible settle/refill gap between the initial sweep and secondary blast. Values above are calibrated toward that pacing, not claimed as exact King engine timings.
 
@@ -252,7 +256,8 @@ Reference observation: sampled 5 fps frames of the public striped+wrapped compar
 | P0 | Stripe target footprint, licorice stop and downstream causal order | Done and verified |
 | P0 | Color Bomb conversion visibility and ordering before activation | Done and verified |
 | P1 | Fish moving-target/retarget presentation and blocker/objective impact audit | Pending |
-| P1 | Continuous multi-cell gravity and special-creation transition | Pending |
+| P1 | Continuous multi-cell gravity | Pending |
+| P1 | Special-creation transition: anchored burst, visible spawn before activation | Done and verified |
 | P1 | Cascade progression, blocker-specific and objective-collection feedback | Pending |
 | P1 | Audio event mapping/sync audit, including same-batch cue dedup | Pending |
 | P1 | Booster completeness and schema/editor/runtime consistency audit | Pending |
@@ -265,6 +270,9 @@ Reference observation: sampled 5 fps frames of the public striped+wrapped compar
 | Wrapped stationary blast | Purple wrapped at bottom row; swap to activate | `docs/evidence/experiential-fidelity/wrapped-first-blast.png`, `wrapped-armed-intermediate.png`, `wrapped-second-blast.png` | First burst, armed sprite visible during intermediate interval, later second blast at same anchor |
 | Horizontal stripe + licorice | Licorice column adjacent to purple candies and wrapped beyond | `stripe-beam-with-licorice.png`, `stripe-impact.png` | Beam footprint bounded before licorice; wrapped beyond licorice not hit by stripe visual |
 | Color Bomb + Striped | Purple bomb swapped with purple horizontal stripe on bottom row | `color-bomb-conversion.png`, `color-bomb-activation.png` | Bomb beam phase, converted-special visual phase, then activation beams/blasts; no browser errors |
+| Color Bomb creation | Five red candies in a row after swapping a red down into the gap | `special-creation-bomb.png` | Matched candies clear, Color Bomb appears at the anchor with a bright gold/white burst and colored bits, then refill settles around it |
+| Striped creation then cascade activation | Horizontal four-match creates a vertical stripe; refill forces a row match using that new stripe | `special-creation-stripe.png` | Stripe spawns at the anchor with a creation ring and stays visible for several frames before its vertical activation beam begins |
+| Recreated original Level 1 board | 8×8 reduction of official 2017 opening board (6 colors, corners adapted); swap creates a vertical purple four-match | `original-board-special-creation.png` | Original-style dense board produces the striped special at the match anchor with a visible creation burst; manual check only |
 
 Pre-fix frames were not captured. Before/after evidence for the presentation defect is source-level (described in the root-cause section) plus the new deterministic captures.
 
@@ -272,13 +280,15 @@ Pre-fix frames were not captured. Before/after evidence for the presentation def
 
 After the final code edits:
 
-- `pnpm test`: 13 files, 155 tests passed.
+- `pnpm test`: 13 files, 157 tests passed.
 - `pnpm typecheck`: passed.
 - `pnpm lint`: passed with zero warnings.
 - `pnpm build`: passed; existing chunk-size advisory only.
 - Chromium visual scenarios above ran with no page errors.
 - Mobile 390x844 Chromium check: `.game-screen` is fixed to the dynamic viewport, `html.game-active` locks page overflow, document scrollHeight equals innerHeight, wheel scroll leaves `scrollY = 0`, and the victory panel fits with `scrollHeight = clientHeight = 367` (no internal scroll).
 - Normal match board-frame capture shows swap completion, matched-candy windup/impact highlight, then collapse/refill. Color Bomb + regular capture shows target beams, glowing purple targets, impact sparkles at impact delay, then removal.
+- Follow-up special-creation checks: seeded five-match shows a clear anchored Color Bomb creation burst; seeded four-match + cascade shows the striped special spawn with its burst and remain visible before activation; the recreated original Level 1 board shows anchored striped creation with no page errors.
+- Final checks after follow-up edits: `pnpm test` 13 files / 157 tests passed, `pnpm typecheck` passed, `pnpm lint` passed with zero warnings, `pnpm build` passed.
 
 ## Follow-up pass: mobile scroll lock, combo pacing and performance
 
@@ -348,3 +358,24 @@ The reference samples do not place replacement candies in cleared cells while th
 - Cascade damage that targets still-hidden candies queues its crush behind current crushes instead of revealing and crushing during the hold.
 - Reduced-motion, suspend/resume and unmount paths clear crush blocks, queued crushes and held movements so no sprite remains hidden.
 - Chromium traces: normal match shows matched reds shrinking, then empty cleared cells with red shards, then refill; Color Bomb + regular shows shrunken purple targets, then empty cleared target cells, then refill; Color Bomb + Color Bomb shows the entire old board shrinking/bursting with no replacement candy until the crush pass ends.
+
+## Follow-up pass 4: special creation visibility and activation order
+
+### Root cause
+
+Match resolution placed a new special at its anchor but emitted no presentation event for the creation. The host only noticed the new occupant during snapshot reconciliation, so the special either appeared late with the generic spawn pop after the refill hold or stayed hidden while a fast next-wave cascade hit it. Because domain ticks advance every 140 ms independently of presentation, a newly created striped candy could be activated by a follow-up cascade in a later update before its sprite had ever been revealed; `crushOccupant` then moved the hidden sprite to the crush layer and played its destruction without a visible spawn.
+
+### Fixes
+
+- `src/domain/execute-effects.ts`, `match-resolution.ts`, `presentation.ts`: added a `creation` presentation event (`anchor`, new `occupantId`, `color`, `special`) emitted after the clearing damage when a match-created special is placed. Stripe/bomb/fish activation events also carry the activating `occupantId` so presentation can associate them with a creation.
+- `src/presentation/driver.ts`: creation effects are scheduled after the accepted swap and anchored crush (`swapSeconds + crushWindupSeconds + crushCollapseSeconds`). The driver tracks each created occupant's ready time (`creationDelay + specialCreationSeconds` or `bombCreationSeconds`); any later activation or damage of that occupant waits for the remaining creation time. The clock is injectable for deterministic tests.
+- `src/PixiBoard.tsx`: new specials are created hidden and revealed by a scheduled timeline at the creation effect delay with a stronger special spawn pop; the reveal remains valid if the special falls in the same transport tick. Pending reveals are cleaned up safely on motion change, snapshot removal, snap, unmount and crush.
+- `src/assets/pixi-effects.ts`: added an anchored creation effect: white core flash, expanding shockwave ring, tinted sparkle burst and, for Color Bombs, multicolored candy bits plus stronger/longer timing (`specialCreationSeconds = 0.42 s`, `bombCreationSeconds = 0.62 s`).
+- Regression tests in `tests/domain/presentation-sequencing.test.ts` assert the emitted creation event for four- and five-matches and that activation/damage of a freshly created special waits until its creation finishes.
+
+### Verification
+
+- Color Bomb creation (seeded five-match): matched candies clear, then the Color Bomb appears at the swapped anchor with a gold/white burst and colored bits; refill settles around it (`special-creation-bomb.png`).
+- Striped creation + forced cascade activation: the striped candy spawns at the match anchor with a creation ring, remains visible for several frames, then its vertical activation beam starts; it is not consumed before spawning (`special-creation-stripe.png`).
+- Recreated original Level 1 board: a one-off 8×8 reduction of the official 2017 opening frame (6-color mix, corners adapted to the campaign mask, not committed as a level) was loaded into a saved attempt. Swapping to form a vertical purple four-match produced the horizontal striped special at the match anchor with the creation burst (`original-board-special-creation.png`). No page errors.
+- Final checks: `pnpm test` 13 files / 157 tests passed; `pnpm typecheck` passed; `pnpm lint` passed; `pnpm build` passed.

@@ -335,6 +335,67 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     driver.dispose()
   })
 
+  it('emits creation events at the anchors of match-created specials', () => {
+    const four = createFixture({ layout: boardLayout({ '3,1': 'B', '3,2': 'B', '3,3': 'B', '3,4': 'B' }) })
+    const fourResult = resolveMatches(four.resolution, { preferredAnchors: [four.index(3, 4), four.index(3, 3)] })
+    const fourSpecial = fourResult.game.board[four.index(3, 4)]
+    const fourCreation = fourResult.presentation.events.find(event => event.kind === 'creation')
+    expect(fourSpecial).toMatchObject({ special: 'vertical', color: 'blue' })
+    expect(fourCreation).toMatchObject({ anchor: four.index(3, 4), occupantId: fourSpecial?.id, color: 'blue', special: 'vertical' })
+    expect(fourResult.presentation.events.findIndex(event => event.kind === 'creation')).toBeGreaterThan(fourResult.presentation.events.findIndex(event => event.kind === 'damage'))
+
+    const five = createFixture({ layout: boardLayout({ '3,1': 'B', '3,2': 'B', '3,3': 'B', '3,4': 'B', '3,5': 'B' }) })
+    const fiveResult = resolveMatches(five.resolution)
+    const bomb = fiveResult.game.board[five.index(3, 1)]
+    expect(bomb).toMatchObject({ special: 'bomb', color: 'blue' })
+    expect(fiveResult.presentation.events.find(event => event.kind === 'creation')).toMatchObject({
+      anchor: five.index(3, 1),
+      occupantId: bomb?.id,
+      color: 'blue',
+      special: 'bomb',
+    })
+  })
+
+  it('waits for a newly created special to finish spawning before activating it', () => {
+    const fixture = createFixture({ layout: boardLayout({ '3,3': 'P', '3,4': 'B' }) })
+    const anchor = fixture.index(3, 3)
+    const createdId = 777
+    const game = { ...fixture.game, board: fixture.game.board.map((candy, index) => index === anchor ? { id: createdId, color: 'red' as const, special: 'vertical' as const } : candy) }
+    let now = 0
+    const shown: { event: PresentationEffectEvent; delay: number }[] = []
+    const host: PresentationHost = {
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: () => null,
+      showEffect: (event, _onComplete, delay = 0) => {
+        shown.push({ event, delay })
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      terminalPresented: () => undefined,
+    }
+    const driver = new PresentationDriver(host, PRESENTATION_TIMING, () => now)
+    const first = appendPresentation(emptyPresentationLog(), 0, [
+      { kind: 'swap', command: { first: { index: anchor, id: createdId }, second: { index: fixture.index(3, 4), id: fixture.idAt(3, 4) } }, accepted: true },
+      { kind: 'creation', anchor, occupantId: createdId, color: 'red', special: 'vertical' },
+    ])
+    driver.update({ generation: 1, log: first, snapshot: { game, moving: new Set(), selected: null } })
+    const creationDelay = PRESENTATION_TIMING.swapSeconds + PRESENTATION_TIMING.crushWindupSeconds + PRESENTATION_TIMING.crushCollapseSeconds
+    expect(shown).toHaveLength(1)
+    expect(shown[0]?.delay).toBeCloseTo(creationDelay)
+
+    now = 0.2
+    const second = appendPresentation(first, 2, [
+      { kind: 'special', special: 'vertical', anchor, occupantId: createdId, targetCells: [anchor] },
+      { kind: 'damage', cells: [anchor], removedIds: [createdId] },
+    ])
+    driver.update({ generation: 1, log: second, snapshot: { game, moving: new Set(), selected: null } })
+    const ready = creationDelay + PRESENTATION_TIMING.specialCreationSeconds
+    expect(shown[1]?.delay).toBeCloseTo(ready - 0.2)
+    expect(shown[2]?.delay).toBeCloseTo(ready - 0.2)
+    driver.dispose()
+  })
+
   it('delays Fish target damage by travel time and gates terminal presentation until effects finish', () => {
     const fixture = createFixture({ layout: boardLayout({ '0,2': 'G' }) })
     const occupantId = fixture.idAt(0, 2)

@@ -3,7 +3,7 @@ import type { Board, Color } from './core'
 import { scheduleWrappedEffect } from './delayed-effects'
 import { inFlightIds } from './eligibility'
 import { schedule } from './event-queue'
-import { executeEffects } from './execute-effects'
+import { type CreationPresentationEvent, executeEffects } from './execute-effects'
 import {
   addPendingOwner,
   type DeferredMatch,
@@ -172,6 +172,7 @@ function executeReadyPlans(
   }
   const board = [...next.game.board]
   const cellCauses = new Map(next.cellCauses)
+  const creationEvents: CreationPresentationEvent[] = []
   let createdPoints = 0
   for (const plan of plans) {
     const creation = plan.creation
@@ -179,11 +180,13 @@ function executeReadyPlans(
     if (board[creation.anchor] !== null) continue
     board[creation.anchor] = { id: creation.id, color: creation.color, special: creation.special }
     cellCauses.set(creation.anchor, plan.causes)
+    creationEvents.push({ kind: 'creation', anchor: creation.anchor, occupantId: creation.id, color: creation.color, special: creation.special })
     createdPoints += scorePoints.specialCreation[creation.special]
   }
   const game = awardScore({ ...next.game, board, nextId }, createdPoints)
-  const queue = schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' })
-  return { ...next, game, cellCauses, queue }
+  const placed = emitPresentation({ ...next, game, cellCauses }, ...creationEvents)
+  const queue = schedule(placed.queue, placed.queue.tick, 'transport', { kind: 'transport' })
+  return { ...placed, queue }
 }
 
 export function resolveMatches(state: Resolution, request: MatchRequest = {}): Resolution {

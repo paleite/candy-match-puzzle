@@ -18,6 +18,7 @@ function sequencePayload(payload: PresentationPayload, sequence: number, tick: n
     case 'swap': return { ...payload, sequence, tick }
     case 'damage': return { ...payload, sequence, tick }
     case 'conversion': return { ...payload, sequence, tick }
+    case 'creation': return { ...payload, sequence, tick }
     case 'special': return { ...payload, sequence, tick }
   }
 }

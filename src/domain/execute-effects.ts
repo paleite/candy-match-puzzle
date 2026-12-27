@@ -8,14 +8,16 @@ import { bombTargetColor, fishCandidates, specialCells } from './special-effects
 import type { Special } from './specials'
 
 export type PresentationCause = Readonly<{ special: Special; anchor: number }>
+export type CreationPresentationEvent = Readonly<{ kind: 'creation'; anchor: number; occupantId: number; color: Color; special: Special }>
 export type DamagePresentationEvent =
   | Readonly<{ kind: 'damage'; cells: readonly number[]; removedIds: readonly number[]; cause?: PresentationCause }>
   | Readonly<{ kind: 'conversion'; anchor: number; occupantId: number; color: Color; special: Special; cause?: PresentationCause }>
+  | CreationPresentationEvent
   | Readonly<{ kind: 'special'; special: 'wrapped'; anchor: number; occupantId: number; phase: 'first' | 'second'; targetCells: readonly number[]; cause?: PresentationCause }>
-  | Readonly<{ kind: 'special'; special: Exclude<Special, 'wrapped'>; anchor: number; target?: number; targetColor?: Color; targetCells?: readonly number[]; cause?: PresentationCause }>
+  | Readonly<{ kind: 'special'; special: Exclude<Special, 'wrapped'>; anchor: number; occupantId?: number; target?: number; targetColor?: Color; targetCells?: readonly number[]; cause?: PresentationCause }>
 export type Effect =
   | (DamageEffect & { suppressActivation?: ReadonlySet<number>; source?: PresentationCause })
-  | { fish: true; special?: Special; excluded: ReadonlySet<number>; reservations?: Set<number>; source?: PresentationCause }
+  | { fish: true; special?: Special; excluded: ReadonlySet<number>; reservations?: Set<number>; source?: PresentationCause; occupantId?: number }
 
 export function executeEffects(initial: Game, initialEffects: readonly Effect[], initialWave: MatchWave) {
   let game = initial
@@ -39,7 +41,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
       game = { ...game, seed }
       const target = candidates[Math.floor(random * candidates.length)]!
       queued.reservations?.add(target)
-      presentation.push({ kind: 'special', special: 'fish', anchor: [...queued.excluded][0] ?? target, target, ...(parentSource ? { cause: parentSource } : {}) })
+      presentation.push({ kind: 'special', special: 'fish', anchor: [...queued.excluded][0] ?? target, ...(queued.occupantId !== undefined ? { occupantId: queued.occupantId } : {}), target, ...(parentSource ? { cause: parentSource } : {}) })
       const occupant = game.board[target]
       if (queued.special === 'wrapped' && occupant && !occupant.special && !occupant.licorice && !occupant.armed && !game.overlay[target] && !protectedCells.has(target)) {
         game = awardScore({ ...game, board: game.board.map((item, index) => index === target ? { id: occupant.id, color: occupant.color, special: 'wrapped' as const } : item) }, scorePoints.specialCreation.wrapped)
@@ -57,7 +59,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
       activated.add(occupant.id)
       game = awardScore(game, scorePoints.specialActivation[special])
       if (special === 'fish') {
-        pending.push({ fish: true, excluded: new Set(effect.cells), source: { special, anchor: index } })
+        pending.push({ fish: true, excluded: new Set(effect.cells), source: { special, anchor: index }, occupantId: occupant.id })
       } else if (special === 'wrapped') {
         const cells = specialCells(game, index, special)
         retained.set(index, { id: occupant.id, color: occupant.color, armed: true })
@@ -67,7 +69,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
       } else {
         const targetColor = special === 'bomb' ? bombTargetColor(game) : undefined
         const cells = specialCells(game, index, special, targetColor)
-        presentation.push({ kind: 'special', special, anchor: index, targetCells: cells, ...(targetColor ? { targetColor } : {}), ...(parentSource ? { cause: parentSource } : {}) })
+        presentation.push({ kind: 'special', special, anchor: index, occupantId: occupant.id, targetCells: cells, ...(targetColor ? { targetColor } : {}), ...(parentSource ? { cause: parentSource } : {}) })
         pending.push({ cells: cells.filter(cell => cell !== index), source: { special, anchor: index } })
       }
     }
