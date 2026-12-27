@@ -172,3 +172,79 @@ Browser visual check: run the game, trigger deterministic Wrapped Candy and spec
 - `pnpm test`: 13 files, 151 tests passed. `pnpm typecheck`, `pnpm lint` and `pnpm build` passed.
 - Chromium visual check: deterministic seeded wrapped scenario captured first blast, armed intermediate sprite, and later second blast at the same anchor. Deterministic stripe scenario showed the footprint stopping at licorice with a wrapped candy beyond licorice not being hit by the stripe event. Deterministic Color Bomb + Striped scenario showed bomb beams and converted-special visuals before activation blasts, with no browser errors.
 - Next priorities: Fish target/retarget presentation audit, continuous multi-cell gravity, special creation transition, cascade feedback, blocker-specific feedback, objective collection animation, audio mapping audit, booster/schema/editor completeness, and unsupported-mechanics backlog.
+
+## Evidence inventory
+
+| Evidence | Source / location | Used for | Limitation |
+|---|---|---|---|
+| King official "Creating and combining Special Candies" (article 211939685) | `docs/research/mechanical-evidence.md` | Wrapped formation, 3x3 behavior, Color Bomb conversion/combinations | No frame timing or conversion sequencing detail |
+| Fandom Wrapped Candy / King Community | `docs/research/mechanical-evidence.md` | Second wrapped blast waits for falling candies | No controlled frame-rate measurement |
+| King official blockers page (article 360000754717) | `docs/research/mechanical-evidence.md` | Licorice stops blasts and movement | Exact beam timing not documented |
+| Fandom Colour Bomb | `docs/research/mechanical-evidence.md` | Same-color conversion, converted-special activation uncertainty | Platform-dependent behavior unresolved |
+| King official Fish help (25385670407709) | `docs/research/mechanical-evidence.md` | Fish formation and activation concept | Target priority and modern combinations not documented |
+| Current source and tests | `src/domain/**`, `src/presentation/**`, `src/assets/pixi-effects.ts`, `tests/domain/**` | Root cause and regression coverage | Project behavior, not reference parity proof |
+| Chromium visual captures | `docs/evidence/experiential-fidelity/` | Presentation sequence checks | Single seeded scenarios; no reference video overlay |
+
+## Discrepancy report
+
+| ID | Feature | Previous behavior | Reference / requested behavior | Status |
+|---|---|---|---|---|
+| D01 | Wrapped first/second blast | One logical phase already looked like two beats; second logical event repeated it and overlapped gravity | One visible blast per phase, armed intermediate state, settled anchor for second blast | Corrected in `e84b52df9a`/predecessor; calibrated timing, no measured reference |
+| D02 | Wrapped second destruction timing | Armed candy was crushed immediately when second logical damage arrived | Removed occupant remains visibly armed through anticipation before destruction | Corrected via driver/damage delay |
+| D03 | Stripe beam extent | Beam visual spanned board and flashed cells beyond licorice | Footprint stops at licorice and matches domain target cells | Corrected; domain target cells now carried in presentation |
+| D04 | Stripe downstream special order | Downstream special started before stripe visually reached its anchor | Downstream special waits for propagation distance | Corrected for stripe causes; other causal chains still pending |
+| D05 | Color Bomb combination presentation | Combination branch omitted initial bomb event; conversion and activation collapsed into one update | Bomb beams, visible conversion morph, then activation/removal | Corrected; deterministic and visual checks added |
+| D06 | Fish impact presentation | Target crush delayed by travel time, but retarget/moving-target presentation unverified | Fish travel should visibly reach target before impact; destroyed target should retarget | Open P1 audit |
+| D07 | Continuous multi-cell gravity | Per-cell transport steps restart easing individually | Continuous trajectory across logical steps; no timing dependency in domain | Open P1 |
+| D08 | Audio batch deduplication | Same sound deduplicated per presentation log batch | Distinct causal events should remain audibly distinguishable where appropriate | Open P1; conversion currently intentionally silent |
+| D09 | Unsupported mechanics | Not implemented | Must not be represented as parity | Documented in [unsupported-mechanics-backlog](../research/unsupported-mechanics-backlog.md) |
+
+## Timing analysis
+
+All values are project calibration in `src/presentation/timing.ts`, not measured King timings.
+
+| Presentation step | Value | Used by |
+|---|---|---|
+| Move / swap step | 0.14 s | `moveDurationForSteps`, driver movement |
+| Wrapped first blast | 0.18 s | wrapped first phase visual |
+| Wrapped inter-blast anticipation | 0.18 s | second wrapped event and matching damage delay |
+| Wrapped second blast | 0.22 s | wrapped second phase visual |
+| Stripe anticipation / full-line travel | 0.04 s / 0.22 s | stripe event beams; distance-staggered downstream delay |
+| Bomb anticipation / beam | 0.02 s / 0.16 s | Color Bomb beams; conversion starts after beam arrival |
+| Color Bomb conversion interval | 0.18 s | converted-special morph before activation/removal |
+| Fish travel | 0.48 s | target impact and crush delay |
+| Damage / special creation / blocker / objective / reshuffle / completion | 0.42 / 0.205 / 0.2 / 0.25 / 0.35 / 0.38 s | existing effect and UI transitions |
+
+## Prioritized plan
+
+| Priority | Work | Status |
+|---|---|---|
+| P0 | Wrapped two-stage visual sequencing, armed intermediate state, settled anchor, causal delay | Done and verified |
+| P0 | Stripe target footprint, licorice stop and downstream causal order | Done and verified |
+| P0 | Color Bomb conversion visibility and ordering before activation | Done and verified |
+| P1 | Fish moving-target/retarget presentation and blocker/objective impact audit | Pending |
+| P1 | Continuous multi-cell gravity and special-creation transition | Pending |
+| P1 | Cascade progression, blocker-specific and objective-collection feedback | Pending |
+| P1 | Audio event mapping/sync audit, including same-batch cue dedup | Pending |
+| P1 | Booster completeness and schema/editor/runtime consistency audit | Pending |
+| P2 | Level-feature support expansion from the backlog, one horizontal slice at a time | Backlog documented |
+
+## Visual scenarios and evidence
+
+| Scenario | Seeded setup | Captured evidence | Observed result |
+|---|---|---|---|
+| Wrapped stationary blast | Purple wrapped at bottom row; swap to activate | `docs/evidence/experiential-fidelity/wrapped-first-blast.png`, `wrapped-armed-intermediate.png`, `wrapped-second-blast.png` | First burst, armed sprite visible during intermediate interval, later second blast at same anchor |
+| Horizontal stripe + licorice | Licorice column adjacent to purple candies and wrapped beyond | `stripe-beam-with-licorice.png`, `stripe-impact.png` | Beam footprint bounded before licorice; wrapped beyond licorice not hit by stripe visual |
+| Color Bomb + Striped | Purple bomb swapped with purple horizontal stripe on bottom row | `color-bomb-conversion.png`, `color-bomb-activation.png` | Bomb beam phase, converted-special visual phase, then activation beams/blasts; no browser errors |
+
+Pre-fix frames were not captured. Before/after evidence for the presentation defect is source-level (described in the root-cause section) plus the new deterministic captures.
+
+## Validation results
+
+After the final code edits:
+
+- `pnpm test`: 13 files, 151 tests passed.
+- `pnpm typecheck`: passed.
+- `pnpm lint`: passed with zero warnings.
+- `pnpm build`: passed; existing chunk-size advisory only.
+- Chromium visual scenarios above ran with no page errors.
