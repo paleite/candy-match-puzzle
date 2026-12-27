@@ -17,8 +17,7 @@ import {
 } from './domain/boosters'
 import type { Game } from './domain/core'
 import type { OccupantReference } from './domain/interaction'
-import { type AttemptResult, attemptResult, objectivesComplete, objectiveState } from './domain/scoring'
-import { bombTargetColor } from './domain/special-effects'
+import { type AttemptResult, attemptResult, objectiveState } from './domain/scoring'
 import type { Level } from './levels/schema'
 import { isPageSuspended, setAttemptActive } from './lifecycle/page-lifecycle'
 import { gameMachine } from './machine/game-machine'
@@ -188,10 +187,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     queueMicrotask(() => setAttemptWarning(false))
   }, [busy, game, persistAttempt])
 
-  const selectedCandy = selected ? game.board[selected.index] : undefined
-  const bombTarget = selected && selectedCandy?.id === selected.id && selectedCandy.special === 'bomb' ? bombTargetColor(game) : null
   const canUseBooster = game.status === 'playing' && !busy
-  const objectivesDone = objectivesComplete(objectives)
 
   const runAction = (action: PendingAction) => {
     switch (action.kind) {
@@ -254,21 +250,6 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     setMuted(next)
     setMuteWarning(!audioManager.setMuted(next))
   }
-  const status = game.status === 'playing'
-    ? targeting === 'hammer'
-      ? 'Select a settled candy to remove.'
-      : bombTarget
-        ? `Color Bomb targets ${bombTarget} candies. Swap it with a neighbor to blast them.`
-        : objectivesDone
-          ? 'Objectives complete! Finishing the level...'
-          : ''
-    : !terminalPresented
-      ? 'Resolving...'
-      : game.status === 'won'
-        ? 'Level complete'
-        : game.status === 'lost'
-          ? 'Out of moves'
-          : 'Resolution failed. Restart to retry.'
   const dialog = pending ? dialogCopy(pending, snapshot.context.boosters, game.status) : null
 
   return <main className="game game-screen">
@@ -296,7 +277,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
         const label = `${boosterLabels[booster]}, ${count} remaining`
         return <JellyButton
           key={booster}
-          className={`booster-button${targeting === booster ? ' is-active' : ''}`}
+          className={`booster-button${targeting === booster ? ' is-active' : ''}${busy ? ' is-busy' : ''}${count <= 0 ? ' is-exhausted' : ''}`}
           disabled={!canUseBooster || count <= 0 || (targeting !== null && booster !== 'hammer')}
           aria-pressed={booster === 'hammer' ? targeting === 'hammer' : undefined}
           aria-label={label}
@@ -362,7 +343,6 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
         </section>}
       </div>
     </div>
-    {status && <footer className="game-footer"><p className="game-status" role="status">{status}</p></footer>}
     {dialog && <ConfirmDialog
       open
       title={dialog.title}

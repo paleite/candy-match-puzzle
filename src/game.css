@@ -114,6 +114,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
 .booster-button:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 0 #ffffff, 0 1px 0 #b98ac9, 0 3px 8px #48234424; }
 .booster-button.is-active { border-color: #8a48a8; background: linear-gradient(#f6e6ff, #dec1f3); box-shadow: inset 0 2px 0 #ffffff, 0 2px 0 #8a48a8, 0 0 0 3px #c98ae055; }
 .booster-button:disabled { opacity: 0.45; filter: saturate(0.6); }
+.booster-button.is-busy:disabled:not(.is-exhausted) { opacity: 1; filter: none; }
 .booster-icon { display: block; width: 22px; height: 22px; flex: none; }
 .booster-button .booster-icon { width: 72%; height: 72%; }
 .booster-count { position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; min-width: 21px; height: 21px; padding: 0 4px; border-radius: 999px; border: 2px solid #fff; background: #5a2a66; color: #fff; font-size: 0.66rem; font-weight: 800; line-height: 1; box-shadow: 0 2px 4px #48234440; }
@@ -121,9 +122,6 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
 .board-area { flex: 1 1 0; min-height: 0; width: 100%; display: grid; place-items: center; container-type: size; }
 .board-shell { position: relative; width: min(100cqw, 100cqh, 512px); height: min(100cqw, 100cqh, 512px); max-width: 100%; border-radius: clamp(14px, 2.8vh, 22px); padding: clamp(3px, 0.7vh, 5px); background: linear-gradient(145deg, #f3d8ff, #c68ade 45%, #f5dcff); box-shadow: inset 0 2px 0 #ffffffb0, 0 5px 0 #9f6bb2, 0 14px 26px #48234440; }
 .board-shell canvas { display: block; width: 100%; height: 100%; border-radius: clamp(11px, 2.2vh, 18px); }
-.game-footer { flex: none; display: flex; justify-content: center; align-items: center; min-height: clamp(16px, 2.6vh, 24px); }
-.game-status { margin: 0; max-width: 100%; padding: 0 4px; font-size: clamp(0.68rem, 1.75vh, 0.84rem); font-weight: 700; line-height: 1.18; color: #6e3a78; text-align: center; }
-
 .victory { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(4px, 1vh, 8px); padding: clamp(8px, 2vh, 16px); overflow: auto; border-radius: clamp(11px, 2.2vh, 18px); border: 3px solid #e0b2ed; background: #fff7fce8; background-size: cover; background-position: center; background-repeat: no-repeat; box-shadow: inset 0 0 0 3px #ffffff9c, 0 10px 20px #48234438; backdrop-filter: blur(3px); isolation: isolate; animation: overlay-in 0.38s cubic-bezier(0.2, 1.25, 0.4, 1) both; }
 .victory::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: radial-gradient(circle at 50% 18%, #ffffffb0, transparent 58%); pointer-events: none; }
 .victory.defeat { background: linear-gradient(180deg, #fff7fbee, #ffe9f1ee); border-color: #e3a6b8; animation: overlay-in-defeat 0.42s cubic-bezier(0.2, 1.1, 0.4, 1) both; }
@@ -209,7 +207,6 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
   .hud-number { font-size: 1.15rem; }
   .hud-objective-art { width: 22px; height: 22px; border-radius: 8px; }
   .booster-button { width: 34px; height: 34px; }
-  .game-footer { min-height: 14px; }
   .victory-art { display: none; }
 }
 
