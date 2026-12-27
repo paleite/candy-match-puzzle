@@ -122,6 +122,11 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const soundAttemptRef = useRef(-1)
 
   useEffect(() => {
+    document.documentElement.classList.add('game-active')
+    return () => { document.documentElement.classList.remove('game-active') }
+  }, [])
+
+  useEffect(() => {
     audioManager.playMusic('music-gameplay')
     audioManager.playAmbient('ambient-loop')
   }, [])

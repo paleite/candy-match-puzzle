@@ -102,6 +102,42 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     expect(firstActivation).toBeGreaterThan(firstConversion)
   })
 
+  it('staggers converted special conversion and activation in row-major order', () => {
+    const fixture = createFixture({ layout: boardLayout({ '0,0': 'P', '0,1': 'P', '6,6': 'P' }) })
+    const bombAnchor = fixture.index(6, 6)
+    const cause = { special: 'bomb' as const, anchor: bombAnchor }
+    const first = fixture.index(0, 0)
+    const second = fixture.index(0, 1)
+    const log = appendPresentation(emptyPresentationLog(), 0, [
+      { kind: 'special', special: 'bomb', anchor: bombAnchor, targetColor: 'purple', targetCells: [first, second] },
+      { kind: 'conversion', anchor: first, occupantId: fixture.idAt(0, 0), color: 'purple', special: 'horizontal', cause },
+      { kind: 'conversion', anchor: second, occupantId: fixture.idAt(0, 1), color: 'purple', special: 'vertical', cause },
+      { kind: 'special', special: 'horizontal', anchor: first, targetCells: [first], cause },
+      { kind: 'special', special: 'vertical', anchor: second, targetCells: [second], cause },
+    ])
+    const delays: number[] = []
+    const host: PresentationHost = {
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: () => null,
+      showEffect: (_event, _onComplete, delay = 0) => {
+        delays.push(delay)
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      terminalPresented: () => undefined,
+    }
+    const driver = new PresentationDriver(host)
+    driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    const beamDelay = PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds
+    expect(delays[0]).toBe(0)
+    expect(delays[1]).toBeCloseTo(beamDelay)
+    expect(delays[2]).toBeCloseTo(beamDelay + PRESENTATION_TIMING.bombConversionStaggerSeconds)
+    expect(delays[3]).toBeCloseTo(beamDelay + PRESENTATION_TIMING.bombConversionSeconds)
+    expect(delays[4]).toBeCloseTo(beamDelay + PRESENTATION_TIMING.bombConversionSeconds + PRESENTATION_TIMING.convertedActivationStaggerSeconds)
+    driver.dispose()
+  })
+
   it('nests Color Bomb conversion delay before converted activation and damage', () => {
     const fixture = createFixture({ layout: boardLayout({ '0,0': 'P:b', '0,1': 'P:h', '3,3': 'P' }) })
     const source = { special: 'bomb' as const, anchor: fixture.index(0, 0) }

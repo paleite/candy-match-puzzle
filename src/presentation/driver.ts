@@ -54,6 +54,7 @@ export class PresentationDriver {
   private pendingWrappedDelay: Readonly<{ occupantId: number; anchor: number; delay: number }> | null = null
   private pendingFishImpacts = new Map<number, number>()
   private updateHasBombConversion = false
+  private updateConversionAnchors: number[] = []
   private reducedMotion: boolean
 
   constructor(host: PresentationHost, timing: PresentationTiming = PRESENTATION_TIMING) {
@@ -120,7 +121,11 @@ export class PresentationDriver {
     const events = this.log.events
     if (events.length !== this.log.nextSequence) throw new Error('Presentation log length does not match nextSequence')
     const start = this.consumedSequence + 1
-    this.updateHasBombConversion = events.slice(start).some(event => event.kind === 'conversion')
+    const incoming = events.slice(start)
+    this.updateHasBombConversion = incoming.some(event => event.kind === 'conversion')
+    this.updateConversionAnchors = this.updateHasBombConversion
+      ? incoming.flatMap(event => event.kind === 'conversion' ? [event.anchor] : [])
+      : []
     for (let index = start; index < events.length; index++) {
       const event = events[index]
       if (!event || event.sequence !== index) throw new Error('Presentation sequence gap')
@@ -128,6 +133,7 @@ export class PresentationDriver {
       if (!this.reducedMotion) this.present(event)
     }
     this.updateHasBombConversion = false
+    this.updateConversionAnchors = []
     this.reconcile(this.reducedMotion ? 'snap' : 'animate')
     this.maybePresentTerminal()
   }
@@ -170,8 +176,21 @@ export class PresentationDriver {
     }
     if (event.cause?.special === 'bomb') {
       const beamDelay = this.timing.bombAnticipationSeconds + this.timing.bombBeamSeconds
-      if (event.kind === 'conversion') causalDelay = Math.max(causalDelay, beamDelay)
-      else causalDelay = Math.max(causalDelay, beamDelay + (this.updateHasBombConversion ? this.timing.bombConversionSeconds : 0))
+      const order = this.updateConversionAnchors.indexOf(event.kind === 'special' ? event.anchor : event.kind === 'conversion' ? event.anchor : -1)
+      const damageOrder = event.kind === 'damage'
+        ? event.cells.reduce((best, cell) => {
+          const index = this.updateConversionAnchors.indexOf(cell)
+          return index >= 0 && (best < 0 || index < best) ? index : best
+        }, -1)
+        : order
+      if (event.kind === 'conversion') {
+        causalDelay = Math.max(causalDelay, beamDelay + Math.max(0, damageOrder) * this.timing.bombConversionStaggerSeconds)
+      } else {
+        const conversionDelay = this.updateHasBombConversion
+          ? this.timing.bombConversionSeconds + Math.max(0, damageOrder) * this.timing.convertedActivationStaggerSeconds
+          : 0
+        causalDelay = Math.max(causalDelay, beamDelay + conversionDelay)
+      }
     }
     if (event.kind === 'special' && event.special === 'fish' && event.target !== undefined) {
       this.pendingFishImpacts.set(event.target, causalDelay + this.timing.fishTravelSeconds)

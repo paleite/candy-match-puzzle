@@ -66,6 +66,15 @@ export function PixiBoard(props: Props) {
     let hintPulse: gsap.core.Tween | null = null
     let hintTimer: number | null = null
     const render = () => { if (!lifecycle.disposed && !document.hidden) app.render() }
+    let renderQueued = false
+    const scheduleRender = (): void => {
+      if (renderQueued) return
+      renderQueued = true
+      queueMicrotask(() => {
+        renderQueued = false
+        render()
+      })
+    }
     const center = (index: number) => ({ x: index % size * cellSize + 32, y: Math.floor(index / size) * cellSize + 32 })
     const resetTransform = (art: OccupantArt) => { art.container.scale.set(1, 1); art.container.rotation = 0; art.container.alpha = 1 }
     const animationHandle = (animation: gsap.core.Tween | gsap.core.Timeline, onCancel?: () => void): AnimationHandle => ({
@@ -88,8 +97,8 @@ export function PixiBoard(props: Props) {
       const peak = special ? 1.24 : 1.12
       container.scale.set(base, base)
       const timeline = gsap.timeline({
-        onUpdate: render,
-        onComplete: () => { sprite.spawn = undefined; resetTransform(sprite.art); render() },
+        onUpdate: scheduleRender,
+        onComplete: () => { sprite.spawn = undefined; resetTransform(sprite.art); scheduleRender() },
       })
       timeline.to(container.scale, { x: peak, y: peak, duration: 0.13, ease: 'back.out(2.2)' }, 0)
       timeline.to(container.scale, { x: 0.95, y: 0.95, duration: 0.075, ease: 'sine.inOut' }, 0.13)
@@ -118,7 +127,7 @@ export function PixiBoard(props: Props) {
         yoyo: true,
         onUpdate: () => {
           for (const index of hintCells) cellArts[index]?.setHintPulse(pulse.value)
-          render()
+          scheduleRender()
         },
       })
     }
@@ -191,8 +200,8 @@ export function PixiBoard(props: Props) {
       const entry: CrushEntry = {
         container,
         timeline: gsap.timeline({
-          onUpdate: render,
-          onComplete: () => { crushEntries.delete(entry); container.destroy({ children: true }); render() },
+          onUpdate: scheduleRender,
+          onComplete: () => { crushEntries.delete(entry); container.destroy({ children: true }); scheduleRender() },
         }),
       }
       if (armed && delay > 0) {
@@ -292,7 +301,7 @@ export function PixiBoard(props: Props) {
         if (distance <= 0.5) return null
         cancelSpawn(sprite)
         resetTransform(sprite.art)
-        const timeline = gsap.timeline({ onUpdate: render, onComplete: () => { resetTransform(sprite.art); render(); onComplete() } })
+        const timeline = gsap.timeline({ onUpdate: scheduleRender, onComplete: () => { resetTransform(sprite.art); scheduleRender(); onComplete() } })
         timeline.to(container, { x, y, duration, ease: 'power2.out' }, 0)
         if (distance >= cellSize * 0.75) {
           timeline.to(container.scale, { x: 1.05, y: 0.94, duration: 0.06, ease: 'power1.out' }, Math.max(0, duration - 0.04))
@@ -311,7 +320,7 @@ export function PixiBoard(props: Props) {
         const firstHome = center(event.command.first.index), secondHome = center(event.command.second.index)
         const firstOther = center(event.command.second.index), secondOther = center(event.command.first.index)
         const firstContainer = first.art.container, secondContainer = second.art.container
-        const timeline = gsap.timeline({ onUpdate: render, onComplete: () => { resetTransform(first.art); resetTransform(second.art); render(); onComplete() } })
+        const timeline = gsap.timeline({ onUpdate: scheduleRender, onComplete: () => { resetTransform(first.art); resetTransform(second.art); scheduleRender(); onComplete() } })
         if (event.accepted) {
           timeline.to(firstContainer, { x: firstOther.x, y: firstOther.y, duration: swapDuration, ease: 'power2.inOut' }, 0)
           timeline.to(secondContainer, { x: secondOther.x, y: secondOther.y, duration: swapDuration, ease: 'power2.inOut' }, 0)
@@ -362,8 +371,8 @@ export function PixiBoard(props: Props) {
           fishImpacts.set(event.target, { delay: effectDelay + FISH_TRAVEL_DURATION, occupantId })
         }
         let cleanup = () => {}
-        const playback = createBoardEffect(event, { extent, gridSize: size, center }, render, () => { cleanup(); onComplete() }, effectDelay)
-        cleanup = () => { effectLayers.delete(playback.container); playback.container.destroy({ children: true }); render() }
+        const playback = createBoardEffect(event, { extent, gridSize: size, center }, scheduleRender, () => { cleanup(); onComplete() }, effectDelay)
+        cleanup = () => { effectLayers.delete(playback.container); playback.container.destroy({ children: true }); scheduleRender() }
         effectLayers.add(playback.container)
         app.stage.addChild(playback.container)
         return {

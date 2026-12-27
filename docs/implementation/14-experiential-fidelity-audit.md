@@ -199,6 +199,7 @@ Browser visual check: run the game, trigger deterministic Wrapped Candy and spec
 | King official blockers page (article 360000754717) | `docs/research/mechanical-evidence.md` | Licorice stops blasts and movement | Exact beam timing not documented |
 | Fandom Colour Bomb | `docs/research/mechanical-evidence.md` | Same-color conversion, converted-special activation uncertainty | Platform-dependent behavior unresolved |
 | King official Fish help (25385670407709) | `docs/research/mechanical-evidence.md` | Fish formation and activation concept | Target priority and modern combinations not documented |
+| "NEW Striped + Wrapped Candy Combo Animation! - Old vs New Comparison" (EO - King Community, YouTube `4ea9s8DbBqs`, 2023-08-24, 30 fps) and King Community discussion 414875 | `docs/research/mechanical-evidence.md` | Combination pacing calibration: old blast ~2.4 s, new two-phase blast ~3.4 s before popup | Single public recording; not engine timing; no controlled per-frame reference for every combination |
 | Current source and tests | `src/domain/**`, `src/presentation/**`, `src/assets/pixi-effects.ts`, `tests/domain/**` | Root cause and regression coverage | Project behavior, not reference parity proof |
 | Chromium visual captures | `docs/evidence/experiential-fidelity/` | Presentation sequence checks | Single seeded scenarios; no reference video overlay |
 
@@ -222,15 +223,19 @@ All values are project calibration in `src/presentation/timing.ts`, not measured
 
 | Presentation step | Value | Used by |
 |---|---|---|
-| Move / swap step | 0.14 s | `moveDurationForSteps`, driver movement |
-| Wrapped first blast | 0.18 s | wrapped first phase visual |
-| Wrapped inter-blast anticipation | 0.18 s | second wrapped event and matching damage delay |
-| Wrapped second blast | 0.22 s | wrapped second phase visual |
-| Stripe anticipation / full-line travel | 0.04 s / 0.22 s | stripe event beams; distance-staggered downstream delay |
-| Bomb anticipation / beam | 0.02 s / 0.16 s | Color Bomb beams; conversion starts after beam arrival |
-| Color Bomb conversion interval | 0.18 s | converted-special morph before activation/removal |
-| Fish travel | 0.48 s | target impact and crush delay |
-| Damage / special creation / blocker / objective / reshuffle / completion | 0.42 / 0.205 / 0.2 / 0.25 / 0.35 / 0.38 s | existing effect and UI transitions |
+| Move / swap step | 0.16 / 0.18 s | `moveDurationForSteps`, driver movement and swap |
+| Cascade stagger / max delay | 0.26 / 1.6 s | multi-event combination wave pacing |
+| Wrapped first blast | 0.30 s | wrapped first phase visual |
+| Wrapped inter-blast anticipation | 0.34 s | second wrapped event and matching damage delay |
+| Wrapped second blast | 0.38 s | wrapped second phase visual |
+| Stripe anticipation / full-line travel | 0.10 s / 0.48 s | stripe event beams; distance-staggered downstream delay |
+| Bomb anticipation / beam | 0.06 s / 0.34 s | Color Bomb beams; conversion starts after beam arrival |
+| Color Bomb conversion / stagger | 0.28 s / 0.05 s | converted-special morph interval and row-major morph stagger |
+| Converted activation stagger | 0.16 s | row-major converted-special activation pacing |
+| Fish travel | 0.62 s | target impact and crush delay |
+| Damage / special creation / blocker / objective / reshuffle / completion | 0.55 / 0.28 / 0.28 / 0.32 / 0.42 / 0.44 s | effect and UI transitions |
+
+Reference observation: sampled 5 fps frames of the public striped+wrapped comparison video place the old blast at ~9.9–12.3 s (~2.4 s) and the newer two-phase blast at ~16.9–20.3 s (~3.4 s), with a visible settle/refill gap between the initial sweep and secondary blast. Values above are calibrated toward that pacing, not claimed as exact King engine timings.
 
 ## Prioritized plan
 
@@ -260,8 +265,41 @@ Pre-fix frames were not captured. Before/after evidence for the presentation def
 
 After the final code edits:
 
-- `pnpm test`: 13 files, 152 tests passed.
+- `pnpm test`: 13 files, 153 tests passed.
 - `pnpm typecheck`: passed.
 - `pnpm lint`: passed with zero warnings.
 - `pnpm build`: passed; existing chunk-size advisory only.
 - Chromium visual scenarios above ran with no page errors.
+- Mobile 390x844 Chromium check: `.game-screen` is fixed to the dynamic viewport, `html.game-active` locks page overflow, document scrollHeight equals innerHeight, wheel scroll leaves `scrollY = 0`, and the victory panel fits with `scrollHeight = clientHeight = 367` (no internal scroll).
+
+## Follow-up pass: mobile scroll lock, combo pacing and performance
+
+### Mobile scroll
+
+- `GameScreen` adds `game-active` to `<html>` while mounted; CSS locks `html`/`body`/`#root` overflow and overscroll behavior. `.game-screen` is fixed to the dynamic viewport with safe-area padding and `.victory` uses `overscroll-behavior: contain`.
+- Compact `@media (max-height: 900px)` victory sizing makes the completion panel fit inside the board shell at phone sizes instead of overflowing and creating an internal scroll region.
+- Verified in Chromium at 390x844 after winning level 1: `scrollY` remains 0 after wheel input, document height equals viewport height, and the victory modal has no scroll overflow.
+
+### Combination pacing
+
+- Slowed calibration values for stripe, wrapped, bomb/conversion, fish and multi-event waves (see timing table above).
+- Added row-major conversion and activation stagger for Color Bomb combinations in `PresentationDriver`; converted specials morph and activate in deterministic order rather than all at once.
+- Calibrated against the public King Community striped+wrapped old/new comparison video; text documentation confirms the blast presentation change. Exact per-frame timings remain recording-derived estimates, not engine timings.
+
+### Performance investigation and fixes
+
+Source causes of lag under combos:
+
+1. Every GSAP timeline called `app.render()` directly in `onUpdate`; overlapping combo timelines could render the Pixi canvas multiple times per animation tick.
+2. Each damage effect created up to 12 cells × 4 sprites (ring, sparkle, 2 fragments) plus per-cell ring/sparkle/fragment tweens; Color Bomb conversions could create many special and damage events in one batch, producing hundreds of simultaneous sprites/tweens.
+3. Compact/mobile devices used the same decorative counts as desktop.
+
+Fixes:
+
+- Coalesced all animation updates through one microtask-scheduled `scheduleRender()` per tick in `PixiBoard`; direct reconciles still render once.
+- Added compact effect budget on mobile/low-core devices: 7 damage cells, 1 fragment for first 4 cells, sparkles every second cell, 12 bomb-target visuals, 2 fish bubbles; desktop retains fuller decoration.
+- Added row-major conversion/activation stagger so converted-special effects spread across time.
+- Measured stress scenario (Color Bomb + Striped with 10 converted specials, 390x844 Chromium):
+  - Before: 139 frames over 2.2 s, max frame 183.4 ms, 2 frames >33 ms, 1 long task totaling 202 ms.
+  - After: 188 frames over 3.0 s, avg 16.7 ms, p95 16.8 ms, max 33.4 ms, 0 frames >50 ms, 0 long tasks.
+- Striped + wrapped seeded combo after fixes: 0 long tasks, max frame 33.3 ms, no browser errors.

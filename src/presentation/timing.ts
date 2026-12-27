@@ -1,8 +1,11 @@
 /**
  * Central presentation timing in seconds.
  *
- * These are project calibration values for this game, not measured Candy Crush
- * timings. Logical resolution never waits for these durations.
+ * These are project calibration values, not exact measured Candy Crush
+ * timings. Logical resolution never waits for these durations. Combination
+ * pacing is calibrated from frame observations of the public King Community
+ * striped + wrapped comparison video (video id 4ea9s8DbBqs): the old blast
+ * spans about 2.4 s and the newer two-phase blast about 3.4 s before popup.
  */
 export type PresentationTiming = Readonly<{
   moveSeconds: number
@@ -21,6 +24,8 @@ export type PresentationTiming = Readonly<{
   bombAnticipationSeconds: number
   bombBeamSeconds: number
   bombConversionSeconds: number
+  bombConversionStaggerSeconds: number
+  convertedActivationStaggerSeconds: number
   fishTravelSeconds: number
   blockerDamageSeconds: number
   objectiveCollectionSeconds: number
@@ -29,27 +34,29 @@ export type PresentationTiming = Readonly<{
 }>
 
 export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
-  moveSeconds: 0.14,
-  swapSeconds: 0.14,
-  invalidSwapNudgeSeconds: 0.08,
-  invalidSwapReturnSeconds: 0.18,
-  cascadeStaggerSeconds: 0.045,
-  cascadeMaxDelaySeconds: 0.2,
-  damageSeconds: 0.42,
-  specialCreationSeconds: 0.205,
-  stripeAnticipationSeconds: 0.04,
-  stripeTravelSeconds: 0.22,
-  wrappedFirstBlastSeconds: 0.18,
-  wrappedInterBlastAnticipationSeconds: 0.18,
-  wrappedSecondBlastSeconds: 0.22,
-  bombAnticipationSeconds: 0.02,
-  bombBeamSeconds: 0.16,
-  bombConversionSeconds: 0.18,
-  fishTravelSeconds: 0.48,
-  blockerDamageSeconds: 0.2,
-  objectiveCollectionSeconds: 0.25,
-  reshuffleSeconds: 0.35,
-  completionSeconds: 0.38,
+  moveSeconds: 0.16,
+  swapSeconds: 0.18,
+  invalidSwapNudgeSeconds: 0.09,
+  invalidSwapReturnSeconds: 0.2,
+  cascadeStaggerSeconds: 0.26,
+  cascadeMaxDelaySeconds: 1.6,
+  damageSeconds: 0.55,
+  specialCreationSeconds: 0.28,
+  stripeAnticipationSeconds: 0.1,
+  stripeTravelSeconds: 0.48,
+  wrappedFirstBlastSeconds: 0.3,
+  wrappedInterBlastAnticipationSeconds: 0.34,
+  wrappedSecondBlastSeconds: 0.38,
+  bombAnticipationSeconds: 0.06,
+  bombBeamSeconds: 0.34,
+  bombConversionSeconds: 0.28,
+  bombConversionStaggerSeconds: 0.05,
+  convertedActivationStaggerSeconds: 0.16,
+  fishTravelSeconds: 0.62,
+  blockerDamageSeconds: 0.28,
+  objectiveCollectionSeconds: 0.32,
+  reshuffleSeconds: 0.42,
+  completionSeconds: 0.44,
 })
 
 export function moveDurationForSteps(steps: number, timing: PresentationTiming = PRESENTATION_TIMING): number {

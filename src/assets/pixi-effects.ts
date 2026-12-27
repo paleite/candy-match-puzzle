@@ -39,6 +39,7 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
   const extent = geometry.extent
   const gridSize = geometry.gridSize
   const timing = PRESENTATION_TIMING
+  const compact = typeof window !== 'undefined' && (window.matchMedia('(max-width: 600px)').matches || navigator.hardwareConcurrency <= 4)
 
   const addSprite = (id: ImageId, x: number, y: number, width: number, height: number, alpha = 1, anchorX = 0.5, anchorY = 0.5): SpriteHandle | null => {
     const texture: Texture | undefined = textures.get(id)
@@ -86,20 +87,23 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
         const { x, y } = center(cell)
         fallback.circle(x, y, 22).fill({ color: 0xffffff, alpha: 0.65 })
       }
-      timeline.to(fallback, { alpha: 0, duration: 0.16, ease: 'power1.out' }, 0)
+      timeline.to(fallback, { alpha: 0, duration: timing.damageSeconds, ease: 'power1.out' }, 0)
     }
-    cells.slice(0, 12).forEach((cell, index) => {
+    const maxDamageCells = compact ? 7 : 12
+    cells.slice(0, maxDamageCells).forEach((cell, index) => {
       const { x, y } = center(cell)
       const ring = addSprite('effect-shockwave', x, y, 58, 58, 0.8)
       if (ring) {
         ring.sprite.scale.set(ring.baseScaleX * 0.35, ring.baseScaleY * 0.35)
         const delay = (cause ? stripeImpactSeconds(cause.anchor, cell, cause.special, gridSize) : 0) + index * 0.018
-        timeline.to(ring.sprite.scale, { x: ring.baseScaleX * 1.45, y: ring.baseScaleY * 1.45, duration: 0.36, ease: 'power2.out' }, delay)
-        timeline.to(ring.sprite, { alpha: 0, duration: 0.36, ease: 'power1.out' }, delay)
+        const ringDuration = timing.damageSeconds * 0.82
+        timeline.to(ring.sprite.scale, { x: ring.baseScaleX * 1.45, y: ring.baseScaleY * 1.45, duration: ringDuration, ease: 'power2.out' }, delay)
+        timeline.to(ring.sprite, { alpha: 0, duration: ringDuration, ease: 'power1.out' }, delay)
       }
-      if (hasSparkle) addSparkle(x, y, 44, (cause ? stripeImpactSeconds(cause.anchor, cell, cause.special, gridSize) : 0) + index * 0.018, (randomAt(event.sequence, cell, 0) - 0.5) * 0.7)
-      if (hasFragment) {
-        for (let fragmentIndex = 0; fragmentIndex < 2; fragmentIndex++) {
+      if (hasSparkle && (!compact || index % 2 === 0)) addSparkle(x, y, 44, (cause ? stripeImpactSeconds(cause.anchor, cell, cause.special, gridSize) : 0) + index * 0.018, (randomAt(event.sequence, cell, 0) - 0.5) * 0.7)
+      if (hasFragment && (!compact || index < 4)) {
+        const fragmentCount = compact ? 1 : 2
+        for (let fragmentIndex = 0; fragmentIndex < fragmentCount; fragmentIndex++) {
           const angle = randomAt(event.sequence, cell, fragmentIndex * 3 + 1) * Math.PI * 2
           const distance = 17 + randomAt(event.sequence, cell, fragmentIndex * 3 + 2) * 18
           const fragment = addSprite('effect-fragment', x, y, 24, 24, 1)
@@ -107,28 +111,29 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
           fragment.sprite.rotation = randomAt(event.sequence, cell, fragmentIndex * 3 + 3) * Math.PI * 2
           const delay = (cause ? stripeImpactSeconds(cause.anchor, cell, cause.special, gridSize) : 0) + 0.02 + index * 0.018 + fragmentIndex * 0.03
           const spin = (randomAt(event.sequence, cell, fragmentIndex + 11) - 0.5) * 2.4
-          timeline.to(fragment.sprite, { x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance + 10, rotation: fragment.sprite.rotation + spin, alpha: 0, duration: 0.42, ease: 'power2.out' }, delay)
-          timeline.to(fragment.sprite.scale, { x: fragment.baseScaleX * 0.55, y: fragment.baseScaleY * 0.55, duration: 0.42, ease: 'power1.in' }, delay)
+          timeline.to(fragment.sprite, { x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance + 10, rotation: fragment.sprite.rotation + spin, alpha: 0, duration: timing.damageSeconds, ease: 'power2.out' }, delay)
+          timeline.to(fragment.sprite.scale, { x: fragment.baseScaleX * 0.55, y: fragment.baseScaleY * 0.55, duration: timing.damageSeconds, ease: 'power1.in' }, delay)
         }
       }
     })
   } else if (event.kind === 'conversion') {
     const { x, y } = center(event.anchor)
     const artId = (event.special === 'bomb' ? 'candy-color-bomb' : `candy-${event.color}-${event.special}`) as ImageId
+    const conversionDuration = timing.bombConversionSeconds
     const sprite = addSprite(artId, x, y, 58, 58, 1)
     if (sprite) {
       sprite.sprite.scale.set(sprite.baseScaleX * 0.35, sprite.baseScaleY * 0.35)
-      timeline.to(sprite.sprite.scale, { x: sprite.baseScaleX * 1.15, y: sprite.baseScaleY * 1.15, duration: 0.12, ease: 'back.out(2)' }, 0)
-      timeline.to(sprite.sprite.scale, { x: sprite.baseScaleX, y: sprite.baseScaleY, duration: 0.06, ease: 'sine.inOut' }, 0.12)
+      timeline.to(sprite.sprite.scale, { x: sprite.baseScaleX * 1.15, y: sprite.baseScaleY * 1.15, duration: conversionDuration * 0.66, ease: 'back.out(2)' }, 0)
+      timeline.to(sprite.sprite.scale, { x: sprite.baseScaleX, y: sprite.baseScaleY, duration: conversionDuration * 0.34, ease: 'sine.inOut' }, conversionDuration * 0.66)
     }
     const ring = addSprite('effect-shockwave', x, y, 70, 70, 0.75)
     if (ring) {
       ring.sprite.scale.set(ring.baseScaleX * 0.3, ring.baseScaleY * 0.3)
-      timeline.to(ring.sprite.scale, { x: ring.baseScaleX * 1.25, y: ring.baseScaleY * 1.25, duration: 0.16, ease: 'power2.out' }, 0)
-      timeline.to(ring.sprite, { alpha: 0, duration: 0.16, ease: 'power1.out' }, 0.02)
+      timeline.to(ring.sprite.scale, { x: ring.baseScaleX * 1.25, y: ring.baseScaleY * 1.25, duration: conversionDuration * 0.88, ease: 'power2.out' }, 0)
+      timeline.to(ring.sprite, { alpha: 0, duration: conversionDuration * 0.88, ease: 'power1.out' }, conversionDuration * 0.1)
     } else if (!sprite) {
       fallback.circle(x, y, 28).fill({ color: 0xffdc70, alpha: 0.55 })
-      timeline.to(fallback, { alpha: 0, duration: 0.16, ease: 'power1.out' }, 0)
+      timeline.to(fallback, { alpha: 0, duration: conversionDuration * 0.88, ease: 'power1.out' }, 0)
     }
   } else if (event.special === 'horizontal' || event.special === 'vertical') {
     const { x: anchorX, y: anchorY } = center(event.anchor)
@@ -165,11 +170,11 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
       else fallback.rect(anchorX - 10, Math.min(...cells.map(cell => Math.floor(cell / gridSize) * cellExtent)), 20, (Math.max(...cells.map(cell => Math.floor(cell / gridSize))) - Math.min(...cells.map(cell => Math.floor(cell / gridSize))) + 1) * cellExtent).fill({ color: 0xffffff, alpha: 0.82 })
       timeline.to(fallback, { alpha: 0, duration: 0.24, ease: 'power1.out' }, timing.stripeAnticipationSeconds)
     }
-    for (const cell of cells) {
+    for (const [index, cell] of cells.entries()) {
       const point = center(cell)
       const delay = timing.stripeAnticipationSeconds + stripeImpactSeconds(event.anchor, cell, event.special, gridSize)
       addCellFlash(point.x, point.y, 34, delay)
-      if (cell !== event.anchor) addSparkle(point.x, point.y, 26, delay + 0.02, (randomAt(event.sequence, cell, 3) - 0.5) * 0.8)
+      if (cell !== event.anchor && (!compact || index % 2 === 0)) addSparkle(point.x, point.y, 26, delay + 0.02, (randomAt(event.sequence, cell, 3) - 0.5) * 0.8)
     }
     addSparkle(anchorX, anchorY, 58, timing.stripeAnticipationSeconds * 0.5, horizontal ? 0 : Math.PI / 2)
   } else if (event.special === 'wrapped') {
@@ -211,9 +216,10 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
     const tint = event.targetColor ? COLOR_HEX[event.targetColor] : undefined
     const targetCells = event.targetCells
     if (tint !== undefined && event.targetColor && targetCells && targetCells.length > 0) {
-      const visuals = targetCells.length <= MAX_BOMB_TARGET_VISUALS
+      const maxVisuals = compact ? 12 : MAX_BOMB_TARGET_VISUALS
+      const visuals = targetCells.length <= maxVisuals
         ? targetCells
-        : Array.from({ length: MAX_BOMB_TARGET_VISUALS }, (_, index) => targetCells[Math.min(targetCells.length - 1, Math.floor(index * targetCells.length / MAX_BOMB_TARGET_VISUALS))]!)
+        : Array.from({ length: maxVisuals }, (_, index) => targetCells[Math.min(targetCells.length - 1, Math.floor(index * targetCells.length / maxVisuals))]!)
       const seen = new Set<number>()
       visuals.forEach((cell, index) => {
         if (cell === event.anchor || seen.has(cell)) return
@@ -315,8 +321,9 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
           fish.sprite.scale.set(baseX * (0.86 + 0.14 * Math.abs(Math.sin(t * Math.PI * 6))), baseY * (0.92 + 0.08 * Math.cos(t * Math.PI * 12)))
         },
       }, 0)
-      for (let bubbleIndex = 0; bubbleIndex < 4; bubbleIndex++) {
-        const t = 0.12 + bubbleIndex * 0.16
+      const bubbleCount = compact ? 2 : 4
+      for (let bubbleIndex = 0; bubbleIndex < bubbleCount; bubbleIndex++) {
+        const t = 0.12 + bubbleIndex * (0.64 / bubbleCount)
         const inverse = 1 - t
         const bubble = addSprite('effect-fish-trail', inverse * inverse * from.x + 2 * inverse * t * controlX + t * t * to.x, inverse * inverse * from.y + 2 * inverse * t * controlY + t * t * to.y, 22, 22, 0)
         if (!bubble) continue
