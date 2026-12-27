@@ -52,6 +52,7 @@ export class PresentationDriver {
   private effects = new Set<AnimationHandle>()
   private terminal: Readonly<{ generation: number; status: Game['status'] }> | null = null
   private pendingWrappedDelay: Readonly<{ occupantId: number; anchor: number; delay: number }> | null = null
+  private pendingFishImpacts = new Map<number, number>()
   private updateHasBombConversion = false
   private reducedMotion: boolean
 
@@ -72,6 +73,7 @@ export class PresentationDriver {
       this.consumedSequence = -1
       this.terminal = null
       this.pending = null
+      this.pendingFishImpacts.clear()
     } else if (update.log.nextSequence < this.log.nextSequence) {
       throw new Error('Presentation log regressed within attempt')
     }
@@ -170,6 +172,15 @@ export class PresentationDriver {
       const beamDelay = this.timing.bombAnticipationSeconds + this.timing.bombBeamSeconds
       if (event.kind === 'conversion') causalDelay = Math.max(causalDelay, beamDelay)
       else causalDelay = Math.max(causalDelay, beamDelay + (this.updateHasBombConversion ? this.timing.bombConversionSeconds : 0))
+    }
+    if (event.kind === 'special' && event.special === 'fish' && event.target !== undefined) {
+      this.pendingFishImpacts.set(event.target, causalDelay + this.timing.fishTravelSeconds)
+    } else if (event.kind === 'damage') {
+      for (const cell of event.cells) {
+        const impactDelay = this.pendingFishImpacts.get(cell)
+        if (impactDelay !== undefined) causalDelay = Math.max(causalDelay, impactDelay)
+        this.pendingFishImpacts.delete(cell)
+      }
     }
     let handle: AnimationHandle | null = null
     handle = this.host.showEffect(event, () => {

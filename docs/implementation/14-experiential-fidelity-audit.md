@@ -169,7 +169,7 @@ Browser visual check: run the game, trigger deterministic Wrapped Candy and spec
 | Striped Candy | Implemented: line clearing, orientation, combination table; stripe footprint bounded by licorice | Beam, target flashes, distance-staggered impacts and downstream cause delay corrected | Rule ledger S02/S06; `presentation-sequencing.test.ts`; stripe visual evidence | Exact reference beam shape/timing unmeasured |
 | Wrapped Candy | Implemented: 3x3 twice, in-flight wait, settled second anchor, stable occupant ID | Distinct phases, armed intermediate pulse, anticipation delay before second blast and crush corrected | `wrapped-timing.test.ts`, `presentation-sequencing.test.ts`; wrapped visual evidence | Reference frame timing unmeasured |
 | Color Bomb | Implemented: color clear, same-color conversion, alternating stripes, 15-pair combinations | Bomb beams, conversion morph, then converted activation/removal corrected | `combinations.test.ts`, `presentation-sequencing.test.ts`; Color Bomb visual evidence | Converted-special activation platform variance unresolved |
-| Fish | Implemented provisional targeting (objectives → blockers → normal), seeded ties, retargeting; combinations provisional | Fish travel/impact delay exists; moving-target and retarget visual audit pending | Domain tests; official Fish help only | P1 target/retarget presentation audit; modern Fish pair matrix unresolved |
+| Fish | Implemented provisional targeting (objectives → blockers → normal), seeded ties, retargeting; combinations provisional | Fish target damage now receives driver causal delay equal to fish travel time; terminal presentation waits for fish and target effects to finish; moving-target and retarget visual audit pending | `presentation-sequencing.test.ts`; official Fish help only | P1 target/retarget visual audit; modern Fish pair matrix unresolved |
 | Blockers and overlays | Implemented jelly, frosting layers, chocolate spread causality, licorice movement/blast stop and overlay absorption | Generic damage/blocker feedback; blocker-specific feedback pending | Rule ledger B01/B02; domain tests; official blocker evidence | P1 blocker-specific feedback; Marmalade/Crystal/Sugar coats unsupported |
 | Gravity, portals and transport | Implemented DAG transport, vertical supply, bounded diagonal fallback, explicit portals, reservations | Multi-cell logical steps animate per transport tick; continuous multi-cell trajectory pending | Transport domain tests; architecture contract | P1 continuous trajectory presentation without domain timing dependence |
 | Objectives, score, moves and terminal | Implemented collect-color objectives, stars, move budget, win-before-loss, pending-work terminal gate | HUD counters and terminal gating implemented; objective collection feedback pending | Domain and machine tests | P1 objective collection animation; broader objective types in backlog |
@@ -211,7 +211,7 @@ Browser visual check: run the game, trigger deterministic Wrapped Candy and spec
 | D03 | Stripe beam extent | Beam visual spanned board and flashed cells beyond licorice | Footprint stops at licorice and matches domain target cells | Corrected; domain target cells now carried in presentation |
 | D04 | Stripe downstream special order | Downstream special started before stripe visually reached its anchor | Downstream special waits for propagation distance | Corrected for stripe causes; other causal chains still pending |
 | D05 | Color Bomb combination presentation | Combination branch omitted initial bomb event; conversion and activation collapsed into one update | Bomb beams, visible conversion morph, then activation/removal | Corrected; deterministic and visual checks added |
-| D06 | Fish impact presentation | Target crush delayed by travel time, but retarget/moving-target presentation unverified | Fish travel should visibly reach target before impact; destroyed target should retarget | Open P1 audit |
+| D06 | Fish impact presentation | Target crush used a host-only delay while driver effect timing and terminal gating did not wait for target impact | Fish travel should visibly reach target before impact; destroyed target should retarget | Driver causal delay and terminal gate regression added; moving-target/retarget visual audit remains P1 |
 | D07 | Continuous multi-cell gravity | Per-cell transport steps restart easing individually | Continuous trajectory across logical steps; no timing dependency in domain | Open P1 |
 | D08 | Audio batch deduplication | Same sound deduplicated per presentation log batch | Distinct causal events should remain audibly distinguishable where appropriate | Open P1; conversion currently intentionally silent |
 | D09 | Unsupported mechanics | Not implemented | Must not be represented as parity | Documented in [unsupported-mechanics-backlog](../research/unsupported-mechanics-backlog.md) |
@@ -260,7 +260,7 @@ Pre-fix frames were not captured. Before/after evidence for the presentation def
 
 After the final code edits:
 
-- `pnpm test`: 13 files, 151 tests passed.
+- `pnpm test`: 13 files, 152 tests passed.
 - `pnpm typecheck`: passed.
 - `pnpm lint`: passed with zero warnings.
 - `pnpm build`: passed; existing chunk-size advisory only.

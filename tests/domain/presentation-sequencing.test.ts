@@ -237,4 +237,40 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     expect(PRESENTATION_TIMING.wrappedInterBlastAnticipationSeconds).toBeGreaterThanOrEqual(PRESENTATION_TIMING.wrappedFirstBlastSeconds)
     driver.dispose()
   })
+
+  it('delays Fish target damage by travel time and gates terminal presentation until effects finish', () => {
+    const fixture = createFixture({ layout: boardLayout({ '0,2': 'G' }) })
+    const occupantId = fixture.idAt(0, 2)
+    const target = fixture.index(0, 2)
+    const log = appendPresentation(emptyPresentationLog(), 0, [
+      { kind: 'special', special: 'fish', anchor: target, target },
+      { kind: 'damage', cells: [target], removedIds: [occupantId] },
+    ])
+    const shown: { event: PresentationEffectEvent; delay: number }[] = []
+    const completions: (() => void)[] = []
+    let terminals = 0
+    const host: PresentationHost = {
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: () => null,
+      showEffect: (event, onComplete, delay = 0) => {
+        shown.push({ event, delay })
+        completions.push(onComplete)
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      terminalPresented: () => { terminals++ },
+    }
+    const driver = new PresentationDriver(host)
+    driver.update({ generation: 1, log, snapshot: { game: { ...fixture.game, status: 'won' }, moving: new Set(), selected: null } })
+
+    expect(shown[0]?.delay).toBe(0)
+    expect(shown[1]?.delay).toBeCloseTo(PRESENTATION_TIMING.fishTravelSeconds)
+    expect(terminals).toBe(0)
+    completions[0]?.()
+    expect(terminals).toBe(0)
+    completions[1]?.()
+    expect(terminals).toBe(1)
+    driver.dispose()
+  })
 })
