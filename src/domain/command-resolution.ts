@@ -2,12 +2,14 @@ import { recordDamage } from './causality'
 import { planCombination } from './combinations'
 import type { Game } from './core'
 import { scheduleWrappedEffect } from './delayed-effects'
+import { inFlightIds } from './eligibility'
 import { schedule } from './event-queue'
 import { type DamagePresentationEvent, type Effect, executeEffects } from './execute-effects'
 import type { SwapCommand } from './interaction'
+import { addPendingOwner } from './match-context'
 import { resolveMatches } from './match-resolution'
 import { startWave, storeWave } from './match-wave'
-import { emitPresentation, type Resolution } from './resolution'
+import { emitPresentation, type Resolution, scheduleMatchWakeup } from './resolution'
 import { awardScore, scorePoints } from './scoring'
 import { specialCells } from './special-effects'
 import { eligibleGroups } from './specials'
@@ -20,7 +22,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   board[first] = right
   board[second] = left
   let game: Game = { ...state.game, board, moves: state.game.moves - 1 }
-  const matchGroups = eligibleGroups(game.board, state.moving, 8)
+  const matchGroups = eligibleGroups(game.board, inFlightIds(state.moving, state.settling), 8)
   const preferredOccupantIds = [left.id, right.id].filter(id => game.board.some(occupant => occupant?.id === id))
   const effects: Effect[] = []
   const delayed: { occupantId: number; radius: number }[] = []
@@ -56,13 +58,16 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   cellCauses.set(first, state.activeCauses)
   cellCauses.set(second, state.activeCauses)
   state = { ...state, game, cellCauses }
-  if (!effects.length) return resolveMatches(state, { preferredAnchors: [second, first], preferredOccupantIds })
+  if (!effects.length) return resolveMatches(state, { preferredAnchors: [second, first], preferredOccupantIds, causes: state.activeCauses })
   const started = startWave(state, 'command')
   const damage = executeEffects(game, effects, started.wave)
   const recorded = recordDamage(started.state, damage.game, started.state.activeCauses)
   const stored = storeWave(recorded, damage.wave)
   const moving = new Set([...stored.moving].filter(id => !damage.removedIds.has(id)))
-  let next: Resolution = { ...emitPresentation({ ...stored, moving }, ...(bombEvent ? [bombEvent] : []), ...damage.presentation), queue: schedule(stored.queue, stored.queue.tick, 'match', { kind: 'match', preferredAnchors: [second, first], preferredOccupantIds }) }
+  const settling = new Set([...stored.settling].filter(id => !damage.removedIds.has(id)))
+  const owned = addPendingOwner(stored.matchContext, preferredOccupantIds, state.activeCauses)
+  const presented = emitPresentation({ ...stored, matchContext: owned.context, moving, settling }, ...(bombEvent ? [bombEvent] : []), ...damage.presentation)
+  let next: Resolution = scheduleMatchWakeup(presented, presented.queue.tick)
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
   for (const effect of [...delayed, ...damage.delayed]) if (!damage.removedIds.has(effect.occupantId)) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, started.wave.id)
   return next

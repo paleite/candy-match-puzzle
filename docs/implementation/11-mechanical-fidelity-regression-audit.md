@@ -245,7 +245,7 @@ pnpm build
 
 ## Follow-up re-evaluation
 
-The `a9bbe14` re-evaluation findings are addressed in `docs/implementation/12-mechanical-fidelity-reevaluation.md`: causal transport dependencies, ready/deferred match partitioning, shared validation/activation snapshots, deferred match anchor/cause context, match-wave special classification, deferred chocolate causality and explicit test-category labels.
+The `a9bbe14` re-evaluation findings are addressed in `docs/implementation/12-mechanical-fidelity-reevaluation.md`: causal transport dependencies, ready/deferred match partitioning, shared validation/activation snapshots, deferred match anchor/cause context, match-wave special classification, deferred chocolate causality and explicit test-category labels. The `7f6a242` causal settlement and ownership contract work is recorded in `docs/implementation/13-causal-settlement-contracts.md`.
 
 ## Acceptance criteria
 

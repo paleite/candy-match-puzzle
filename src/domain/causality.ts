@@ -1,4 +1,5 @@
 import type { Game } from './core'
+import { pruneDeferredAfterDamage } from './match-context'
 import type { Resolution } from './resolution'
 
 export type Causes = readonly number[]
@@ -15,5 +16,6 @@ export function recordDamage(state: Resolution, game: Game, causes: Causes): Res
     }
   }
   const removedChocolate = state.game.chocolate.some((present, index) => present && !game.chocolate[index])
-  return { ...state, game, cellCauses, chocolateCommands: state.chocolateCommands.map((removed, index) => removed === null ? null : removed || (removedChocolate && causes.includes(index))) }
+  const matchContext = pruneDeferredAfterDamage(state.matchContext, game.board)
+  return { ...state, game, cellCauses, matchContext, chocolateCommands: state.chocolateCommands.map((removed, index) => removed === null ? null : removed || (removedChocolate && causes.includes(index))) }
 }

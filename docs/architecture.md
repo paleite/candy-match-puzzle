@@ -23,17 +23,36 @@ The [implemented architecture schematic](diagrams/implemented-architecture.svg) 
 
 ## Architectural contracts
 
-- Domain state is authoritative. Input identifies expected cell and occupant ID; validate at execution. Moving occupants logically occupy reserved destinations. Arrivals move occupants into a `settling` set; match detection excludes moving and settling occupants. Candidate groups are partitioned: ready groups resolve immediately, while only a group causally affected by a committed same-color pending arrival is deferred. Causal dependency follows future transport reachability under the current topology and blockers, including explicit diagonal and portal paths, rather than geometric proximity. A deferred match carries its causes and preferred occupant IDs through retry and post-transport scheduling.
+- Domain state is authoritative. Input identifies expected cell and occupant ID; validate at execution. Moving occupants logically occupy reserved destinations. Arrivals move occupants into a `settling` set; match detection excludes moving and settling occupants. Candidate groups are partitioned against one exact projection of committed transport. A pattern is deferred only when the projected settled board changes that pattern's member positions or classification. The projection repeatedly calls the same `planTransport()` and `applyTransport()` used by execution, so joint arrivals, competing destinations, global edge priority, dynamic diagonal fallback and vacancy propagation share one transport implementation. Projection excludes future random dispenser spawns and future special effects.
+- Match eligibility uses one in-flight contract in `src/domain/eligibility.ts`: `inFlightIds()` is `moving ∪ settling`; `isSelectableOccupant()` requires a settled, unlocked, non-armed occupant at the expected identity. Swap validation, special activation snapshots, match detection, delayed Wrapped checks and game-machine selection use that contract. Transport sources exclude the current `moving` set and overlay; arrived occupants in `settling` can be allocated again in the same transport phase, which implements multi-cell falls. Logical blasts still hit the board position, including an occupied moving destination, and cancel the pending arrival.
 - Domain time uses integer ticks and the scheduler phase order effect, arrival, match, transport, input, terminal. An arrival only schedules transport; transport settles the arrival set and schedules a post-transport match when arrivals occurred. Earlier-phase same-tick work restarts selection. Resolution and effect budgets are bounded and exhaust to a failed attempt rather than unbounded looping.
-- Swap eligibility is identity- and occupancy-based. Validation and execution use the same moving-filtered match-group contract. Two specials always combine; Color Bomb with a non-licorice ordinary candy and Fish with an adjacent ordinary non-licorice, non-armed, non-overlay candy activate without requiring a match. Other single-special swaps require a resulting match, and the special activates only when its destination anchor belongs to a resulting match group. A matched Striped/Wrapped/Fish special is classified and consumed inside the match wave so pre-activation cannot erase the formation that creates another special. Licorice swaps require a match; Color Bomb + licorice remains rejected.
+- Deferred match context is owned, not global. `src/domain/match-context.ts` defines `MatchContext` with `pendingOwners`, `deferred`, and independent `MatchOwner` claims. A `DeferredMatch` owns stable member occupant IDs and references independent owner claims. Claims merge by owner ID when formations interact and split by member occupant ID when a formation splits. `recordDamage()` removes a deferred formation when any member disappears, releasing its context. Match events are context-free wakeups. `scheduleMatchWakeup()` keeps at most one pending match wakeup at the earliest required tick, so stale events cannot restore expired context.
+- Ready match commitment is explicit. `resolveMatches()` classifies ready groups from one settled snapshot, reserves creation anchors and original anchor occupant IDs before executing any ready group, then executes ready plans in deterministic group order. A planned creation is canceled when an earlier ready effect consumed its original anchor occupant. Surviving creations are placed only at empty anchor cells after all ready damage. Each ready group carries its original causes through damage, scoring and chocolate attribution.
+- Swap eligibility is identity- and occupancy-based. Two specials always combine; Color Bomb with a non-licorice ordinary candy and Fish with an adjacent ordinary non-licorice, non-armed, non-overlay candy activate without requiring a match. Other single-special swaps require a resulting match, and the special activates only when its destination anchor belongs to a resulting match group. A matched Striped/Wrapped/Fish special is classified and consumed inside the match wave so pre-activation cannot erase the formation that creates another special. Licorice swaps require a match; Color Bomb + licorice remains rejected.
 - Damage distinguishes direct hits (occupant removal, overlay, jelly, frosting, chocolate) from adjacent hits (blockers only: licorice, frosting, chocolate), deduplicated per effect. Overlay layers absorb direct hits before occupant removal while direct hits still decrement jelly/frosting; adjacent match hits do not damage jelly or overlay. Multiple distinct match groups in one wave remain separate until per-command causes settle.
-- Match waves carry identity, creation protection, activation deduplication and preferred creation anchors across matches, chains and delayed wrapped effects. Deferred formations preserve preferred anchors by originating occupant ID and re-resolve them on the later settled board. Newly created specials are protected against another group and same-wave delayed Wrapped effects; independent later waves do not inherit protection. Wrapped second-blast delay also checks `settling` occupants. Terminal evaluation clears wave state.
-- Transport uses one shared destination contract, `canReceiveCandy`: playable, empty, no frosting and no chocolate; overlay is allowed as a destination because it locks the arriving occupant. Sources require a non-moving, non-overlay occupant. Explicit diagonal edges and dynamic diagonal fallback both defer to vertical supply; overlay cells block vertical supply and dispenser spawn uses the same destination contract.
-- Chocolate spread causality is per command. A command completes only when no pending effect, deferred match event or pending match context, or pending arrival destination still carries that command's cause; unrelated moving candies elsewhere do not suppress completion or spread.
+- Match waves carry identity, creation protection, activation deduplication and preferred creation anchors across matches, chains and delayed wrapped effects. Deferred formations preserve preferred anchors through owned occupant claims and re-resolve them on the later settled board. Newly created specials are protected against another group and same-wave delayed Wrapped effects; independent later waves do not inherit protection. Wrapped second-blast delay checks the shared in-flight contract. Terminal evaluation clears wave state and match context.
+- Transport uses one shared destination contract, `canReceiveCandy`: playable, empty, no frosting and no chocolate; overlay is allowed as a destination because it locks the arriving occupant. Sources require a non-moving, non-overlay occupant. Explicit diagonal edges and dynamic diagonal fallback both defer to vertical supply; overlay cells block vertical supply and dispenser spawn uses the same destination contract. `projectTransport()` derives every dependency prediction from `planTransport()` and `applyTransport()`.
+- Chocolate spread causality is per command. A command completes only while a pending effect, a pending arrival destination, a pending match owner, or a member cell of an active deferred formation still carries that command's cause. Unrelated moving candies, completed commands, destroyed formations and stale wakeups do not keep a command pending or suppress completion.
 - Logical/presentation separation is enforced. Sequential presentation events are lossless through the cumulative log, `PresentationDriver` validates sequence order, and no animation callback advances domain time or gates pointer input.
 - Randomness is seeded through `nextRandom` (Mulberry32) with explicit state transitions; logical outcomes do not depend on wall-clock time or animation speed.
 - Imported data is validated at boundaries with Zod: level schema, editor JSON import, progress storage/migration and evidence import.
-- Evidence remains provisional. The [rule ledger](specification/rule-ledger.md) is not a King parity claim; controlled observations remain deferred; historical proposed paths are not instructions to create duplicate modules. Full provenance constraints are recorded in [implementation-plan.md](implementation-plan.md), and verification or commit evidence belongs in PR #13.
+
+### Architectural invariants
+
+| Invariant | Responsible boundary |
+|---|---|
+| Each occupant has one authoritative identity and position | `core.ts` board and `transport.ts` `applyTransport()` |
+| Each committed destination has one owner | `transport.ts` `planTransport()` disjoint reservations |
+| Match eligibility is coherent | `eligibility.ts` `inFlightIds()` and `isSelectableOccupant()`, `specials.ts` `eligibleGroups()` |
+| Independent operations retain independent context | `match-context.ts` `MatchOwner` claims attached to `DeferredMatch` records |
+| Match classification precedes committed destructive execution | `match-resolution.ts` ready plans and creation-anchor reservation |
+| A committed match is consumed at most once | `match-resolution.ts` ready snapshot and `execute-effects.ts` damage accounting |
+| Special activation follows its causal lifecycle | `execute-effects.ts`, `match-wave.ts` activation dedup and `match-resolution.ts` wave commitment |
+| Completed operations retain no obsolete dependencies | `recordDamage()` pruning, `reconcileContext()` and `gameplay-rules.ts` `completeCommands()` |
+| Logical outcomes do not depend on presentation timing | `resolution.ts` integer event queue and `presentation.ts` append-only log |
+| Random decisions are reproducible | `random.ts` seeded Mulberry32 transitions |
+
+Evidence remains provisional. The [rule ledger](specification/rule-ledger.md) is not a King parity claim; controlled observations remain deferred; historical proposed paths are not instructions to create duplicate modules. Full provenance constraints are recorded in [implementation-plan.md](implementation-plan.md), and verification or commit evidence belongs in PR #13.
 
 ## Implemented module ownership
 
@@ -45,19 +64,21 @@ The [implemented architecture schematic](diagrams/implemented-architecture.svg) 
 | src/domain/topology.ts | `TopologySchema` and validated transport topology; campaign builder emits vertical edges only, while `transport.ts` adds bounded diagonal fallback into pockets with no vertical supply |
 | src/domain/event-queue.ts | Integer logical ticks, phase/sequence ordering and bounded `advance` |
 | src/domain/random.ts | `nextRandom` seeded Mulberry32 transition |
-| src/domain/resolution.ts | `Resolution` including `moving`, `settling` and `pendingMatch`, `MatchRequest`, `createResolution`, `enqueueCommand`, `emitPresentation`, `advanceResolution` post-transport scheduling with deferred match context, `ResolutionRules` |
+| src/domain/eligibility.ts | `inFlightIds`, `isInFlight`, `isSelectableOccupant` shared occupancy and selection eligibility |
+| src/domain/match-context.ts | `MatchOwner`, `DeferredMatch`, `MatchContext`, owner claims, damage pruning and pending-context causes |
+| src/domain/resolution.ts | `Resolution` including `moving`, `settling` and `matchContext`, `MatchRequest`, `createResolution`, `enqueueCommand`, `emitPresentation`, `scheduleMatchWakeup`, `advanceResolution`, `ResolutionRules` |
 | src/domain/gameplay-rules.ts | `gameplayRules` assembly, `completeCommands`, `evaluateTerminal`, wave clearing and legal-command re-export |
-| src/domain/interaction.ts | `OccupantReference`, `SwapCommand`, `validateCommand` with Fish explicit activation, Color Bomb targeting and moving-filtered match checks |
-| src/domain/command-resolution.ts | `acceptCommand` execution-side validation, move spend, moving-filtered match snapshot and match-wave activation for matched specials |
-| src/domain/match-resolution.ts | `resolveMatches`, ready/deferred causal partition, transport-reachability dependency check, deferred cause/anchor context, special creation and preferred anchors |
+| src/domain/interaction.ts | `OccupantReference`, `SwapCommand`, `validateCommand` using selectable in-flight eligibility and Fish/Color Bomb rules |
+| src/domain/command-resolution.ts | `acceptCommand` execution-side validation, move spend, in-flight match snapshot, pending owner registration and match-wave activation for matched specials |
+| src/domain/match-resolution.ts | `resolveMatches`, authoritative transport projection dependency check, owned ready/deferred partition, snapshot ready-plan commitment and anchor cancellation |
 | src/domain/match-wave.ts | `WaveState`, `startWave`, `activeWave`, `storeWave`, `activateStoredWave`, `clearWaves`, `protectedIndices`, `chooseCreationAnchor` |
 | src/domain/effects.ts | `DamageEffect`, direct/adjacent target normalization via `effectTargets` |
 | src/domain/execute-effects.ts | `executeEffects`, chain activation, activation deduplication and damage/special presentation payloads |
 | src/domain/damage.ts | `applyDamage` direct versus adjacent layer and occupant accounting |
 | src/domain/specials.ts, src/domain/special-effects.ts, src/domain/combinations.ts | Match groups, special footprints, damage effects and combination planning |
-| src/domain/causality.ts | Cause attribution, `mergeCauses`, `recordDamage` |
-| src/domain/transport.ts | `canReceiveCandy`, `transportSuccessors`, `futureTransportCells`, transport reservations, vertical-supply priority and logical occupancy application |
-| src/domain/delayed-effects.ts | Wrapped effect scheduling, moving/settling guard and wave-preserving resolution |
+| src/domain/causality.ts | Cause attribution, `mergeCauses`, `recordDamage` with deferred-formation pruning |
+| src/domain/transport.ts | `canReceiveCandy`, `planTransport`, `applyTransport`, `projectTransport`, transport reservations, vertical-supply priority and logical occupancy application |
+| src/domain/delayed-effects.ts | Wrapped effect scheduling, shared in-flight guard and wave-preserving resolution |
 | src/domain/spawn.ts | Dispenser spawning through `canReceiveCandy` |
 | src/domain/drain-resolution.ts | Headless scheduler drain |
 | src/domain/presentation.ts | Sequenced `PresentationEvent`, cumulative `PresentationLog`, `appendPresentation` |
@@ -65,7 +86,7 @@ The [implemented architecture schematic](diagrams/implemented-architecture.svg) 
 | src/domain/shuffle.ts | `hasLegalCommand` and bounded `shuffleEligible` |
 | src/domain/boosters.ts | `BOOSTER_IDS`, `BoosterInventory`, `validateBooster`, `spendBooster`, `submitBooster` |
 | tests/domain/fixtures.ts | Deterministic board/topology/blocker fixtures and `Resolution` event builders |
-| tests/domain/*.test.ts | Vitest suites explicitly labelled `[reference-conformance]` (documented/corroborated behavior or required invariants) or `[characterization]` (pinning provisional project behavior) |
+| tests/domain/*.test.ts | Vitest suites labelled `[reference-conformance]`, `[architectural-invariant]` or `[characterization]` |
 
 ### Application and presentation
 

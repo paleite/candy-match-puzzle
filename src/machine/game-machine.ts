@@ -10,6 +10,7 @@ import {
   submitBooster,
 } from '../domain/boosters'
 import { createGame, type Game } from '../domain/core'
+import { inFlightIds, isSelectableOccupant } from '../domain/eligibility'
 import { gameplayRules } from '../domain/gameplay-rules'
 import type { OccupantReference, SwapCommand } from '../domain/interaction'
 import { advanceResolution, createResolution, enqueueCommand, type Resolution } from '../domain/resolution'
@@ -38,8 +39,7 @@ function submit(resolution: Resolution, command: SwapCommand): Resolution {
 }
 
 function selectable(resolution: Resolution, reference: OccupantReference): boolean {
-  const occupant = resolution.game.board[reference.index]
-  return resolution.game.status === 'playing' && !!occupant && !occupant.armed && occupant.id === reference.id && !resolution.moving.has(reference.id) && !resolution.game.overlay[reference.index]
+  return resolution.game.status === 'playing' && isSelectableOccupant(resolution.game, reference.index, reference.id, inFlightIds(resolution.moving, resolution.settling))
 }
 
 export const gameMachine = setup({ types: { context: {} as Context, events: {} as Event, input: {} as GameMachineInput } }).createMachine({

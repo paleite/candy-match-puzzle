@@ -1,5 +1,6 @@
 import { acceptCommand } from './command-resolution'
 import { resolveWrappedEffect } from './delayed-effects'
+import { emptyMatchContext, pendingContextCauses } from './match-context'
 import { resolveMatches } from './match-resolution'
 import { clearWaves } from './match-wave'
 import { nextRandom } from './random'
@@ -16,10 +17,9 @@ function completeCommands(state: Resolution): Resolution {
   for (const event of state.queue.pending) {
     const payload = event.payload
     if (payload.kind === 'effect') for (const cause of payload.causes) pendingCauses.add(cause)
-    if (payload.kind === 'match') for (const cause of payload.causes ?? []) pendingCauses.add(cause)
     if (payload.kind === 'arrival' && state.moving.has(payload.occupantId)) for (const cause of state.cellCauses.get(payload.destination) ?? []) pendingCauses.add(cause)
   }
-  for (const cause of state.pendingMatch?.causes ?? []) pendingCauses.add(cause)
+  for (const cause of pendingContextCauses(state.matchContext, game.board, state.cellCauses)) pendingCauses.add(cause)
   const completed = new Set<number>()
   for (const [commandId, removed] of state.chocolateCommands.entries()) {
     if (removed === null || pendingCauses.has(commandId)) continue
@@ -37,7 +37,7 @@ function completeCommands(state: Resolution): Resolution {
 function evaluateTerminal(state: Resolution): Resolution {
   state = completeCommands(state)
   const game = state.game
-  state = clearWaves({ ...state, chocolateCommands: [], cellCauses: new Map(), activeCauses: [] })
+  state = clearWaves({ ...state, chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext() })
   if (game.status !== 'playing') return state
   if (objectivesComplete(objectiveState(game))) return { ...state, game: finalizeAttempt(game, 'won') }
   if (game.moves <= 0) return { ...state, game: finalizeAttempt(game, 'lost') }

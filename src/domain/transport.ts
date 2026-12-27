@@ -23,46 +23,6 @@ function hasVerticalSupply(game: Game, index: number, dispensers: ReadonlySet<nu
   return false
 }
 
-/** Immediate next transport destinations for one occupant under the current snapshot. */
-export function transportSuccessors(game: Game, source: number): number[] {
-  if (!openCell(game, source) || game.overlay[source]) return []
-  const dispensers = new Set(game.level.topology.dispensers)
-  const priority = { vertical: 0, diagonal: 1, portal: 2 }
-  const edges = game.level.topology.edges.filter(edge => edge.source === source).sort((a, b) => priority[a.kind] - priority[b.kind] || b.destination - a.destination || a.source - b.source)
-  for (const edge of edges) {
-    if (!canReceiveCandy(game, edge.destination)) continue
-    if (edge.kind === 'diagonal' && hasVerticalSupply(game, edge.destination, dispensers)) continue
-    return [edge.destination]
-  }
-  const result = new Set<number>()
-  const row = Math.floor(source / 8)
-  const column = source % 8
-  if (row < 7) {
-    const below = source + 8
-    if (!(openCell(game, below) && !game.board[below])) {
-      for (const destination of [column > 0 ? source + 7 : -1, column < 7 ? source + 9 : -1]) {
-        if (destination < 0 || !canReceiveCandy(game, destination) || hasVerticalSupply(game, destination, dispensers)) continue
-        result.add(destination)
-      }
-    }
-  }
-  return [...result]
-}
-
-/** Possible match-phase positions after future transport steps; includes source only when it cannot move. */
-export function futureTransportCells(game: Game, source: number): Set<number> {
-  const positions = new Set<number>()
-  const pending = transportSuccessors(game, source)
-  if (!pending.length) return new Set([source])
-  while (pending.length) {
-    const cell = pending.pop()!
-    if (positions.has(cell)) continue
-    positions.add(cell)
-    for (const next of transportSuccessors(game, cell)) if (!positions.has(next)) pending.push(next)
-  }
-  return positions
-}
-
 /** Reserve disjoint endpoints against one immutable board snapshot. */
 export function planTransport(game: Game, movingIds: ReadonlySet<number>): Transport[] {
   const priority = { vertical: 0, diagonal: 1, portal: 2 }
@@ -118,4 +78,48 @@ export function applyTransport(board: Board, transfers: readonly Transport[]): B
     next[destination] = occupant
   }
   return next
+}
+
+export type TransportProjection = Readonly<{ board: Board }>
+
+/**
+ * Exact projection of committed transport using the same planner and application as execution.
+ * It excludes future random dispenser spawns and future special effects.
+ */
+export function projectTransport(
+  game: Game,
+  movingIds: ReadonlySet<number>,
+  arrivals: readonly Readonly<{ occupantId: number; tick: number }>[],
+  startTick: number,
+): TransportProjection {
+  let board: Board = [...game.board]
+  const moving = new Set(movingIds)
+  const arrivalTicks = new Map<number, number>()
+  for (const id of moving) arrivalTicks.set(id, startTick + 1)
+  for (const event of arrivals) {
+    if (!moving.has(event.occupantId)) continue
+    const tick = Math.max(startTick, event.tick)
+    const current = arrivalTicks.get(event.occupantId)
+    if (current === undefined || tick < current) arrivalTicks.set(event.occupantId, tick)
+  }
+  let steps = 0
+  while (arrivalTicks.size) {
+    if (++steps > 4096) throw new Error('Transport projection budget exhausted')
+    let tick = Number.POSITIVE_INFINITY
+    for (const candidate of arrivalTicks.values()) if (candidate < tick) tick = candidate
+    const due: number[] = []
+    for (const [id, candidate] of arrivalTicks) if (candidate === tick) due.push(id)
+    for (const id of due) {
+      arrivalTicks.delete(id)
+      moving.delete(id)
+    }
+    const transfers = planTransport({ ...game, board }, moving)
+    if (!transfers.length) continue
+    board = applyTransport(board, transfers)
+    for (const transfer of transfers) {
+      moving.add(transfer.occupantId)
+      arrivalTicks.set(transfer.occupantId, tick + 1)
+    }
+  }
+  return { board }
 }
