@@ -2,6 +2,7 @@ import { recordDamage } from './causality'
 import { planCombination } from './combinations'
 import type { Game } from './core'
 import { scheduleWrappedEffect } from './delayed-effects'
+import { areaCells } from './effects'
 import { inFlightIds } from './eligibility'
 import { schedule } from './event-queue'
 import { type DamagePresentationEvent, type Effect, executeEffects } from './execute-effects'
@@ -26,6 +27,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   const preferredOccupantIds = [left.id, right.id].filter(id => game.board.some(occupant => occupant?.id === id))
   const effects: Effect[] = []
   const delayed: { occupantId: number; radius: number }[] = []
+  const firstWrappedEvents: DamagePresentationEvent[] = []
   let bombEvent: DamagePresentationEvent | undefined
   if (first !== second && left.special && right.special) {
     const plan = planCombination(game, first, second)
@@ -41,6 +43,12 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     const reservations = new Set<number>()
     for (const special of plan.fish) effects.push({ fish: true, special, excluded: new Set([first, second]), reservations })
     delayed.push(...plan.delayed)
+    for (const effect of plan.delayed) {
+      const anchor = game.board.findIndex(occupant => occupant?.id === effect.occupantId)
+      if (anchor < 0 || !game.board[anchor]?.armed) continue
+      const targetCells = areaCells(8, anchor, effect.radius).filter(index => game.level.topology.playable[index])
+      firstWrappedEvents.push({ kind: 'special', special: 'wrapped', anchor, occupantId: effect.occupantId, phase: 'first', targetCells })
+    }
   } else if (left.special || right.special) {
     const anchor = left.special ? second : first
     const special = game.board[anchor]!.special
@@ -66,7 +74,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   const moving = new Set([...stored.moving].filter(id => !damage.removedIds.has(id)))
   const settling = new Set([...stored.settling].filter(id => !damage.removedIds.has(id)))
   const owned = addPendingOwner(stored.matchContext, preferredOccupantIds, state.activeCauses)
-  const presented = emitPresentation({ ...stored, matchContext: owned.context, moving, settling }, ...(bombEvent ? [bombEvent] : []), ...damage.presentation)
+  const presented = emitPresentation({ ...stored, matchContext: owned.context, moving, settling }, ...firstWrappedEvents, ...(bombEvent ? [bombEvent] : []), ...damage.presentation)
   let next: Resolution = scheduleMatchWakeup(presented, presented.queue.tick)
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
   for (const effect of [...delayed, ...damage.delayed]) if (!damage.removedIds.has(effect.occupantId)) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, started.wave.id)

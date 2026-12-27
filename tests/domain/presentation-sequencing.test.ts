@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest'
+
+import { acceptCommand } from '../../src/domain/command-resolution'
+import { executeEffects } from '../../src/domain/execute-effects'
+import { gameplayRules } from '../../src/domain/gameplay-rules'
+import { resolveMatches } from '../../src/domain/match-resolution'
+import { startWave } from '../../src/domain/match-wave'
+import type { PresentationEffectEvent, PresentationLog, PresentationPayload } from '../../src/domain/presentation'
+import { appendPresentation, emptyPresentationLog } from '../../src/domain/presentation'
+import { advanceResolution } from '../../src/domain/resolution'
+import { PresentationDriver, type PresentationHost } from '../../src/presentation/driver'
+import { PRESENTATION_TIMING, stripeImpactSeconds } from '../../src/presentation/timing'
+import { boardLayout, createFixture, type Fixture } from './fixtures'
+
+function wrappedEvents(fixture: Fixture) {
+  return fixture.resolution.presentation.events.flatMap(event => event.kind === 'special' && event.special === 'wrapped' ? [event] : [])
+}
+
+describe('[reference-conformance] Wrapped Candy two-stage presentation sequence', () => {
+  it('keeps occupant identity, settled second anchor and intermediate gravity state', () => {
+    const fixture = createFixture({
+      layout: boardLayout({
+        '0,0': 'G',
+        '0,1': 'G',
+        '0,2': 'G:w',
+        '1,2': '.',
+        '2,2': '.',
+      }),
+    })
+    const occupantId = fixture.idAt(0, 2)
+    const first = resolveMatches(fixture.resolution)
+    const firstEvent = wrappedEvents({ ...fixture, resolution: first })[0]
+    expect(firstEvent).toMatchObject({
+      special: 'wrapped',
+      phase: 'first',
+      anchor: fixture.index(0, 2),
+      occupantId,
+    })
+    expect(firstEvent?.targetCells).toContain(fixture.index(0, 2))
+
+    const afterTransport = advanceResolution(first, 0, gameplayRules)
+    expect(afterTransport.game.board[fixture.index(1, 2)]).toMatchObject({ id: occupantId, armed: true })
+    expect(wrappedEvents({ ...fixture, resolution: afterTransport })).toHaveLength(1)
+
+    const afterSecondTransport = advanceResolution(afterTransport, 1, gameplayRules)
+    expect(afterSecondTransport.game.board[fixture.index(2, 2)]).toMatchObject({ id: occupantId, armed: true })
+    expect(wrappedEvents({ ...fixture, resolution: afterSecondTransport })).toHaveLength(1)
+
+    const afterSecondBlast = advanceResolution(afterSecondTransport, 3, gameplayRules)
+    const events = wrappedEvents({ ...fixture, resolution: afterSecondBlast })
+    expect(events).toHaveLength(2)
+    expect(events[1]).toMatchObject({
+      special: 'wrapped',
+      phase: 'second',
+      anchor: fixture.index(2, 2),
+      occupantId,
+    })
+    expect(events[1]?.targetCells).toContain(fixture.index(2, 2))
+    expect(afterSecondBlast.game.board.some(occupant => occupant?.id === occupantId)).toBe(false)
+  })
+
+  it('emits a first-phase event for a retained Wrapped + Wrapped occupant', () => {
+    const fixture = createFixture({ layout: boardLayout({ '3,1': 'P:w', '3,2': 'P:w' }) })
+    const first = fixture.idAt(3, 1)
+    const second = fixture.idAt(3, 2)
+    const accepted = acceptCommand(fixture.resolution, {
+      first: { index: fixture.index(3, 1), id: first },
+      second: { index: fixture.index(3, 2), id: second },
+    })
+    const wrapped = accepted.presentation.events.filter(event => event.kind === 'special' && event.special === 'wrapped')
+    expect(wrapped).toHaveLength(1)
+    expect(wrapped[0]).toMatchObject({ phase: 'first', anchor: fixture.index(3, 2), occupantId: first })
+  })
+
+  it('limits stripe targets at licorice and tags downstream special activation with its cause', () => {
+    const fixture = createFixture({
+      layout: boardLayout({
+        '3,1': 'P:h',
+        '3,2': 'G:w',
+        '3,4': 'P:l',
+      }),
+    })
+    const started = startWave(fixture.resolution, 'command')
+    const result = executeEffects(fixture.game, [{ cells: [fixture.index(3, 1)] }], started.wave)
+    const stripe = result.presentation.find(event => event.kind === 'special' && event.special === 'horizontal')
+    const wrapped = result.presentation.find(event => event.kind === 'special' && event.special === 'wrapped')
+    expect(stripe).toBeDefined()
+    expect(stripe?.kind === 'special' ? stripe.targetCells : []).toContain(fixture.index(3, 4))
+    expect(stripe?.kind === 'special' ? stripe.targetCells : []).not.toContain(fixture.index(3, 5))
+    expect(wrapped).toMatchObject({
+      phase: 'first',
+      cause: { special: 'horizontal', anchor: fixture.index(3, 1) },
+    })
+  })
+
+  it('delays a special triggered by a stripe by its propagation distance', () => {
+    const fixture = createFixture({ layout: boardLayout({ '3,1': 'P:h', '3,2': 'G:w' }) })
+    const stripeCell = fixture.index(3, 1)
+    const wrappedCell = fixture.index(3, 2)
+    const wrappedOccupantId = fixture.idAt(3, 2)
+    const log = appendPresentation(emptyPresentationLog(), 0, [
+      { kind: 'special', special: 'horizontal', anchor: stripeCell, targetCells: [stripeCell, wrappedCell, fixture.index(3, 3)] },
+      { kind: 'special', special: 'wrapped', anchor: wrappedCell, occupantId: wrappedOccupantId, phase: 'first', targetCells: [wrappedCell], cause: { special: 'horizontal', anchor: stripeCell } },
+    ])
+    const shown: { event: PresentationEffectEvent; delay: number }[] = []
+    const host: PresentationHost = {
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: () => null,
+      showEffect: (event, _onComplete, delay = 0) => {
+        shown.push({ event, delay })
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      terminalPresented: () => undefined,
+    }
+    const driver = new PresentationDriver(host)
+    driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    expect(shown[1]?.delay).toBeCloseTo(stripeImpactSeconds(stripeCell, wrappedCell, 'horizontal', 8))
+    expect(shown[1]?.delay).toBeGreaterThan(0)
+    driver.dispose()
+  })
+
+  it('delays only the second wrapped blast and its matching damage in the presentation driver', () => {
+    const fixture = createFixture({ layout: boardLayout({ '0,2': 'G:w' }) })
+    const occupantId = fixture.idAt(0, 2)
+    const first: PresentationPayload = {
+      kind: 'special',
+      special: 'wrapped',
+      anchor: fixture.index(0, 2),
+      occupantId,
+      phase: 'first',
+      targetCells: [fixture.index(0, 2)],
+    }
+    const firstDamage: PresentationPayload = { kind: 'damage', cells: [fixture.index(0, 2)], removedIds: [] }
+    let log: PresentationLog = appendPresentation(emptyPresentationLog(), 0, [first, firstDamage])
+    const shown: { event: PresentationEffectEvent; delay: number }[] = []
+    const host: PresentationHost = {
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: () => null,
+      showEffect: (event, _onComplete, delay = 0) => {
+        shown.push({ event, delay })
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      terminalPresented: () => undefined,
+    }
+    const driver = new PresentationDriver(host)
+    driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+
+    const second: PresentationPayload = {
+      kind: 'special',
+      special: 'wrapped',
+      anchor: fixture.index(2, 2),
+      occupantId,
+      phase: 'second',
+      targetCells: [fixture.index(2, 2)],
+    }
+    const secondDamage: PresentationPayload = { kind: 'damage', cells: [fixture.index(2, 2)], removedIds: [occupantId] }
+    const unrelated: PresentationPayload = { kind: 'damage', cells: [fixture.index(5, 5)], removedIds: [] }
+    log = appendPresentation(log, 2, [second, secondDamage, unrelated])
+    driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+
+    expect(shown.map(entry => entry.delay)).toEqual([
+      0,
+      0,
+      PRESENTATION_TIMING.wrappedInterBlastAnticipationSeconds,
+      PRESENTATION_TIMING.wrappedInterBlastAnticipationSeconds,
+      0,
+    ])
+    expect(shown[0]?.event).toMatchObject(first)
+    expect(shown[2]?.event).toMatchObject(second)
+    expect(PRESENTATION_TIMING.wrappedInterBlastAnticipationSeconds).toBeGreaterThanOrEqual(PRESENTATION_TIMING.wrappedFirstBlastSeconds)
+    driver.dispose()
+  })
+})

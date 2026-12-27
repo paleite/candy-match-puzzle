@@ -23,7 +23,8 @@ export function resolveWrappedEffect(state: Resolution, occupantId: number, radi
   next = storeWave(next, executed.wave)
   const moving = new Set([...next.moving].filter(id => !executed.removedIds.has(id)))
   const settling = new Set([...next.settling].filter(id => !executed.removedIds.has(id)))
-  next = emitPresentation({ ...next, moving, settling }, { kind: 'special', special: 'wrapped', anchor }, ...executed.presentation)
+  const targetCells = areaCells(8, anchor, radius).filter(index => state.game.level.topology.playable[index])
+  next = emitPresentation({ ...next, moving, settling }, { kind: 'special', special: 'wrapped', anchor, occupantId, phase: 'second', targetCells }, ...executed.presentation)
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
   for (const effect of executed.delayed) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, wave.id)
   return next

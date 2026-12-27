@@ -11,12 +11,13 @@ import type { PresentationEffectEvent, PresentationLog, PresentationSwapEvent } 
 import { bombTargetColor } from './domain/special-effects'
 import { isPageSuspended } from './lifecycle/page-lifecycle'
 import { type AnimationHandle, getActivePresentationDriver, PresentationDriver, type PresentationHost, type PresentationSnapshot, setActivePresentationDriver } from './presentation/driver'
+import { PRESENTATION_TIMING, stripeImpactSeconds } from './presentation/timing'
 
 const cellSize = 64, extent = size * cellSize
-const swapDuration = 0.14
-const invalidNudge = 0.08, invalidReturn = 0.18
+const swapDuration = PRESENTATION_TIMING.swapSeconds
+const invalidNudge = PRESENTATION_TIMING.invalidSwapNudgeSeconds, invalidReturn = PRESENTATION_TIMING.invalidSwapReturnSeconds
 const dragThreshold = cellSize / 3
-const cascadeStagger = 0.045, cascadeMaxDelay = 0.2
+const cascadeStagger = PRESENTATION_TIMING.cascadeStaggerSeconds, cascadeMaxDelay = PRESENTATION_TIMING.cascadeMaxDelaySeconds
 const hintIdleDelay = 2500
 const emptyMoving: ReadonlySet<number> = new Set()
 type CrushEntry = Readonly<{ container: Container; timeline: gsap.core.Timeline }>
@@ -185,18 +186,23 @@ export function PixiBoard(props: Props) {
       gsap.killTweensOf(container.scale)
       resetTransform(sprite.art)
       crushLayer.addChild(container)
+      const armed = sprite.appearanceKey.endsWith(':true')
       const spin = ((occupantId * 37) % 100 / 100 - 0.5) * 0.7
       const entry: CrushEntry = {
         container,
         timeline: gsap.timeline({
-          delay,
           onUpdate: render,
           onComplete: () => { crushEntries.delete(entry); container.destroy({ children: true }); render() },
         }),
       }
-      entry.timeline.to(container.scale, { x: 1.12, y: 1.12, duration: 0.055, ease: 'power1.out' }, 0)
-      entry.timeline.to(container.scale, { x: 0.12, y: 0.12, duration: 0.18, ease: 'back.in(1.5)' }, 0.055)
-      entry.timeline.to(container, { rotation: spin, alpha: 0, duration: 0.18, ease: 'power1.in' }, 0.055)
+      if (armed && delay > 0) {
+        entry.timeline.to(container.scale, { x: 1.12, y: 1.12, duration: delay * 0.45, ease: 'sine.inOut' }, 0)
+        entry.timeline.to(container.scale, { x: 1, y: 1, duration: delay * 0.55, ease: 'sine.inOut' }, delay * 0.45)
+      }
+      const crushAt = delay
+      entry.timeline.to(container.scale, { x: 1.12, y: 1.12, duration: 0.055, ease: 'power1.out' }, crushAt)
+      entry.timeline.to(container.scale, { x: 0.12, y: 0.12, duration: 0.18, ease: 'back.in(1.5)' }, crushAt + 0.055)
+      entry.timeline.to(container, { rotation: spin, alpha: 0, duration: 0.18, ease: 'power1.in' }, crushAt + 0.055)
       crushEntries.add(entry)
     }
     const host: PresentationHost = {
@@ -329,26 +335,31 @@ export function PixiBoard(props: Props) {
         }
         return animationHandle(timeline, () => { resetTransform(first.art); resetTransform(second.art) })
       },
-      showEffect(event: PresentationEffectEvent, onComplete) {
+      showEffect(event: PresentationEffectEvent, onComplete, causalDelay = 0) {
         const cascadeDelay = Math.min(cascadeCursor * cascadeStagger, cascadeMaxDelay)
         cascadeCursor++
-        let effectDelay = cascadeDelay
+        let effectDelay = Math.max(cascadeDelay, causalDelay)
         if (event.kind === 'damage') {
           for (const cell of event.cells) {
             const impact = fishImpacts.get(cell)
             if (impact) effectDelay = Math.max(effectDelay, impact.delay)
           }
+          const cause: Readonly<{ anchor: number; special: 'horizontal' | 'vertical' }> | null = event.cause && (event.cause.special === 'horizontal' || event.cause.special === 'vertical')
+            ? { anchor: event.cause.anchor, special: event.cause.special }
+            : null
           for (const occupantId of event.removedIds) {
             const cell = spriteCells.get(occupantId)
+            const stripeOffset = cause && cell !== undefined ? stripeImpactSeconds(cause.anchor, cell, cause.special, size) : 0
+            const baseDelay = Math.max(cascadeDelay, causalDelay) + stripeOffset
             const impact = cell === undefined ? undefined : fishImpacts.get(cell)
-            const crushDelay = impact && (impact.occupantId === null || impact.occupantId === occupantId) ? Math.max(cascadeDelay, impact.delay) : cascadeDelay
+            const crushDelay = impact && (impact.occupantId === null || impact.occupantId === occupantId) ? Math.max(baseDelay, impact.delay) : baseDelay
             crushOccupant(occupantId, crushDelay)
           }
           for (const cell of event.cells) fishImpacts.delete(cell)
         } else if (event.special === 'fish' && event.target !== undefined) {
           let occupantId: number | null = null
           for (const [id, cell] of spriteCells) if (cell === event.target && sprites.has(id)) { occupantId = id; break }
-          fishImpacts.set(event.target, { delay: cascadeDelay + FISH_TRAVEL_DURATION, occupantId })
+          fishImpacts.set(event.target, { delay: effectDelay + FISH_TRAVEL_DURATION, occupantId })
         }
         let cleanup = () => {}
         const playback = createBoardEffect(event, { extent, gridSize: size, center }, render, () => { cleanup(); onComplete() }, effectDelay)

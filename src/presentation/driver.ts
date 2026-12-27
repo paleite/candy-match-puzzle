@@ -1,6 +1,7 @@
-import type { Game } from '../domain/core'
+import { type Game, size } from '../domain/core'
 import type { OccupantReference } from '../domain/interaction'
 import type { PresentationEffectEvent, PresentationEvent, PresentationLog, PresentationSwapEvent } from '../domain/presentation'
+import { PRESENTATION_TIMING, type PresentationTiming,stripeImpactSeconds } from './timing'
 
 export type PresentationSnapshot = Readonly<{
   game: Game
@@ -25,7 +26,7 @@ export type PresentationHost = Readonly<{
   snapOccupant: (occupantId: number, cell: number) => void
   animateOccupant: (occupantId: number, cell: number, duration: number, onComplete: () => void) => AnimationHandle | null
   animateSwap: (event: PresentationSwapEvent, onComplete: () => void) => AnimationHandle | null
-  showEffect: (event: PresentationEffectEvent, onComplete: () => void) => AnimationHandle | null
+  showEffect: (event: PresentationEffectEvent, onComplete: () => void, causalDelay?: number) => AnimationHandle | null
   terminalPresented: (generation: number, status: Game['status']) => void
 }>
 
@@ -35,10 +36,9 @@ type OwnedOperation = {
   active: boolean
 }
 
-const moveDuration = 0.14
-
 export class PresentationDriver {
   private readonly host: PresentationHost
+  private readonly timing: PresentationTiming
   private readonly motionQuery: MediaQueryList | null
   private readonly motionListener = (event: MediaQueryListEvent) => { this.setReducedMotion(event.matches) }
   private generation = -1
@@ -51,10 +51,12 @@ export class PresentationDriver {
   private operations = new Map<number, OwnedOperation>()
   private effects = new Set<AnimationHandle>()
   private terminal: Readonly<{ generation: number; status: Game['status'] }> | null = null
+  private pendingWrappedDelay: Readonly<{ occupantId: number; anchor: number; delay: number }> | null = null
   private reducedMotion: boolean
 
-  constructor(host: PresentationHost) {
+  constructor(host: PresentationHost, timing: PresentationTiming = PRESENTATION_TIMING) {
     this.host = host
+    this.timing = timing
     this.suspended = typeof document !== 'undefined' && document.hidden
     this.motionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
     this.reducedMotion = this.motionQuery?.matches ?? false
@@ -146,12 +148,27 @@ export class PresentationDriver {
   }
 
   private presentEffect(event: PresentationEffectEvent): void {
+    let causalDelay = 0
+    if (event.kind === 'special' && event.special === 'wrapped' && event.phase === 'second') {
+      causalDelay = this.timing.wrappedInterBlastAnticipationSeconds
+      this.pendingWrappedDelay = { occupantId: event.occupantId, anchor: event.anchor, delay: causalDelay }
+    } else if (event.kind === 'damage' && this.pendingWrappedDelay) {
+      const pending = this.pendingWrappedDelay
+      if (event.removedIds.includes(pending.occupantId) || event.cells.includes(pending.anchor)) {
+        causalDelay = pending.delay
+        this.pendingWrappedDelay = null
+      }
+    }
+    if (event.cause && (event.cause.special === 'horizontal' || event.cause.special === 'vertical') && event.kind === 'special') {
+      const target = event.special === 'fish' ? event.target ?? event.anchor : event.anchor
+      causalDelay = Math.max(causalDelay, stripeImpactSeconds(event.cause.anchor, target, event.cause.special, size, this.timing))
+    }
     let handle: AnimationHandle | null = null
     handle = this.host.showEffect(event, () => {
       if (handle) this.effects.delete(handle)
       if (this.disposed || this.suspended) return
       this.maybePresentTerminal()
-    })
+    }, causalDelay)
     if (handle) this.effects.add(handle)
   }
 
@@ -195,7 +212,7 @@ export class PresentationDriver {
     }
     for (const [occupantId, cell] of cells) {
       if (this.operations.has(occupantId)) continue
-      this.startOperation(new Map([[occupantId, cell]]), onComplete => this.host.animateOccupant(occupantId, cell, moveDuration, onComplete))
+      this.startOperation(new Map([[occupantId, cell]]), onComplete => this.host.animateOccupant(occupantId, cell, this.timing.moveSeconds, onComplete))
     }
   }
 
@@ -227,6 +244,7 @@ export class PresentationDriver {
     for (const operation of new Set(this.operations.values())) this.cancelOperation(operation)
     for (const handle of this.effects) handle.cancel()
     this.effects.clear()
+    this.pendingWrappedDelay = null
   }
 
   private setReducedMotion(reduced: boolean): void {
