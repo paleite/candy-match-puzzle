@@ -22,9 +22,10 @@ const hintIdleDelay = 2500
 const emptyMoving: ReadonlySet<number> = new Set()
 const crushColors: Readonly<Record<string, number>> = { red: 0xe83c53, blue: 0x3297ee, green: 0x45b953, yellow: 0xffd13b, purple: 0xa450d7, orange: 0xff922f }
 const compactEffects = typeof window !== 'undefined' && (window.matchMedia('(max-width: 600px)').matches || navigator.hardwareConcurrency <= 4)
-type CrushEntry = Readonly<{ container: Container; timeline: gsap.core.Timeline }>
+type CrushEntry = Readonly<{ container: Container; timeline: gsap.core.Timeline; block?: symbol }>
 type FishImpact = Readonly<{ delay: number; occupantId: number | null }>
-type SpriteEntry = { art: OccupantArt; appearanceKey: string; spawn?: gsap.core.Timeline }
+type SpriteEntry = { art: OccupantArt; appearanceKey: string; spawn?: gsap.core.Timeline; held?: boolean }
+type QueuedCrush = Readonly<{ sprite: SpriteEntry; container: Container; occupantId: number; impact: number; block: symbol }>
 type Props = Readonly<{ presentation: PresentationLog; attempt: number; game: Game; moving: ReadonlySet<number>; selected: OccupantReference | null; onPress: (reference: OccupantReference) => void; onSwap: (command: SwapCommand) => void; onTerminalPresented: (attempt: number, status: Game['status']) => void }>
 
 function findHint(game: Game): readonly [number, number] | null {
@@ -56,6 +57,10 @@ export function PixiBoard(props: Props) {
     const spriteCells = new Map<number, number>()
     const effectLayers = new Set<Container>()
     const crushEntries = new Set<CrushEntry>()
+    const crushBlocks = new Set<symbol>()
+    const pendingHiddenCrushes: QueuedCrush[] = []
+    const heldAnimations = new Set<gsap.core.Timeline>()
+    const heldMoveIds = new Set<number>()
     const fishImpacts = new Map<number, FishImpact>()
     const lifecycle = { disposed: false }
     const motionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
@@ -106,6 +111,24 @@ export function PixiBoard(props: Props) {
       timeline.to(container.scale, { x: 0.95, y: 0.95, duration: 0.075, ease: 'sine.inOut' }, 0.13)
       timeline.to(container.scale, { x: 1, y: 1, duration: 0.115, ease: 'back.out(1.8)' }, 0.205)
       sprite.spawn = timeline
+    }
+    const releaseCrushHold = (): void => {
+      if (lifecycle.disposed || crushBlocks.size > 0) return
+      for (const timeline of [...heldAnimations]) {
+        heldAnimations.delete(timeline)
+        timeline.play()
+      }
+      for (const [occupantId, sprite] of sprites) {
+        if (!sprite.held) continue
+        sprite.held = false
+        sprite.art.container.visible = true
+        resetTransform(sprite.art)
+        if (!heldMoveIds.has(occupantId)) {
+          const parts = sprite.appearanceKey.split(':')
+          spawnPop(sprite, (parts[1] ?? '') !== '' || parts[3] === 'true')
+        }
+      }
+      scheduleRender()
     }
     const killHintPulse = (): void => {
       if (!hintPulse) return
@@ -175,11 +198,18 @@ export function PixiBoard(props: Props) {
         cancelSpawn(sprite)
         resetTransform(sprite.art)
       }
+      for (const timeline of [...heldAnimations]) timeline.kill()
+      heldAnimations.clear()
+      heldMoveIds.clear()
+      for (const queued of pendingHiddenCrushes.splice(0)) queued.container.destroy({ children: true })
       for (const entry of [...crushEntries]) {
         entry.timeline.kill()
         entry.container.destroy({ children: true })
+        if (entry.block) crushBlocks.delete(entry.block)
         crushEntries.delete(entry)
       }
+      crushBlocks.clear()
+      releaseCrushHold()
       fishImpacts.clear()
       killHintPulse()
       for (const index of hintCells) cellArts[index]?.setHintPulse(0.7)
@@ -227,45 +257,75 @@ export function PixiBoard(props: Props) {
       crushEntries.add(entry)
       crushLayer.addChild(container)
     }
+    function beginCrush(sprite: SpriteEntry, container: Container, occupantId: number, impact: number, block: symbol): void {
+      if (lifecycle.disposed) return
+      cancelSpawn(sprite)
+      gsap.killTweensOf(container)
+      gsap.killTweensOf(container.scale)
+      container.visible = true
+      resetTransform(sprite.art)
+      const color = crushColors[sprite.appearanceKey.split(':')[0] ?? ''] ?? 0xffffff
+      const spin = ((occupantId * 37) % 100 / 100 - 0.5) * 1.1 * impact
+      const windup = PRESENTATION_TIMING.crushWindupSeconds
+      const collapse = PRESENTATION_TIMING.crushCollapseSeconds
+      const peak = 1.2 * impact
+      const origin = { x: container.x, y: container.y }
+      const entry: CrushEntry = {
+        container,
+        block,
+        timeline: gsap.timeline({
+          onUpdate: scheduleRender,
+          onComplete: () => {
+            crushEntries.delete(entry)
+            container.destroy({ children: true })
+            crushBlocks.delete(block)
+            if (!lifecycle.disposed) {
+              const queued = pendingHiddenCrushes.splice(0)
+              if (queued.length) {
+                for (const item of queued) {
+                  crushBlocks.add(item.block)
+                  beginCrush(item.sprite, item.container, item.occupantId, item.impact, item.block)
+                }
+              } else {
+                releaseCrushHold()
+              }
+            }
+            scheduleRender()
+          },
+        }),
+      }
+      entry.timeline.to(container.scale, { x: peak, y: peak, duration: windup, ease: 'back.out(2)' }, 0)
+      entry.timeline.to(container.scale, { x: 0.04, y: 0.04, duration: collapse, ease: 'power1.in' }, windup)
+      entry.timeline.to(container, { rotation: spin, duration: windup + collapse, ease: 'power1.in' }, 0)
+      entry.timeline.call(() => spawnCrushDebris(origin.x, origin.y, color, impact, occupantId), undefined, windup + collapse * 0.35)
+      crushEntries.add(entry)
+    }
     const crushOccupant = (occupantId: number, delay = 0, impact = 1): void => {
       const sprite = sprites.get(occupantId)
       if (!sprite) return
       sprites.delete(occupantId)
       spriteCells.delete(occupantId)
       const container = sprite.art.container
+      const block = Symbol()
       crushLayer.addChild(container)
-      const armed = sprite.appearanceKey.endsWith(':true')
-      const color = crushColors[sprite.appearanceKey.split(':')[0] ?? ''] ?? 0xffffff
-      const spin = ((occupantId * 37) % 100 / 100 - 0.5) * 1.1 * impact
-      const windup = PRESENTATION_TIMING.crushWindupSeconds
-      const collapse = PRESENTATION_TIMING.crushCollapseSeconds
-      const peak = 1.2 * impact
-      const startCrush = (): void => {
-        if (lifecycle.disposed) return
-        cancelSpawn(sprite)
-        gsap.killTweensOf(container)
-        gsap.killTweensOf(container.scale)
-        resetTransform(sprite.art)
-        const origin = { x: container.x, y: container.y }
-        const entry: CrushEntry = {
-          container,
-          timeline: gsap.timeline({
-            onUpdate: scheduleRender,
-            onComplete: () => { crushEntries.delete(entry); container.destroy({ children: true }); scheduleRender() },
-          }),
-        }
-        entry.timeline.to(container.scale, { x: peak, y: peak, duration: windup, ease: 'back.out(2)' }, 0)
-        entry.timeline.to(container.scale, { x: 0.04, y: 0.04, duration: collapse, ease: 'power1.in' }, windup)
-        entry.timeline.to(container, { rotation: spin, duration: windup + collapse, ease: 'power1.in' }, 0)
-        entry.timeline.call(() => spawnCrushDebris(origin.x, origin.y, color, impact, occupantId), undefined, windup + collapse * 0.35)
-        crushEntries.add(entry)
+      if (sprite.held && crushBlocks.size > 0) {
+        sprite.held = false
+        heldMoveIds.delete(occupantId)
+        container.visible = false
+        pendingHiddenCrushes.push({ sprite, container, occupantId, impact, block })
+        return
       }
+      sprite.held = false
+      heldMoveIds.delete(occupantId)
+      container.visible = true
+      crushBlocks.add(block)
+      const armed = sprite.appearanceKey.endsWith(':true')
       if (delay <= 0) {
-        startCrush()
+        beginCrush(sprite, container, occupantId, impact, block)
         return
       }
       const wait = gsap.timeline({ onUpdate: scheduleRender })
-      const placeholder: CrushEntry = { container, timeline: wait }
+      const placeholder: CrushEntry = { container, block, timeline: wait }
       if (armed) {
         cancelSpawn(sprite)
         gsap.killTweensOf(container)
@@ -276,7 +336,7 @@ export function PixiBoard(props: Props) {
       }
       wait.call(() => {
         crushEntries.delete(placeholder)
-        startCrush()
+        beginCrush(sprite, container, occupantId, impact, block)
       }, undefined, delay)
       crushEntries.add(placeholder)
     }
@@ -327,17 +387,24 @@ export function PixiBoard(props: Props) {
           if (!sprite) {
             const art = new OccupantArt()
             art.container.position.set(x, snapshot.moving.has(candy.id) ? y - cellSize : y)
-            sprite = { art, appearanceKey: nextKey }
+            const holding = !initialLoad && crushBlocks.size > 0
+            sprite = { art, appearanceKey: nextKey, held: holding }
             sprites.set(candy.id, sprite)
             app.stage.addChild(art.container)
             sprite.art.sync(candy)
-            if (!initialLoad && !snapshot.moving.has(candy.id)) spawnPop(sprite, candy.special !== undefined || candy.armed === true)
+            if (holding) art.container.visible = false
+            else if (!initialLoad && !snapshot.moving.has(candy.id)) spawnPop(sprite, candy.special !== undefined || candy.armed === true)
           } else {
             const container = sprite.art.container
             const upgraded = !initialLoad && nextKey !== sprite.appearanceKey && (candy.special !== undefined || candy.armed === true) && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
             sprite.art.sync(candy)
             sprite.appearanceKey = nextKey
-            if (upgraded) spawnPop(sprite, true)
+            if (upgraded) {
+              if (crushBlocks.size > 0 && !sprite.held) {
+                sprite.held = true
+                container.visible = false
+              } else if (!sprite.held) spawnPop(sprite, true)
+            }
           }
           spriteCells.set(candy.id, index)
         })
@@ -351,6 +418,9 @@ export function PixiBoard(props: Props) {
         const sprite = sprites.get(occupantId)
         if (!sprite) return
         cancelSpawn(sprite)
+        sprite.held = false
+        heldMoveIds.delete(occupantId)
+        sprite.art.container.visible = true
         const { x, y } = center(cell)
         gsap.killTweensOf(sprite.art.container)
         gsap.killTweensOf(sprite.art.container.scale)
@@ -367,13 +437,34 @@ export function PixiBoard(props: Props) {
         if (distance <= 0.5) return null
         cancelSpawn(sprite)
         resetTransform(sprite.art)
-        const timeline = gsap.timeline({ onUpdate: scheduleRender, onComplete: () => { resetTransform(sprite.art); scheduleRender(); onComplete() } })
+        const held = crushBlocks.size > 0
+        const timeline = gsap.timeline({ paused: held, onUpdate: scheduleRender })
         timeline.to(container, { x, y, duration, ease: 'power2.out' }, 0)
         if (distance >= cellSize * 0.75) {
           timeline.to(container.scale, { x: 1.05, y: 0.94, duration: 0.06, ease: 'power1.out' }, Math.max(0, duration - 0.04))
           timeline.to(container.scale, { x: 1, y: 1, duration: 0.13, ease: 'back.out(2.4)' }, duration + 0.02)
         }
-        return animationHandle(timeline, () => { resetTransform(sprite.art) })
+        if (held) {
+          heldAnimations.add(timeline)
+          heldMoveIds.add(occupantId)
+        }
+        timeline.eventCallback('onComplete', () => {
+          heldAnimations.delete(timeline)
+          heldMoveIds.delete(occupantId)
+          resetTransform(sprite.art)
+          scheduleRender()
+          onComplete()
+        })
+        return {
+          pause: () => { timeline.pause() },
+          resume: () => { if (!heldAnimations.has(timeline)) timeline.resume() },
+          cancel: () => {
+            heldAnimations.delete(timeline)
+            heldMoveIds.delete(occupantId)
+            timeline.kill()
+            resetTransform(sprite.art)
+          },
+        }
       },
       animateSwap(event: PresentationSwapEvent, onComplete) {
         const first = sprites.get(event.command.first.id)
@@ -538,8 +629,13 @@ export function PixiBoard(props: Props) {
       updateRef.current = null
       for (const effect of effectLayers) effect.destroy({ children: true })
       effectLayers.clear()
+      for (const timeline of heldAnimations) timeline.kill()
+      heldAnimations.clear()
+      heldMoveIds.clear()
+      for (const queued of pendingHiddenCrushes.splice(0)) queued.container.destroy({ children: true })
       for (const entry of crushEntries) { entry.timeline.kill(); entry.container.destroy({ children: true }) }
       crushEntries.clear()
+      crushBlocks.clear()
       for (const sprite of sprites.values()) { cancelSpawn(sprite); sprite.art.destroy() }
       sprites.clear()
       spriteCells.clear()
