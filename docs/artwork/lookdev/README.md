@@ -2,6 +2,8 @@
 
 Status: experimental evidence for selecting a future artwork pipeline. These renders are **not** wired into the game, and all existing production textures under `public/assets/images/` remain untouched.
 
+> **Follow-up:** the geometry-first refinement pass that implements this shortlist with custom parametric meshes, Cycles production candidates, controlled variant/lighting/material/color studies and comparison sheets is documented in [`../refinement/README.md`](../refinement/README.md). Candidates remain separate from runtime artwork pending review.
+
 The experiments follow the rendering study supplied on 2026-12-26. They test camera/lighting/material/color-management hypotheses against the current 256x256 EEVEE artwork baseline; they do not recover or claim King's production settings.
 
 ## Sheets and evidence

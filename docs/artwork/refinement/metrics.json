@@ -1,0 +1,1065 @@
+{
+  "definition": {
+    "occupiedArea": "sum(alpha/255), normalized by canvas area in the stored field suffix",
+    "coverageAlpha02": "fraction of pixels with alpha > 0.02",
+    "centroid": "sum(pixel * alpha) / sum(alpha) in 256px image coordinates"
+  },
+  "current": {
+    "green": {
+      "size": [
+        256,
+        256
+      ],
+      "occupiedAreaSumAlphaNorm": 0.65064,
+      "coverageAlpha02": 0.66231,
+      "bbox": [
+        22,
+        22,
+        233,
+        233
+      ],
+      "bboxWidth": 212,
+      "bboxHeight": 212,
+      "aspect": 1.0,
+      "visualCentroidX": 127.5,
+      "visualCentroidY": 127.5,
+      "centroidOffsetFromCanvasCenter": [
+        -0.5,
+        -0.5
+      ],
+      "occupiedArea": 42640.3
+    },
+    "blue": {
+      "size": [
+        256,
+        256
+      ],
+      "occupiedAreaSumAlphaNorm": 0.52774,
+      "coverageAlpha02": 0.53648,
+      "bbox": [
+        22,
+        22,
+        233,
+        233
+      ],
+      "bboxWidth": 212,
+      "bboxHeight": 212,
+      "aspect": 1.0,
+      "visualCentroidX": 127.5,
+      "visualCentroidY": 127.5,
+      "centroidOffsetFromCanvasCenter": [
+        -0.5,
+        -0.5
+      ],
+      "occupiedArea": 34586.1
+    },
+    "orange": {
+      "size": [
+        256,
+        256
+      ],
+      "occupiedAreaSumAlphaNorm": 0.26755,
+      "coverageAlpha02": 0.27415,
+      "bbox": [
+        22,
+        74,
+        233,
+        181
+      ],
+      "bboxWidth": 212,
+      "bboxHeight": 108,
+      "aspect": 1.963,
+      "visualCentroidX": 127.5,
+      "visualCentroidY": 127.5,
+      "centroidOffsetFromCanvasCenter": [
+        -0.5,
+        -0.5
+      ],
+      "occupiedArea": 17534.4
+    },
+    "red": {
+      "size": [
+        256,
+        256
+      ],
+      "occupiedAreaSumAlphaNorm": 0.31961,
+      "coverageAlpha02": 0.32701,
+      "bbox": [
+        62,
+        22,
+        193,
+        233
+      ],
+      "bboxWidth": 132,
+      "bboxHeight": 212,
+      "aspect": 0.6226,
+      "visualCentroidX": 134.3,
+      "visualCentroidY": 127.5,
+      "centroidOffsetFromCanvasCenter": [
+        6.3,
+        -0.5
+      ],
+      "occupiedArea": 20945.8
+    },
+    "purple": {
+      "size": [
+        256,
+        256
+      ],
+      "occupiedAreaSumAlphaNorm": 0.47169,
+      "coverageAlpha02": 0.4994,
+      "bbox": [
+        22,
+        25,
+        233,
+        230
+      ],
+      "bboxWidth": 212,
+      "bboxHeight": 206,
+      "aspect": 1.0291,
+      "visualCentroidX": 127.5,
+      "visualCentroidY": 132.55,
+      "centroidOffsetFromCanvasCenter": [
+        -0.5,
+        4.55
+      ],
+      "occupiedArea": 30912.4
+    },
+    "yellow": {
+      "size": [
+        256,
+        256
+      ],
+      "occupiedAreaSumAlphaNorm": 0.42522,
+      "coverageAlpha02": 0.4332,
+      "bbox": [
+        39,
+        22,
+        216,
+        233
+      ],
+      "bboxWidth": 178,
+      "bboxHeight": 212,
+      "aspect": 0.8396,
+      "visualCentroidX": 127.5,
+      "visualCentroidY": 133.76,
+      "centroidOffsetFromCanvasCenter": [
+        -0.5,
+        5.76
+      ],
+      "occupiedArea": 27867.2
+    }
+  },
+  "candidates": {
+    "normal": {
+      "green": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.5911,
+        "coverageAlpha02": 0.59723,
+        "bbox": [
+          31,
+          20,
+          224,
+          235
+        ],
+        "bboxWidth": 194,
+        "bboxHeight": 216,
+        "aspect": 0.8981,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 38738.5
+      },
+      "blue": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.51117,
+        "coverageAlpha02": 0.51662,
+        "bbox": [
+          17,
+          26,
+          238,
+          229
+        ],
+        "bboxWidth": 222,
+        "bboxHeight": 204,
+        "aspect": 1.0882,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.19,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.81
+        ],
+        "occupiedArea": 33500.3
+      },
+      "orange": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.25539,
+        "coverageAlpha02": 0.25934,
+        "bbox": [
+          64,
+          43,
+          191,
+          212
+        ],
+        "bboxWidth": 128,
+        "bboxHeight": 170,
+        "aspect": 0.7529,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 16737.2
+      },
+      "red": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.30417,
+        "coverageAlpha02": 0.30829,
+        "bbox": [
+          49,
+          34,
+          206,
+          221
+        ],
+        "bboxWidth": 158,
+        "bboxHeight": 188,
+        "aspect": 0.8404,
+        "visualCentroidX": 126.1,
+        "visualCentroidY": 128.99,
+        "centroidOffsetFromCanvasCenter": [
+          -1.9,
+          0.99
+        ],
+        "occupiedArea": 19934.2
+      },
+      "purple": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.46228,
+        "coverageAlpha02": 0.46759,
+        "bbox": [
+          25,
+          31,
+          230,
+          224
+        ],
+        "bboxWidth": 206,
+        "bboxHeight": 194,
+        "aspect": 1.0619,
+        "visualCentroidX": 128.39,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          0.39,
+          -0.5
+        ],
+        "occupiedArea": 30296.2
+      },
+      "yellow": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.39278,
+        "coverageAlpha02": 0.39771,
+        "bbox": [
+          45,
+          25,
+          210,
+          230
+        ],
+        "bboxWidth": 166,
+        "bboxHeight": 206,
+        "aspect": 0.8058,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 134.33,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          6.33
+        ],
+        "occupiedArea": 25740.9
+      }
+    },
+    "all": {
+      "green-normal": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.5911,
+        "coverageAlpha02": 0.59723,
+        "bbox": [
+          31,
+          20,
+          224,
+          235
+        ],
+        "bboxWidth": 194,
+        "bboxHeight": 216,
+        "aspect": 0.8981,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 38738.5
+      },
+      "blue-normal": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.51117,
+        "coverageAlpha02": 0.51662,
+        "bbox": [
+          17,
+          26,
+          238,
+          229
+        ],
+        "bboxWidth": 222,
+        "bboxHeight": 204,
+        "aspect": 1.0882,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.19,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.81
+        ],
+        "occupiedArea": 33500.3
+      },
+      "orange-normal": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.25539,
+        "coverageAlpha02": 0.25934,
+        "bbox": [
+          64,
+          43,
+          191,
+          212
+        ],
+        "bboxWidth": 128,
+        "bboxHeight": 170,
+        "aspect": 0.7529,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 16737.2
+      },
+      "red-normal": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.30417,
+        "coverageAlpha02": 0.30829,
+        "bbox": [
+          49,
+          34,
+          206,
+          221
+        ],
+        "bboxWidth": 158,
+        "bboxHeight": 188,
+        "aspect": 0.8404,
+        "visualCentroidX": 126.1,
+        "visualCentroidY": 128.99,
+        "centroidOffsetFromCanvasCenter": [
+          -1.9,
+          0.99
+        ],
+        "occupiedArea": 19934.2
+      },
+      "purple-normal": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.46228,
+        "coverageAlpha02": 0.46759,
+        "bbox": [
+          25,
+          31,
+          230,
+          224
+        ],
+        "bboxWidth": 206,
+        "bboxHeight": 194,
+        "aspect": 1.0619,
+        "visualCentroidX": 128.39,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          0.39,
+          -0.5
+        ],
+        "occupiedArea": 30296.2
+      },
+      "yellow-normal": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.39278,
+        "coverageAlpha02": 0.39771,
+        "bbox": [
+          45,
+          25,
+          210,
+          230
+        ],
+        "bboxWidth": 166,
+        "bboxHeight": 206,
+        "aspect": 0.8058,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 134.33,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          6.33
+        ],
+        "occupiedArea": 25740.9
+      },
+      "green-horizontal": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.5911,
+        "coverageAlpha02": 0.59724,
+        "bbox": [
+          31,
+          20,
+          224,
+          235
+        ],
+        "bboxWidth": 194,
+        "bboxHeight": 216,
+        "aspect": 0.8981,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 38738.5
+      },
+      "blue-horizontal": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.51117,
+        "coverageAlpha02": 0.51663,
+        "bbox": [
+          17,
+          26,
+          238,
+          229
+        ],
+        "bboxWidth": 222,
+        "bboxHeight": 204,
+        "aspect": 1.0882,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.19,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.81
+        ],
+        "occupiedArea": 33500.4
+      },
+      "orange-horizontal": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.25539,
+        "coverageAlpha02": 0.25937,
+        "bbox": [
+          64,
+          43,
+          191,
+          212
+        ],
+        "bboxWidth": 128,
+        "bboxHeight": 170,
+        "aspect": 0.7529,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 16737.3
+      },
+      "red-horizontal": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.30417,
+        "coverageAlpha02": 0.30827,
+        "bbox": [
+          49,
+          34,
+          206,
+          221
+        ],
+        "bboxWidth": 158,
+        "bboxHeight": 188,
+        "aspect": 0.8404,
+        "visualCentroidX": 126.1,
+        "visualCentroidY": 128.99,
+        "centroidOffsetFromCanvasCenter": [
+          -1.9,
+          0.99
+        ],
+        "occupiedArea": 19934.2
+      },
+      "purple-horizontal": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.46228,
+        "coverageAlpha02": 0.46759,
+        "bbox": [
+          25,
+          31,
+          230,
+          224
+        ],
+        "bboxWidth": 206,
+        "bboxHeight": 194,
+        "aspect": 1.0619,
+        "visualCentroidX": 128.39,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          0.39,
+          -0.5
+        ],
+        "occupiedArea": 30296.2
+      },
+      "yellow-horizontal": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.39277,
+        "coverageAlpha02": 0.39771,
+        "bbox": [
+          45,
+          25,
+          210,
+          230
+        ],
+        "bboxWidth": 166,
+        "bboxHeight": 206,
+        "aspect": 0.8058,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 134.33,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          6.33
+        ],
+        "occupiedArea": 25740.8
+      },
+      "green-vertical": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.5911,
+        "coverageAlpha02": 0.59724,
+        "bbox": [
+          31,
+          20,
+          224,
+          235
+        ],
+        "bboxWidth": 194,
+        "bboxHeight": 216,
+        "aspect": 0.8981,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 38738.5
+      },
+      "blue-vertical": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.51117,
+        "coverageAlpha02": 0.51663,
+        "bbox": [
+          17,
+          26,
+          238,
+          229
+        ],
+        "bboxWidth": 222,
+        "bboxHeight": 204,
+        "aspect": 1.0882,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.19,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.81
+        ],
+        "occupiedArea": 33500.4
+      },
+      "orange-vertical": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.25539,
+        "coverageAlpha02": 0.25937,
+        "bbox": [
+          64,
+          43,
+          191,
+          212
+        ],
+        "bboxWidth": 128,
+        "bboxHeight": 170,
+        "aspect": 0.7529,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 16737.3
+      },
+      "red-vertical": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.30417,
+        "coverageAlpha02": 0.30827,
+        "bbox": [
+          49,
+          34,
+          206,
+          221
+        ],
+        "bboxWidth": 158,
+        "bboxHeight": 188,
+        "aspect": 0.8404,
+        "visualCentroidX": 126.1,
+        "visualCentroidY": 128.99,
+        "centroidOffsetFromCanvasCenter": [
+          -1.9,
+          0.99
+        ],
+        "occupiedArea": 19934.2
+      },
+      "purple-vertical": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.46228,
+        "coverageAlpha02": 0.46759,
+        "bbox": [
+          25,
+          31,
+          230,
+          224
+        ],
+        "bboxWidth": 206,
+        "bboxHeight": 194,
+        "aspect": 1.0619,
+        "visualCentroidX": 128.39,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          0.39,
+          -0.5
+        ],
+        "occupiedArea": 30296.2
+      },
+      "yellow-vertical": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.39277,
+        "coverageAlpha02": 0.39771,
+        "bbox": [
+          45,
+          25,
+          210,
+          230
+        ],
+        "bboxWidth": 166,
+        "bboxHeight": 206,
+        "aspect": 0.8058,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 134.33,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          6.33
+        ],
+        "occupiedArea": 25740.8
+      },
+      "green-wrapped": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.46785,
+        "coverageAlpha02": 0.47876,
+        "bbox": [
+          20,
+          42,
+          235,
+          213
+        ],
+        "bboxWidth": 216,
+        "bboxHeight": 172,
+        "aspect": 1.2558,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 30660.9
+      },
+      "blue-wrapped": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.46751,
+        "coverageAlpha02": 0.47876,
+        "bbox": [
+          20,
+          42,
+          235,
+          213
+        ],
+        "bboxWidth": 216,
+        "bboxHeight": 172,
+        "aspect": 1.2558,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 30639.1
+      },
+      "orange-wrapped": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.46698,
+        "coverageAlpha02": 0.47876,
+        "bbox": [
+          20,
+          42,
+          235,
+          213
+        ],
+        "bboxWidth": 216,
+        "bboxHeight": 172,
+        "aspect": 1.2558,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 30604.2
+      },
+      "red-wrapped": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.46757,
+        "coverageAlpha02": 0.47876,
+        "bbox": [
+          20,
+          42,
+          235,
+          213
+        ],
+        "bboxWidth": 216,
+        "bboxHeight": 172,
+        "aspect": 1.2558,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 30642.4
+      },
+      "purple-wrapped": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.46775,
+        "coverageAlpha02": 0.47876,
+        "bbox": [
+          20,
+          42,
+          235,
+          213
+        ],
+        "bboxWidth": 216,
+        "bboxHeight": 172,
+        "aspect": 1.2558,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 30654.3
+      },
+      "yellow-wrapped": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.46667,
+        "coverageAlpha02": 0.47876,
+        "bbox": [
+          20,
+          42,
+          235,
+          213
+        ],
+        "bboxWidth": 216,
+        "bboxHeight": 172,
+        "aspect": 1.2558,
+        "visualCentroidX": 127.5,
+        "visualCentroidY": 127.5,
+        "centroidOffsetFromCanvasCenter": [
+          -0.5,
+          -0.5
+        ],
+        "occupiedArea": 30583.8
+      },
+      "green-fish": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.35313,
+        "coverageAlpha02": 0.3587,
+        "bbox": [
+          23,
+          46,
+          232,
+          210
+        ],
+        "bboxWidth": 210,
+        "bboxHeight": 165,
+        "aspect": 1.2727,
+        "visualCentroidX": 132.59,
+        "visualCentroidY": 129.24,
+        "centroidOffsetFromCanvasCenter": [
+          4.59,
+          1.24
+        ],
+        "occupiedArea": 23142.9
+      },
+      "blue-fish": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.35313,
+        "coverageAlpha02": 0.3587,
+        "bbox": [
+          23,
+          46,
+          232,
+          210
+        ],
+        "bboxWidth": 210,
+        "bboxHeight": 165,
+        "aspect": 1.2727,
+        "visualCentroidX": 132.59,
+        "visualCentroidY": 129.24,
+        "centroidOffsetFromCanvasCenter": [
+          4.59,
+          1.24
+        ],
+        "occupiedArea": 23142.9
+      },
+      "orange-fish": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.35313,
+        "coverageAlpha02": 0.3587,
+        "bbox": [
+          23,
+          46,
+          232,
+          210
+        ],
+        "bboxWidth": 210,
+        "bboxHeight": 165,
+        "aspect": 1.2727,
+        "visualCentroidX": 132.59,
+        "visualCentroidY": 129.24,
+        "centroidOffsetFromCanvasCenter": [
+          4.59,
+          1.24
+        ],
+        "occupiedArea": 23142.9
+      },
+      "red-fish": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.35313,
+        "coverageAlpha02": 0.3587,
+        "bbox": [
+          23,
+          46,
+          232,
+          210
+        ],
+        "bboxWidth": 210,
+        "bboxHeight": 165,
+        "aspect": 1.2727,
+        "visualCentroidX": 132.59,
+        "visualCentroidY": 129.24,
+        "centroidOffsetFromCanvasCenter": [
+          4.59,
+          1.24
+        ],
+        "occupiedArea": 23142.9
+      },
+      "purple-fish": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.35313,
+        "coverageAlpha02": 0.3587,
+        "bbox": [
+          23,
+          46,
+          232,
+          210
+        ],
+        "bboxWidth": 210,
+        "bboxHeight": 165,
+        "aspect": 1.2727,
+        "visualCentroidX": 132.59,
+        "visualCentroidY": 129.24,
+        "centroidOffsetFromCanvasCenter": [
+          4.59,
+          1.24
+        ],
+        "occupiedArea": 23142.9
+      },
+      "yellow-fish": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.35313,
+        "coverageAlpha02": 0.3587,
+        "bbox": [
+          23,
+          46,
+          232,
+          210
+        ],
+        "bboxWidth": 210,
+        "bboxHeight": 165,
+        "aspect": 1.2727,
+        "visualCentroidX": 132.59,
+        "visualCentroidY": 129.24,
+        "centroidOffsetFromCanvasCenter": [
+          4.59,
+          1.24
+        ],
+        "occupiedArea": 23142.9
+      },
+      "color-bomb": {
+        "size": [
+          256,
+          256
+        ],
+        "occupiedAreaSumAlphaNorm": 0.46588,
+        "coverageAlpha02": 0.47202,
+        "bbox": [
+          23,
+          31,
+          232,
+          224
+        ],
+        "bboxWidth": 210,
+        "bboxHeight": 194,
+        "aspect": 1.0825,
+        "visualCentroidX": 126.11,
+        "visualCentroidY": 127.48,
+        "centroidOffsetFromCanvasCenter": [
+          -1.89,
+          -0.52
+        ],
+        "occupiedArea": 30532.2
+      }
+    }
+  },
+  "hierarchyRelativeToGreen": {
+    "current": {
+      "green": 1.0,
+      "blue": 0.8111,
+      "orange": 0.4112,
+      "red": 0.4912,
+      "purple": 0.725,
+      "yellow": 0.6535
+    },
+    "candidates": {
+      "green": 1.0,
+      "blue": 0.8648,
+      "orange": 0.4321,
+      "red": 0.5146,
+      "purple": 0.7821,
+      "yellow": 0.6645
+    }
+  }
+}
