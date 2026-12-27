@@ -215,7 +215,7 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
     const { x, y } = center(event.anchor)
     const tint = event.targetColor ? COLOR_HEX[event.targetColor] : undefined
     const targetCells = event.targetCells
-    if (tint !== undefined && event.targetColor && targetCells && targetCells.length > 0) {
+    if (targetCells && targetCells.length > 0) {
       const maxVisuals = compact ? 12 : MAX_BOMB_TARGET_VISUALS
       const visuals = targetCells.length <= maxVisuals
         ? targetCells
@@ -232,7 +232,7 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
         if (distance > 1) {
           const beam = addSprite('effect-beam', x, y, distance, 18, 0.85, 0, 0.5)
           if (beam) {
-            beam.sprite.tint = tint
+            if (tint !== undefined) beam.sprite.tint = tint
             beam.sprite.rotation = Math.atan2(dy, dx)
             beam.sprite.scale.set(beam.baseScaleX * 0.08, beam.baseScaleY * 0.65)
             timeline.to(beam.sprite.scale, { x: beam.baseScaleX, y: beam.baseScaleY, duration: timing.bombBeamSeconds, ease: 'power2.out' }, beamStart)
@@ -241,7 +241,7 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
         }
         const targetRing = addSprite('effect-shockwave', point.x, point.y, 62, 62, 0.95)
         if (targetRing) {
-          targetRing.sprite.tint = tint
+          if (tint !== undefined) targetRing.sprite.tint = tint
           targetRing.sprite.scale.set(targetRing.baseScaleX * 0.25, targetRing.baseScaleY * 0.25)
           timeline.to(targetRing.sprite.scale, { x: targetRing.baseScaleX * 1.25, y: targetRing.baseScaleY * 1.25, duration: 0.3, ease: 'power2.out' }, ringStart)
           timeline.to(targetRing.sprite, { alpha: 0, duration: 0.3, ease: 'power1.out' }, ringStart + 0.08)
@@ -249,7 +249,7 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
         addSparkle(point.x, point.y, 34, ringStart + 0.03)
         addCellFlash(point.x, point.y, 44, ringStart + 0.02, tint)
       })
-      fallback.circle(x, y, 30).fill({ color: tint, alpha: 0.45 })
+      fallback.circle(x, y, 30).fill({ color: tint ?? 0xffffff, alpha: 0.45 })
       timeline.to(fallback, { alpha: 0, duration: 0.42, ease: 'power1.out' }, 0)
     }
     const ring = addSprite('effect-shockwave', x, y, 140, 140, 0.95)

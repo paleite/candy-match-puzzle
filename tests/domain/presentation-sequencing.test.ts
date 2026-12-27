@@ -265,12 +265,73 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
       0,
       0,
       PRESENTATION_TIMING.wrappedInterBlastAnticipationSeconds,
-      PRESENTATION_TIMING.wrappedInterBlastAnticipationSeconds,
+      PRESENTATION_TIMING.wrappedInterBlastAnticipationSeconds + PRESENTATION_TIMING.wrappedSecondBlastSeconds * 0.35,
       0,
     ])
     expect(shown[0]?.event).toMatchObject(first)
     expect(shown[2]?.event).toMatchObject(second)
     expect(PRESENTATION_TIMING.wrappedInterBlastAnticipationSeconds).toBeGreaterThanOrEqual(PRESENTATION_TIMING.wrappedFirstBlastSeconds)
+    driver.dispose()
+  })
+
+  it('waits for the accepted swap before starting match effects', () => {
+    const fixture = createFixture({ layout: boardLayout({ '0,2': 'G', '0,3': 'R' }) })
+    const command = {
+      first: { index: fixture.index(0, 2), id: fixture.idAt(0, 2) },
+      second: { index: fixture.index(0, 3), id: fixture.idAt(0, 3) },
+    }
+    const log = appendPresentation(emptyPresentationLog(), 0, [
+      { kind: 'swap', command, accepted: true },
+      { kind: 'damage', cells: [fixture.index(0, 2)], removedIds: [fixture.idAt(0, 2)] },
+    ])
+    const delays: number[] = []
+    const host: PresentationHost = {
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: () => null,
+      showEffect: (_event, _onComplete, delay = 0) => {
+        delays.push(delay)
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      terminalPresented: () => undefined,
+    }
+    const driver = new PresentationDriver(host)
+    driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    expect(delays).toEqual([PRESENTATION_TIMING.swapSeconds])
+    driver.dispose()
+  })
+
+  it('delays damage after wrapped and bomb impacts', () => {
+    const fixture = createFixture({ layout: boardLayout({ '0,2': 'G', '0,3': 'R', '3,3': 'P' }) })
+    const wrappedAnchor = fixture.index(0, 2)
+    const bombAnchor = fixture.index(3, 3)
+    const log = appendPresentation(emptyPresentationLog(), 0, [
+      { kind: 'special', special: 'wrapped', anchor: wrappedAnchor, occupantId: fixture.idAt(0, 2), phase: 'first', targetCells: [wrappedAnchor] },
+      { kind: 'damage', cells: [fixture.index(0, 3)], removedIds: [fixture.idAt(0, 3)], cause: { special: 'wrapped', anchor: wrappedAnchor } },
+      { kind: 'special', special: 'bomb', anchor: bombAnchor, targetColor: 'green', targetCells: [fixture.index(0, 2)] },
+      { kind: 'damage', cells: [fixture.index(0, 2)], removedIds: [fixture.idAt(0, 2)], cause: { special: 'bomb', anchor: bombAnchor } },
+    ])
+    const delays: number[] = []
+    const host: PresentationHost = {
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: () => null,
+      showEffect: (_event, _onComplete, delay = 0) => {
+        delays.push(delay)
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      terminalPresented: () => undefined,
+    }
+    const driver = new PresentationDriver(host)
+    driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    expect(delays).toEqual([
+      0,
+      PRESENTATION_TIMING.wrappedFirstBlastSeconds * 0.4,
+      0,
+      PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds,
+    ])
     driver.dispose()
   })
 

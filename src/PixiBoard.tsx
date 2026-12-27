@@ -184,35 +184,55 @@ export function PixiBoard(props: Props) {
       render()
     }
     motionQuery?.addEventListener('change', handleMotionChange)
-    const crushOccupant = (occupantId: number, delay = 0): void => {
+    const crushOccupant = (occupantId: number, delay = 0, impact = 1): void => {
       const sprite = sprites.get(occupantId)
       if (!sprite) return
       sprites.delete(occupantId)
       spriteCells.delete(occupantId)
-      cancelSpawn(sprite)
       const container = sprite.art.container
-      gsap.killTweensOf(container)
-      gsap.killTweensOf(container.scale)
-      resetTransform(sprite.art)
       crushLayer.addChild(container)
       const armed = sprite.appearanceKey.endsWith(':true')
-      const spin = ((occupantId * 37) % 100 / 100 - 0.5) * 0.7
-      const entry: CrushEntry = {
-        container,
-        timeline: gsap.timeline({
-          onUpdate: scheduleRender,
-          onComplete: () => { crushEntries.delete(entry); container.destroy({ children: true }); scheduleRender() },
-        }),
+      const spin = ((occupantId * 37) % 100 / 100 - 0.5) * 0.7 * impact
+      const windup = PRESENTATION_TIMING.crushWindupSeconds
+      const collapse = PRESENTATION_TIMING.crushCollapseSeconds
+      const peak = 1.16 * impact
+      const startCrush = (): void => {
+        if (lifecycle.disposed) return
+        cancelSpawn(sprite)
+        gsap.killTweensOf(container)
+        gsap.killTweensOf(container.scale)
+        resetTransform(sprite.art)
+        const entry: CrushEntry = {
+          container,
+          timeline: gsap.timeline({
+            onUpdate: scheduleRender,
+            onComplete: () => { crushEntries.delete(entry); container.destroy({ children: true }); scheduleRender() },
+          }),
+        }
+        entry.timeline.to(container.scale, { x: peak, y: peak, duration: windup, ease: 'power2.out' }, 0)
+        entry.timeline.to(container.scale, { x: 0.08, y: 0.08, duration: collapse, ease: 'power1.in' }, windup)
+        entry.timeline.to(container, { rotation: spin, alpha: 0, duration: collapse, ease: 'power1.in' }, windup)
+        crushEntries.add(entry)
       }
-      if (armed && delay > 0) {
-        entry.timeline.to(container.scale, { x: 1.12, y: 1.12, duration: delay * 0.45, ease: 'sine.inOut' }, 0)
-        entry.timeline.to(container.scale, { x: 1, y: 1, duration: delay * 0.55, ease: 'sine.inOut' }, delay * 0.45)
+      if (delay <= 0) {
+        startCrush()
+        return
       }
-      const crushAt = delay
-      entry.timeline.to(container.scale, { x: 1.12, y: 1.12, duration: 0.055, ease: 'power1.out' }, crushAt)
-      entry.timeline.to(container.scale, { x: 0.12, y: 0.12, duration: 0.18, ease: 'back.in(1.5)' }, crushAt + 0.055)
-      entry.timeline.to(container, { rotation: spin, alpha: 0, duration: 0.18, ease: 'power1.in' }, crushAt + 0.055)
-      crushEntries.add(entry)
+      const wait = gsap.timeline({ onUpdate: scheduleRender })
+      const placeholder: CrushEntry = { container, timeline: wait }
+      if (armed) {
+        cancelSpawn(sprite)
+        gsap.killTweensOf(container)
+        gsap.killTweensOf(container.scale)
+        resetTransform(sprite.art)
+        wait.to(container.scale, { x: 1.16, y: 1.16, duration: delay * 0.45, ease: 'sine.inOut' }, 0)
+        wait.to(container.scale, { x: 1, y: 1, duration: delay * 0.55, ease: 'sine.inOut' }, delay * 0.45)
+      }
+      wait.call(() => {
+        crushEntries.delete(placeholder)
+        startCrush()
+      }, undefined, delay)
+      crushEntries.add(placeholder)
     }
     const host: PresentationHost = {
       reconcile(snapshot: PresentationSnapshot) {
@@ -362,7 +382,8 @@ export function PixiBoard(props: Props) {
             const baseDelay = Math.max(cascadeDelay, causalDelay) + stripeOffset
             const impact = cell === undefined ? undefined : fishImpacts.get(cell)
             const crushDelay = impact && (impact.occupantId === null || impact.occupantId === occupantId) ? Math.max(baseDelay, impact.delay) : baseDelay
-            crushOccupant(occupantId, crushDelay)
+            const impactScale = event.cause?.special === 'bomb' ? 1.35 : event.cause?.special === 'wrapped' ? 1.22 : 1.12
+            crushOccupant(occupantId, crushDelay, impactScale)
           }
           for (const cell of event.cells) fishImpacts.delete(cell)
         } else if (event.kind === 'special' && event.special === 'fish' && event.target !== undefined) {

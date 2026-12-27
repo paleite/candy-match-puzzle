@@ -33,6 +33,7 @@ export type PresentationHost = Readonly<{
 type OwnedOperation = {
   handle: AnimationHandle
   destinations: ReadonlyMap<number, number>
+  allowRemoved: boolean
   active: boolean
 }
 
@@ -55,6 +56,8 @@ export class PresentationDriver {
   private pendingFishImpacts = new Map<number, number>()
   private updateHasBombConversion = false
   private updateConversionAnchors: number[] = []
+  private updateBaseDelay = 0
+  private updateSpecialDelays = new Map<number, number>()
   private reducedMotion: boolean
 
   constructor(host: PresentationHost, timing: PresentationTiming = PRESENTATION_TIMING) {
@@ -75,6 +78,7 @@ export class PresentationDriver {
       this.terminal = null
       this.pending = null
       this.pendingFishImpacts.clear()
+      this.updateSpecialDelays.clear()
     } else if (update.log.nextSequence < this.log.nextSequence) {
       throw new Error('Presentation log regressed within attempt')
     }
@@ -126,6 +130,8 @@ export class PresentationDriver {
     this.updateConversionAnchors = this.updateHasBombConversion
       ? incoming.flatMap(event => event.kind === 'conversion' ? [event.anchor] : [])
       : []
+    this.updateBaseDelay = incoming.some(event => event.kind === 'swap' && event.accepted) ? this.timing.swapSeconds : 0
+    this.updateSpecialDelays.clear()
     for (let index = start; index < events.length; index++) {
       const event = events[index]
       if (!event || event.sequence !== index) throw new Error('Presentation sequence gap')
@@ -134,6 +140,8 @@ export class PresentationDriver {
     }
     this.updateHasBombConversion = false
     this.updateConversionAnchors = []
+    this.updateBaseDelay = 0
+    this.updateSpecialDelays.clear()
     this.reconcile(this.reducedMotion ? 'snap' : 'animate')
     this.maybePresentTerminal()
   }
@@ -155,19 +163,30 @@ export class PresentationDriver {
       [first.id, event.accepted ? second.index : first.index],
       [second.id, event.accepted ? first.index : second.index],
     ])
-    this.startOperation(destinations, onComplete => this.host.animateSwap(event, onComplete))
+    this.startOperation(destinations, onComplete => this.host.animateSwap(event, onComplete), true)
   }
 
   private presentEffect(event: PresentationEffectEvent): void {
-    let causalDelay = 0
+    let causalDelay = this.updateBaseDelay
     if (event.kind === 'special' && event.special === 'wrapped' && event.phase === 'second') {
       causalDelay = this.timing.wrappedInterBlastAnticipationSeconds
-      this.pendingWrappedDelay = { occupantId: event.occupantId, anchor: event.anchor, delay: causalDelay }
+      this.pendingWrappedDelay = {
+        occupantId: event.occupantId,
+        anchor: event.anchor,
+        delay: causalDelay + this.timing.wrappedSecondBlastSeconds * 0.35,
+      }
     } else if (event.kind === 'damage' && this.pendingWrappedDelay) {
       const pending = this.pendingWrappedDelay
       if (event.removedIds.includes(pending.occupantId) || event.cells.includes(pending.anchor)) {
-        causalDelay = pending.delay
+        causalDelay = Math.max(causalDelay, pending.delay)
         this.pendingWrappedDelay = null
+      }
+    }
+    if (event.kind === 'damage' && event.cause && this.updateSpecialDelays.has(event.cause.anchor)) {
+      const activationDelay = this.updateSpecialDelays.get(event.cause.anchor) ?? 0
+      causalDelay = Math.max(causalDelay, activationDelay)
+      if (event.cause.special === 'wrapped') {
+        causalDelay = Math.max(causalDelay, activationDelay + this.timing.wrappedFirstBlastSeconds * 0.4)
       }
     }
     if (event.cause && (event.cause.special === 'horizontal' || event.cause.special === 'vertical') && event.kind === 'special') {
@@ -192,6 +211,7 @@ export class PresentationDriver {
         causalDelay = Math.max(causalDelay, beamDelay + conversionDelay)
       }
     }
+    if (event.kind === 'special') this.updateSpecialDelays.set(event.anchor, causalDelay)
     if (event.kind === 'special' && event.special === 'fish' && event.target !== undefined) {
       this.pendingFishImpacts.set(event.target, causalDelay + this.timing.fishTravelSeconds)
     } else if (event.kind === 'damage') {
@@ -210,7 +230,7 @@ export class PresentationDriver {
     if (handle) this.effects.add(handle)
   }
 
-  private startOperation(destinations: ReadonlyMap<number, number>, animate: (onComplete: () => void) => AnimationHandle | null): void {
+  private startOperation(destinations: ReadonlyMap<number, number>, animate: (onComplete: () => void) => AnimationHandle | null, allowRemoved = false): void {
     let operation: OwnedOperation | null = null
     const handle = animate(() => {
       if (!operation || !operation.active) return
@@ -223,7 +243,7 @@ export class PresentationDriver {
       this.maybePresentTerminal()
     })
     if (!handle) return
-    operation = { handle, destinations, active: true }
+    operation = { handle, destinations, allowRemoved, active: true }
     for (const occupantId of destinations.keys()) this.operations.set(occupantId, operation)
   }
 
@@ -235,10 +255,11 @@ export class PresentationDriver {
     for (const operation of new Set(this.operations.values())) {
       let stale = false
       for (const [occupantId, cell] of operation.destinations) {
-        if (cells.get(occupantId) !== cell) {
-          stale = true
-          break
-        }
+        const actual = cells.get(occupantId)
+        if (actual === cell) continue
+        if (operation.allowRemoved && actual === undefined) continue
+        stale = true
+        break
       }
       if (stale) this.cancelOperation(operation)
     }

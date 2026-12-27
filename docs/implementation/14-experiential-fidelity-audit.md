@@ -200,6 +200,8 @@ Browser visual check: run the game, trigger deterministic Wrapped Candy and spec
 | Fandom Colour Bomb | `docs/research/mechanical-evidence.md` | Same-color conversion, converted-special activation uncertainty | Platform-dependent behavior unresolved |
 | King official Fish help (25385670407709) | `docs/research/mechanical-evidence.md` | Fish formation and activation concept | Target priority and modern combinations not documented |
 | "NEW Striped + Wrapped Candy Combo Animation! - Old vs New Comparison" (EO - King Community, YouTube `4ea9s8DbBqs`, 2023-08-24, 30 fps) and King Community discussion 414875 | `docs/research/mechanical-evidence.md` | Combination pacing calibration: old blast ~2.4 s, new two-phase blast ~3.4 s before popup | Single public recording; not engine timing; no controlled per-frame reference for every combination |
+| "Candy crush saga//Colour bomb and stripped candy combo" (Candy Khiladi, YouTube `yCT_kjS_Tck`, 2022-02-10, 30 fps) | `docs/research/mechanical-evidence.md` | Color Bomb + Striped impact behavior and pacing: lightning burst ~18.8 s, beam/clear waves with visible debris through ~21.8 s, refill ~22.0 s | Community gameplay recording; qualitative impact and approximate durations |
+| "A Sweet Throwback to Level 1" (Candy Crush Saga Official, YouTube `cC3EvwKsFvM`, 2017-06-21, 30 fps) | `docs/research/mechanical-evidence.md` | Normal match flash/glow and particles around matched candies before refill (~12.8–13.2 s) | Official but older 2017 client; not modern exact timing |
 | Current source and tests | `src/domain/**`, `src/presentation/**`, `src/assets/pixi-effects.ts`, `tests/domain/**` | Root cause and regression coverage | Project behavior, not reference parity proof |
 | Chromium visual captures | `docs/evidence/experiential-fidelity/` | Presentation sequence checks | Single seeded scenarios; no reference video overlay |
 
@@ -216,6 +218,8 @@ Browser visual check: run the game, trigger deterministic Wrapped Candy and spec
 | D07 | Continuous multi-cell gravity | Per-cell transport steps restart easing individually | Continuous trajectory across logical steps; no timing dependency in domain | Open P1 |
 | D08 | Audio batch deduplication | Same sound deduplicated per presentation log batch | Distinct causal events should remain audibly distinguishable where appropriate | Open P1; conversion currently intentionally silent |
 | D09 | Unsupported mechanics | Not implemented | Must not be represented as parity | Documented in [unsupported-mechanics-backlog](../research/unsupported-mechanics-backlog.md) |
+| D10 | Normal match crush visibility | Match effects started during the swap and the crushed sprite collapsed over ~0.24 s with an accelerating ease, so the candy appeared to vanish without a readable crush | Reference normal matches flash/glow on matched candies for ~0.3–0.4 s before refill | Corrected: accepted swaps finish first; crush waits for impact delay, winds up, then collapses/spins/fades over 0.08 + 0.32 s; regression tests assert swap delay |
+| D11 | Bomb impact | Color Bomb + Color Bomb rendered no target beams/flashes; bomb target candies lacked a distinct impact reaction | Reference Color Bomb + Striped shows beams striking targeted candies with visible fragments | Corrected: target beams/flashes render for all bomb target sets; bomb damage gets stronger 1.35× crush impact after beam delay; Chromium frames show beams, glowing purple targets, impact sparkles and target removal |
 
 ## Timing analysis
 
@@ -223,7 +227,8 @@ All values are project calibration in `src/presentation/timing.ts`, not measured
 
 | Presentation step | Value | Used by |
 |---|---|---|
-| Move / swap step | 0.16 / 0.18 s | `moveDurationForSteps`, driver movement and swap |
+| Move / swap step | 0.16 / 0.18 s | `moveDurationForSteps`, driver movement and swap; accepted swap delays same-command effects by `swapSeconds` |
+| Crush windup / collapse | 0.08 / 0.32 s | visible candy impact and shrink after swap/beam/blast delay |
 | Cascade stagger / max delay | 0.26 / 1.6 s | multi-event combination wave pacing |
 | Wrapped first blast | 0.30 s | wrapped first phase visual |
 | Wrapped inter-blast anticipation | 0.34 s | second wrapped event and matching damage delay |
@@ -265,12 +270,13 @@ Pre-fix frames were not captured. Before/after evidence for the presentation def
 
 After the final code edits:
 
-- `pnpm test`: 13 files, 153 tests passed.
+- `pnpm test`: 13 files, 155 tests passed.
 - `pnpm typecheck`: passed.
 - `pnpm lint`: passed with zero warnings.
 - `pnpm build`: passed; existing chunk-size advisory only.
 - Chromium visual scenarios above ran with no page errors.
 - Mobile 390x844 Chromium check: `.game-screen` is fixed to the dynamic viewport, `html.game-active` locks page overflow, document scrollHeight equals innerHeight, wheel scroll leaves `scrollY = 0`, and the victory panel fits with `scrollHeight = clientHeight = 367` (no internal scroll).
+- Normal match board-frame capture shows swap completion, matched-candy windup/impact highlight, then collapse/refill. Color Bomb + regular capture shows target beams, glowing purple targets, impact sparkles at impact delay, then removal.
 
 ## Follow-up pass: mobile scroll lock, combo pacing and performance
 
@@ -303,3 +309,26 @@ Fixes:
   - Before: 139 frames over 2.2 s, max frame 183.4 ms, 2 frames >33 ms, 1 long task totaling 202 ms.
   - After: 188 frames over 3.0 s, avg 16.7 ms, p95 16.8 ms, max 33.4 ms, 0 frames >50 ms, 0 long tasks.
 - Striped + wrapped seeded combo after fixes: 0 long tasks, max frame 33.3 ms, no browser errors.
+
+## Follow-up pass: bomb impacts, crushing animation and stronger references
+
+### Additional reference evidence
+
+- **Candy Khiladi, "Candy crush saga//Colour bomb and stripped candy combo"** (`https://www.youtube.com/watch?v=yCT_kjS_Tck`, uploaded 2022-02-10, 30 fps): sampled frames 18.2–22.0 s. Lightning burst begins around 18.8 s; beam/clear waves with visible candy fragments/debris continue through ~21.8 s; refill completes around 22.0 s. Targeted candies visibly react to the beams before disappearing; they do not simply blink out.
+- **Candy Crush Saga Official, "A Sweet Throwback to Level 1"** (`https://www.youtube.com/watch?v=cC3EvwKsFvM`, uploaded 2017-06-21, 30 fps): sampled frames 12.5–13.6 s. A normal match shows a bright glow/flash and particles on matched candies for ~0.3–0.4 s before cleared cells fall/refill. This is an older official client, so it supports qualitative impact visibility rather than modern exact timing.
+- Existing **EO - King Community striped + wrapped old/new comparison** (`4ea9s8DbBqs`) and King Community discussion `414875` remain the calibration basis for the two-phase combo pacing.
+
+### Root causes of the missing crush animation
+
+1. Effects were presented immediately in the same update as an accepted swap, so matched sprites crushed while the swap was still in progress.
+2. The crush scale tween collapsed over only 0.055 + 0.18 s with `back.in`/accelerating easing, leaving the candy visually intact until it almost instantly vanished.
+3. The first attempt to defer crush used `gsap.killTweensOf(container)` inside the same timeline that owned the crush tweens, which could kill the collapse tweens and leave the candy stuck or skip the animation.
+
+### Fixes
+
+- `PresentationDriver` records an accepted-swap base delay (`swapSeconds = 0.18 s`) for all effects emitted in that update, and allows a swap operation to finish when its swapped occupants are removed by the resulting match.
+- `PresentationDriver` tracks activation delays per special anchor and propagates them to child damage: wrapped first-blast damage waits for the blast impact (`wrappedFirstBlastSeconds × 0.4`), bomb damage waits for beam arrival, stripe damage inherits upstream activation delay, and wrapped second-blast damage waits `anticipation + secondBlast × 0.35`.
+- `PixiBoard` crush animation now waits in a separate wait timeline, then starts a new crush timeline that kills prior swap/pulse tweens, resets transforms, winds up scale (0.08 s), then collapses to 0.08 with rotation and alpha fade (0.32 s). Bomb impacts use a 1.35× scale windup; wrapped impacts use 1.22×.
+- Bomb presentation now renders target beams, flashes and rings for every bomb target set, including whole-board Color Bomb + Color Bomb (previously skipped when `targetColor` was absent).
+- Regression tests added for accepted-swap effect delay, wrapped/bomb impact delays and wrapped second-blast impact delay.
+- Browser verification: seeded normal match shows matched candies flashing/pulsing before collapsing/refilling; seeded Color Bomb + regular candy shows lightning beams, glowing purple targets and impact sparkles before target candies crush. Evidence frames: `docs/evidence/experiential-fidelity/crush-impact.png`, `bomb-impact-beams.png`, `bomb-impact-crush.png`.

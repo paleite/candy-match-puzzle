@@ -15,6 +15,8 @@ export type PresentationTiming = Readonly<{
   cascadeStaggerSeconds: number
   cascadeMaxDelaySeconds: number
   damageSeconds: number
+  crushWindupSeconds: number
+  crushCollapseSeconds: number
   specialCreationSeconds: number
   stripeAnticipationSeconds: number
   stripeTravelSeconds: number
@@ -41,6 +43,8 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   cascadeStaggerSeconds: 0.26,
   cascadeMaxDelaySeconds: 1.6,
   damageSeconds: 0.55,
+  crushWindupSeconds: 0.08,
+  crushCollapseSeconds: 0.32,
   specialCreationSeconds: 0.28,
   stripeAnticipationSeconds: 0.1,
   stripeTravelSeconds: 0.48,
