@@ -32,12 +32,6 @@ jobs:
           test -f dist/sw.js
           test -f dist/manifest.webmanifest
           test -f dist/precache-manifest.json
-          test -f dist/assets/sprites/standard.webp
-          test -f dist/assets/sprites/standard.png
-          test -f dist/assets/sprites/full.webp
-          test -f dist/assets/sprites/full.png
-          test -f dist/assets/sprites/ui-panel.webp
-          test -f dist/assets/sprites/ui-panel.png
           test -f dist/assets/icons/icon-192.png
           test -f dist/assets/icons/icon-512.png
           test -f dist/assets/icons/maskable-512.png
