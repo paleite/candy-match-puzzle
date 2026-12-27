@@ -49,7 +49,6 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
 .menu-boosters { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; font-size: 0.78rem; font-weight: 600; flex: none; }
 .menu-boosters span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: #ffffffb0; border: 1px solid #ead4ee; }
 .menu-boosters .booster-icon { width: 18px; height: 18px; }
-.overworld > a { align-self: center; font-size: 0.72rem; flex: none; }
 .overworld > section { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .section-heading { font-family: var(--font-display); font-size: 1.05rem; margin: 0; color: #5a2a66; letter-spacing: -0.01em; flex: none; }
 .map-progress-note { margin: 0; font-size: 0.74rem; font-weight: 600; color: #7d4a86; flex: none; }

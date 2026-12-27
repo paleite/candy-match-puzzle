@@ -175,6 +175,5 @@ export function Overworld() {
         </ol>
       </div>
     </section>
-    <a href="?evidence">Mechanical evidence workbench</a>
   </main>
 }
