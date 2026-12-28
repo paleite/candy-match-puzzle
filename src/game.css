@@ -71,6 +71,13 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
 .map-node-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 0.68rem; font-weight: 600; color: #7d4a86; }
 .map-node-stars .star-rating .sprite { width: 13px; height: 13px; }
 .map-node-best { white-space: nowrap; }
+.debug-levels { flex: none; width: 100%; max-width: 460px; max-height: min(40vh, 280px); margin: 0 auto; padding: 6px 8px; overflow-y: auto; overscroll-behavior: contain; border-radius: 14px; border: 1px solid #d9b8df; background: #ffffffa6; text-align: left; }
+.debug-levels summary { cursor: pointer; font-family: var(--font-display); font-size: 0.86rem; font-weight: 700; color: #5a2a66; letter-spacing: -0.01em; }
+.debug-level-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.debug-level-button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 7px 9px; border-radius: 12px; border: 2px solid #cfa0df; background: linear-gradient(#ffffff, #f8ebff); color: var(--ink); text-align: left; font: inherit; box-shadow: inset 0 2px 0 #ffffff, 0 3px 0 #b98ac9, 0 6px 12px #48234426; }
+.debug-level-button:hover { background: linear-gradient(#ffffff, #fff3ff); transform: translateY(-1px); }
+.debug-level-label { font-family: var(--font-display); font-size: 0.78rem; font-weight: 800; line-height: 1.1; }
+.debug-level-description { font-size: 0.64rem; font-weight: 600; line-height: 1.15; color: #7d4a86; }
 
 /* Level play screen: one viewport, board owns the remaining height. */
 .game-screen { position: fixed; top: 0; left: 0; right: 0; width: min(100%, 560px); height: 100vh; height: 100dvh; max-height: 100dvh; margin: 0 auto; padding: max(clamp(6px, 1.1vh, 12px), env(safe-area-inset-top)) clamp(8px, 2.2vw, 16px) max(clamp(6px, 1.1vh, 12px), env(safe-area-inset-bottom)); overflow: hidden; overscroll-behavior: none; display: flex; flex-direction: column; gap: clamp(4px, 0.8vh, 8px); text-align: center; }

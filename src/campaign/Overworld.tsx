@@ -7,6 +7,7 @@ import type { Game } from '../domain/core'
 import type { AttemptResult } from '../domain/scoring'
 import { GameScreen } from '../GameScreen'
 import { levels } from '../levels/campaign'
+import { createDebugGame, DEBUG_LEVELS, type DebugLevel } from '../levels/debug'
 import type { Level } from '../levels/schema'
 import { JellyButton } from '../ui/JellyButton'
 import { StarRating } from '../ui/StarRating'
@@ -54,6 +55,9 @@ export function Overworld() {
   const progressRef = useRef(progress)
   const [selected, setSelected] = useState<Level | null>(initial.attempt?.level ?? null)
   const [resumeGame, setResumeGame] = useState<Game | null>(initial.attempt?.game ?? null)
+  const [debug, setDebug] = useState<DebugLevel | null>(null)
+  const ignoreWin = useCallback(() => undefined, [])
+  const ignoreBooster = useCallback(() => undefined, [])
 
   useEffect(() => {
     audioManager.playMusic('music-gameplay')
@@ -84,11 +88,19 @@ export function Overworld() {
   const openLevel = (level: Level) => {
     clearAttempt()
     setResumeGame(null)
+    setDebug(null)
     setSelected(level)
+  }
+  const openDebug = (debugLevel: DebugLevel) => {
+    clearAttempt()
+    setResumeGame(null)
+    setSelected(null)
+    setDebug(debugLevel)
   }
   const exitLevel = () => {
     setResumeGame(null)
     setSelected(null)
+    setDebug(null)
   }
 
   let unlockedIndex = 0
@@ -104,6 +116,18 @@ export function Overworld() {
   const progressTrail = trailPath(MAP_POINTS.slice(0, unlockedIndex + 1))
 
   const nextLevel = selected ? levels[levels.findIndex(level => level.id === selected.id) + 1] : undefined
+  if (debug) {
+    return <GameScreen
+      key={debug.id}
+      level={debug.level}
+      boosters={debug.boosters}
+      initialGame={createDebugGame(debug)}
+      restartGame={seed => createDebugGame(debug, seed)}
+      onWin={ignoreWin}
+      onBoosterUsed={ignoreBooster}
+      onExit={exitLevel}
+    />
+  }
   if (selected) {
     return <GameScreen
       key={selected.id}
@@ -175,5 +199,19 @@ export function Overworld() {
         </ol>
       </div>
     </section>
+    <details className="debug-levels">
+      <summary>Debug power-up levels</summary>
+      <div className="debug-level-grid">
+        {DEBUG_LEVELS.map(debugLevel => <JellyButton
+          key={debugLevel.id}
+          className="debug-level-button"
+          onClick={() => openDebug(debugLevel)}
+          aria-label={`${debugLevel.level.title}. ${debugLevel.description}`}
+        >
+          <span className="debug-level-label">{debugLevel.label}</span>
+          <span className="debug-level-description">{debugLevel.description}</span>
+        </JellyButton>)}
+      </div>
+    </details>
   </main>
 }

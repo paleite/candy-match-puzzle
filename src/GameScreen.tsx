@@ -89,7 +89,7 @@ function dialogCopy(action: PendingAction, boosters: BoosterInventory, status: G
   }
 }
 
-export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoosterInventory, onBoosterUsed, initialGame = null, persistAttempt = false }: {
+export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoosterInventory, onBoosterUsed, initialGame = null, persistAttempt = false, restartGame }: {
   level: Level
   onWin: (result: AttemptResult) => void
   onExit: () => void
@@ -98,6 +98,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   onBoosterUsed?: (booster: BoosterId) => void
   initialGame?: Game | null
   persistAttempt?: boolean
+  restartGame?: (seed: number) => Game
 }) {
   const restoredGame = initialGame && initialGame.level.id === level.id && initialGame.status === 'playing' ? initialGame : undefined
   const [snapshot, send] = useMachine(gameMachine, { input: { level, boosters, game: restoredGame } })
@@ -206,7 +207,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
         if (persistAttempt) clearAttempt()
         audioManager.restartMusic('music-gameplay')
         audioManager.playAmbient('ambient-loop')
-        send({ type: 'RESTART', seed: action.seed })
+        send({ type: 'RESTART', seed: action.seed, ...(restartGame ? { game: restartGame(action.seed) } : {}) })
         return
       case 'booster': {
         setTargeting(null)

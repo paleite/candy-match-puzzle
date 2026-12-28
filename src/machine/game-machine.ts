@@ -32,7 +32,7 @@ type Event =
   | { type: 'USE_BOOSTER'; command: BoosterCommand }
   | { type: 'SYNC_BOOSTERS'; boosters: BoosterInventory }
   | { type: 'TICK' }
-  | { type: 'RESTART'; seed: number }
+  | { type: 'RESTART'; seed: number; game?: Game }
 
 function submit(resolution: Resolution, command: SwapCommand): Resolution {
   return advanceResolution(enqueueCommand(resolution, command), resolution.queue.tick, gameplayRules)
@@ -54,7 +54,7 @@ export const gameMachine = setup({ types: { context: {} as Context, events: {} a
   on: {
     RESTART: {
       actions: assign(({ context, event }) => ({
-        resolution: createResolution(createGame(event.seed, context.resolution.game.level)),
+        resolution: createResolution(event.game ?? createGame(event.seed, context.resolution.game.level)),
         selected: null,
         generation: context.generation + 1,
         boosterError: null,
