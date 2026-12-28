@@ -29,7 +29,7 @@ function randomAt(sequence: number, cell: number, salt: number): number {
   return pseudoRandom((sequence + 1) * 374761393 + (cell + 1) * 668265263 + salt * 1274126177)
 }
 
-export function createBoardEffect(event: PresentationEffectEvent, geometry: EffectGeometry, onUpdate: () => void, onComplete: () => void, effectDelay = 0, onConvert?: (event: Extract<PresentationEffectEvent, { kind: 'conversion' }>) => void): BoardEffectPlayback {
+export function createBoardEffect(event: PresentationEffectEvent, geometry: EffectGeometry, onUpdate: () => void, onComplete: () => void, effectDelay = 0): BoardEffectPlayback {
   const container = new Container()
   const fallback = new Graphics()
   container.addChild(fallback)
@@ -171,9 +171,8 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
   } else if (event.kind === 'conversion') {
     const { x, y } = center(event.anchor)
     const conversionDuration = timing.bombConversionSeconds
-    // The resident candy sprite permanently becomes the converted special in PixiBoard;
-    // this effect only supplies the conversion bubble/star flash around that visible transformation.
-    timeline.call(() => onConvert?.(event), undefined, 0)
+    // PixiBoard repaints the resident candy sprite as soon as the conversion event is
+    // presented; this effect only supplies the conversion bubble/star flash around it.
     addBubble(x, y, cellExtent * 0.92, 0xfff0b0, 0, conversionDuration * 0.55, 0.02, conversionDuration * 0.6, 0.85)
     addStar(x, y, 74, 0, 0, conversionDuration * 1.3, 0xffe27a)
     addStar(x, y, 44, 0.01, Math.PI / 4, conversionDuration * 1.1, 0xffffff)

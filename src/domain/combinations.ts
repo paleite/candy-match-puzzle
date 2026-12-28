@@ -39,9 +39,16 @@ export function planCombination(game: Game, source: number, destination: number)
   } else if (left.special === 'bomb' || right.special === 'bomb') {
     const partner = left.special === 'bomb' ? right : left
     const special = partner.special!
+    let stripeConversions = 0
     for (const occupant of game.board) {
       if (!occupant || isTemporaryWrapped(occupant) || occupant.licorice || occupant.special === 'bomb' || occupant.color !== partner.color || occupant.id === left.id || occupant.id === right.id) continue
-      conversions.push({ occupantId: occupant.id, special: isStripe(special) ? (conversions.length % 2 ? 'vertical' : 'horizontal') : special })
+      // Flash Color Bomb + Striped keeps existing line/column specials at their
+      // original orientation and only alternates newly created temporary stripes.
+      if (isStripe(special) && (occupant.special === 'horizontal' || occupant.special === 'vertical')) {
+        conversions.push({ occupantId: occupant.id, special: occupant.special })
+        continue
+      }
+      conversions.push({ occupantId: occupant.id, special: isStripe(special) ? (stripeConversions++ % 2 ? 'vertical' : 'horizontal') : special })
     }
   } else if (left.special === 'fish' || right.special === 'fish') {
     const partner = left.special === 'fish' ? right.special : left.special

@@ -69,7 +69,6 @@ export function PixiBoard(props: Props) {
     const heldAnimations = new Set<gsap.core.Timeline>()
     const heldMoveIds = new Set<number>()
     const fishImpacts = new Map<number, FishImpact>()
-    const pendingConversions = new Set<number>()
     const lifecycle = { disposed: false }
     const motionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
     let reducedMotion = motionQuery?.matches ?? false
@@ -364,7 +363,6 @@ export function PixiBoard(props: Props) {
       crushBlocks.clear()
       releaseCrushHold()
       fishImpacts.clear()
-      pendingConversions.clear()
       killHintPulse()
       for (const index of hintCells) cellArts[index]?.setHintPulse(0.7)
       render()
@@ -600,8 +598,7 @@ export function PixiBoard(props: Props) {
           if (!candy) return
           const { x, y } = center(index)
           const existing = sprites.get(candy.id)
-          const conversionPending = pendingConversions.has(candy.id) && existing !== undefined
-          const nextKey = conversionPending ? existing.appearanceKey : appearanceKey(candy)
+          const nextKey = appearanceKey(candy)
           const creationDelay = pendingCreationDelays.get(candy.id)
           if (creationDelay !== undefined) pendingCreationDelays.delete(candy.id)
           let sprite = existing
@@ -619,11 +616,9 @@ export function PixiBoard(props: Props) {
             else if (!initialLoad && !snapshot.moving.has(candy.id)) spawnPop(sprite, candy.special !== undefined || isTemporaryWrapped(candy))
           } else {
             const container = sprite.art.container
-            const upgraded = !conversionPending && !initialLoad && nextKey !== sprite.appearanceKey && (candy.special !== undefined || isTemporaryWrapped(candy)) && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
-            if (!conversionPending) {
-              sprite.art.sync(candy)
-              sprite.appearanceKey = nextKey
-            }
+            const upgraded = !initialLoad && nextKey !== sprite.appearanceKey && (candy.special !== undefined || isTemporaryWrapped(candy)) && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
+            sprite.art.sync(candy)
+            sprite.appearanceKey = nextKey
             if (upgraded) {
               if (crushBlocks.size > 0 && !sprite.held) {
                 sprite.held = true
@@ -781,22 +776,25 @@ export function PixiBoard(props: Props) {
           for (const [id, cell] of spriteCells) if (cell === event.target && sprites.has(id)) { occupantId = id; break }
           fishImpacts.set(event.target, { delay: effectDelay + FISH_TRAVEL_DURATION, occupantId })
         }
-        if (event.kind === 'conversion' && effectDelay > 0) pendingConversions.add(event.occupantId)
-        let cleanup = () => {}
-        const convertOccupant = (conversion: Extract<PresentationEffectEvent, { kind: 'conversion' }>): void => {
-          pendingConversions.delete(conversion.occupantId)
-          const sprite = crushSprites.get(conversion.occupantId) ?? sprites.get(conversion.occupantId)
-          if (!sprite) return
-          const container = sprite.art.container
-          cancelSpawn(sprite)
-          sprite.appearanceKey = appearanceKey({ color: conversion.color, special: conversion.special })
-          sprite.art.sync({ color: conversion.color, special: conversion.special })
-          if (sprite.held || !container.parent) return
-          resetTransform(sprite.art)
-          container.visible = true
-          spawnPop(sprite, true)
-          scheduleRender()
+        if (event.kind === 'conversion') {
+          // Repaint on event presentation (swap start), not on a delayed GSAP callback:
+          // Flash swaps Color Bomb targets into visible temporary stripes immediately,
+          // before the lightning/activation wave can obscure them.
+          const sprite = crushSprites.get(event.occupantId) ?? sprites.get(event.occupantId)
+          if (sprite) {
+            const container = sprite.art.container
+            cancelSpawn(sprite)
+            sprite.appearanceKey = appearanceKey({ color: event.color, special: event.special })
+            sprite.art.sync({ color: event.color, special: event.special })
+            if (!sprite.held && container.parent) {
+              resetTransform(sprite.art)
+              container.visible = true
+              spawnPop(sprite, true)
+              scheduleRender()
+            }
+          }
         }
+        let cleanup = () => {}
         const cellColor = new Map<number, number>()
         for (const [id, cell] of spriteCells) {
           const sprite = sprites.get(id) ?? crushSprites.get(id)
@@ -804,10 +802,9 @@ export function PixiBoard(props: Props) {
           const hex = crushColors[sprite.appearanceKey.split(':')[0] ?? '']
           if (hex !== undefined) cellColor.set(cell, hex)
         }
-        const playback = createBoardEffect(event, { extent, gridSize: size, center, colorAt: cell => cellColor.get(cell) }, scheduleRender, () => { cleanup(); onComplete() }, effectDelay, convertOccupant)
+        const playback = createBoardEffect(event, { extent, gridSize: size, center, colorAt: cell => cellColor.get(cell) }, scheduleRender, () => { cleanup(); onComplete() }, effectDelay)
         cleanup = () => {
           if (event.kind === 'creation') pendingCreationDelays.delete(event.occupantId)
-          if (event.kind === 'conversion') pendingConversions.delete(event.occupantId)
           effectLayers.delete(playback.container)
           playback.container.destroy({ children: true })
           scheduleRender()
@@ -923,7 +920,6 @@ export function PixiBoard(props: Props) {
       spriteCells.clear()
       pendingCreationDelays.clear()
       fishImpacts.clear()
-      pendingConversions.clear()
       if (initialized) app.destroy(true, { children: true })
       else { backdrop.destroy(); for (const art of cellArts) art.destroy() }
     }
