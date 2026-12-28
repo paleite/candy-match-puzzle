@@ -32,7 +32,6 @@ export type PresentationTiming = Readonly<{
   bombAnticipationSeconds: number
   bombBeamSeconds: number
   bombConversionSeconds: number
-  bombConversionStaggerSeconds: number
   convertedActivationStaggerSeconds: number
   fishTravelSeconds: number
   blockerDamageSeconds: number
@@ -62,7 +61,6 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   bombAnticipationSeconds: 0.06,
   bombBeamSeconds: 0.34,
   bombConversionSeconds: 0.28,
-  bombConversionStaggerSeconds: 0.05,
   convertedActivationStaggerSeconds: 0.16,
   fishTravelSeconds: 0.62,
   blockerDamageSeconds: 0.28,

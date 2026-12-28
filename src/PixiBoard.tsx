@@ -54,6 +54,7 @@ export function PixiBoard(props: Props) {
     const backdrop = new BoardBackdrop(extent)
     const cellArts = Array.from({ length: size * size }, (_, index) => new CellLayerArt(index % size * cellSize, Math.floor(index / size) * cellSize, cellSize))
     const sprites = new Map<number, SpriteEntry>()
+    const crushSprites = new Map<number, SpriteEntry>()
     const spriteCells = new Map<number, number>()
     const effectLayers = new Set<Container>()
     const crushEntries = new Set<CrushEntry>()
@@ -247,6 +248,7 @@ export function PixiBoard(props: Props) {
         if (entry.block) crushBlocks.delete(entry.block)
         crushEntries.delete(entry)
       }
+      crushSprites.clear()
       crushBlocks.clear()
       releaseCrushHold()
       fishImpacts.clear()
@@ -321,6 +323,7 @@ export function PixiBoard(props: Props) {
           onUpdate: scheduleRender,
           onComplete: () => {
             crushEntries.delete(entry)
+            if (crushSprites.get(occupantId) === sprite) crushSprites.delete(occupantId)
             container.destroy({ children: true })
             crushBlocks.delete(block)
             if (!lifecycle.disposed) {
@@ -349,6 +352,7 @@ export function PixiBoard(props: Props) {
       if (!sprite) return
       sprites.delete(occupantId)
       spriteCells.delete(occupantId)
+      crushSprites.set(occupantId, sprite)
       const container = sprite.art.container
       const block = Symbol()
       const creationPending = sprite.creationPending === true
@@ -584,7 +588,20 @@ export function PixiBoard(props: Props) {
           fishImpacts.set(event.target, { delay: effectDelay + FISH_TRAVEL_DURATION, occupantId })
         }
         let cleanup = () => {}
-        const playback = createBoardEffect(event, { extent, gridSize: size, center }, scheduleRender, () => { cleanup(); onComplete() }, effectDelay)
+        const convertOccupant = (conversion: Extract<PresentationEffectEvent, { kind: 'conversion' }>): void => {
+          const sprite = crushSprites.get(conversion.occupantId) ?? sprites.get(conversion.occupantId)
+          if (!sprite) return
+          const container = sprite.art.container
+          cancelSpawn(sprite)
+          sprite.appearanceKey = `${conversion.color}:${conversion.special}:false:false`
+          sprite.art.sync({ color: conversion.color, special: conversion.special })
+          if (sprite.held || !container.parent) return
+          resetTransform(sprite.art)
+          container.visible = true
+          spawnPop(sprite, true)
+          scheduleRender()
+        }
+        const playback = createBoardEffect(event, { extent, gridSize: size, center }, scheduleRender, () => { cleanup(); onComplete() }, effectDelay, convertOccupant)
         cleanup = () => {
           if (event.kind === 'creation') pendingCreationDelays.delete(event.occupantId)
           effectLayers.delete(playback.container)
@@ -695,6 +712,7 @@ export function PixiBoard(props: Props) {
       for (const queued of pendingHiddenCrushes.splice(0)) queued.container.destroy({ children: true })
       for (const entry of crushEntries) { entry.timeline.kill(); entry.container.destroy({ children: true }) }
       crushEntries.clear()
+      crushSprites.clear()
       crushBlocks.clear()
       for (const sprite of sprites.values()) { cancelSpawn(sprite); cancelReveal(sprite); sprite.art.destroy() }
       sprites.clear()

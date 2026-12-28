@@ -29,7 +29,7 @@ function randomAt(sequence: number, cell: number, salt: number): number {
   return pseudoRandom((sequence + 1) * 374761393 + (cell + 1) * 668265263 + salt * 1274126177)
 }
 
-export function createBoardEffect(event: PresentationEffectEvent, geometry: EffectGeometry, onUpdate: () => void, onComplete: () => void, effectDelay = 0): BoardEffectPlayback {
+export function createBoardEffect(event: PresentationEffectEvent, geometry: EffectGeometry, onUpdate: () => void, onComplete: () => void, effectDelay = 0, onConvert?: (event: Extract<PresentationEffectEvent, { kind: 'conversion' }>) => void): BoardEffectPlayback {
   const container = new Container()
   const fallback = new Graphics()
   container.addChild(fallback)
@@ -118,20 +118,17 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
     })
   } else if (event.kind === 'conversion') {
     const { x, y } = center(event.anchor)
-    const artId = (event.special === 'bomb' ? 'candy-color-bomb' : `candy-${event.color}-${event.special}`) as ImageId
     const conversionDuration = timing.bombConversionSeconds
-    const sprite = addSprite(artId, x, y, 58, 58, 1)
-    if (sprite) {
-      sprite.sprite.scale.set(sprite.baseScaleX * 0.35, sprite.baseScaleY * 0.35)
-      timeline.to(sprite.sprite.scale, { x: sprite.baseScaleX * 1.15, y: sprite.baseScaleY * 1.15, duration: conversionDuration * 0.66, ease: 'back.out(2)' }, 0)
-      timeline.to(sprite.sprite.scale, { x: sprite.baseScaleX, y: sprite.baseScaleY, duration: conversionDuration * 0.34, ease: 'sine.inOut' }, conversionDuration * 0.66)
-    }
+    // The resident candy sprite permanently becomes the converted special in PixiBoard;
+    // this effect only supplies the conversion flash/ring around that visible transformation.
+    timeline.call(() => onConvert?.(event), undefined, 0)
     const ring = addSprite('effect-shockwave', x, y, 70, 70, 0.75)
     if (ring) {
       ring.sprite.scale.set(ring.baseScaleX * 0.3, ring.baseScaleY * 0.3)
       timeline.to(ring.sprite.scale, { x: ring.baseScaleX * 1.25, y: ring.baseScaleY * 1.25, duration: conversionDuration * 0.88, ease: 'power2.out' }, 0)
       timeline.to(ring.sprite, { alpha: 0, duration: conversionDuration * 0.88, ease: 'power1.out' }, conversionDuration * 0.1)
-    } else if (!sprite) {
+      addCellFlash(x, y, 54, 0, COLOR_HEX[event.color], conversionDuration * 0.6)
+    } else {
       fallback.circle(x, y, 28).fill({ color: 0xffdc70, alpha: 0.55 })
       timeline.to(fallback, { alpha: 0, duration: conversionDuration * 0.88, ease: 'power1.out' }, 0)
     }

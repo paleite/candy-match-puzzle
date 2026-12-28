@@ -239,8 +239,8 @@ All values are project calibration in `src/presentation/timing.ts`, not measured
 | Wrapped inter-blast anticipation | 0.34 s | second wrapped event and matching damage delay |
 | Wrapped second blast | 0.38 s | wrapped second phase visual |
 | Stripe anticipation / full-line travel | 0.10 s / 0.48 s | stripe event beams; distance-staggered downstream delay |
-| Bomb anticipation / beam | 0.06 s / 0.34 s | Color Bomb beams; conversion starts after beam arrival |
-| Color Bomb conversion / stagger | 0.28 s / 0.05 s | converted-special morph interval and row-major morph stagger |
+| Bomb anticipation / beam | 0.06 s / 0.34 s | Color Bomb beams; target sprites convert at swap completion and converted activation waits for beam + conversion timing |
+| Color Bomb conversion | 0.28 s | converted-special flash/ring interval; resident sprite becomes and stays transformed special art |
 | Converted activation stagger | 0.16 s | row-major converted-special activation pacing |
 | Fish travel | 0.62 s | target impact and crush delay |
 | Special creation (stripe/wrapped/fish) / Color Bomb creation | 0.42 / 0.62 s | anchored creation burst; reveal starts with swap/match clear (reference ~0.17–0.20 s after swap motion) and burst completion gates activation |
@@ -395,11 +395,29 @@ Match resolution placed a new special at its anchor but emitted no presentation 
 
 1. **Creation reveal timing:** `PresentationDriver` now uses the swap/match-clear delay (`updateBaseDelay`) for `creation` instead of adding `crushWindupSeconds + crushCollapseSeconds`. Reference reveal is ~0.17–0.20 s after swap motion; fixed app capture shows Color Bomb first visible/burst around 0.22 s after swap motion (previously ~0.59 s). Creation bursts still overlap the crush and refill remains held until crush completion.
 2. **No stacked cascade stagger on causal combo events:** `PixiBoard.showEffect` previously used `max(cascadeDelay, causalDelay)` with an in-update cascade cursor of 0.26 s per event. Color Bomb + Striped emits one bomb event plus many conversion/special/damage events in one update, so the cursor capped at 1.6 s and delayed all conversions/early activations into a late cluster (app capture showed first major conversion/activation motion only at ~1.7 s). Now explicit `causalDelay > 0` wins without stacking; generic stagger still orders simultaneous causeless events (e.g. independent match damage), and `cascadeStaggerSeconds = 0.26 s` remains inside the observed ~0.17–0.30 s chain cadence.
-3. **Bomb combination base delay:** Color Bomb conversion/activation/damage causal delays now include `updateBaseDelay`, so the bomb beam starts at swap completion and conversions/activations follow beam + conversion delays instead of starting before the beam completes.
+3. **Bomb combination base delay:** Color Bomb conversion/activation/damage causal delays now include `updateBaseDelay`; follow-up pass 6 then moved conversions to swap completion after frame-by-frame inspection showed targets already striped before the lightning burst.
 
 ### Verification and remaining gaps
 
-- 60 fps CDP captures after fixes: Color Bomb creation reveal ~0.22 s after swap motion, settled ~0.9–1.0 s; striped creation reveal before activation and activation ~0.42 s after reveal; Color Bomb + Striped combo starts target flashes/beams immediately after swap, conversions follow beam completion, activations proceed in 0.16 s waves without the 1.6 s dead prefix; Striped + Wrapped clear begins around 0.5 s after swap and refills/settles by ~1.5–2.0 s.
+- 60 fps CDP captures after fixes: Color Bomb creation reveal ~0.22 s after swap motion, settled ~0.9–1.0 s; striped creation reveal before activation and activation ~0.42 s after reveal; Color Bomb + Striped combo starts conversions and target flashes/beams at swap completion, activations proceed in 0.16 s waves without the 1.6 s dead prefix; Striped + Wrapped clear begins around 0.5 s after swap and refills/settles by ~1.5–2.0 s.
 - `pnpm test` 13 files / 157 tests passed after updating the creation-delay assertion; `pnpm typecheck` and `pnpm lint` passed.
 - Unresolved difference: reference Striped + Wrapped new animation is a two-phase super-candy variant (~3.4 s); current project clears the 3-row/3-column footprints in one wave with generic cell effects and no dedicated super-candy visual. The old ~2.4 s beam presentation is also not recreated. This remains documented rather than asserted parity.
 - Converted Color Bomb + Striped wave count depends on the number of target-color candies; timing per wave is calibrated, absolute duration scales with board color count.
+
+## Follow-up pass 6: persistent Color Bomb conversion sprites
+
+### Reference finding
+
+Frame-by-frame inspection of `ref-cb-stripe.mp4` (30 fps): at 18.600 s target green candies are plain; by 18.700 s (one frame before the 18.733 s lightning burst) every target green candy has visibly become an alternating horizontal/vertical striped sprite. Those transformed sprites remain visible until their activation waves and explosions. The earlier app implementation instead rendered a transient conversion overlay sprite on the effect layer for `bombConversionSeconds` (0.28 s) while the resident candy sprite stayed its original color and was scheduled in the crush layer; later conversions reverted to the plain candy before exploding, and conversion did not start until after the bomb beam.
+
+### Fix
+
+- `src/PixiBoard.tsx`: conversion events now call `OccupantArt.sync` on the resident sprite (tracked through `crushSprites` while awaiting impact), update its appearance key to the converted special, spawn-pop it, and keep that converted art through the delayed crush. The resident sprite no longer relies on a disappearing effect-layer overlay.
+- `src/assets/pixi-effects.ts`: the conversion effect now only renders the ring/flash and invokes the resident-sprite conversion callback at effect start.
+- `src/presentation/driver.ts`: Color Bomb conversion delays start at `updateBaseDelay` (swap completion), matching reference frames where all targets are striped before lightning; converted activations still wait for the beam + conversion interval and remain row-major staggered. Removed the now-unused `bombConversionStaggerSeconds` calibration.
+- `tests/domain/presentation-sequencing.test.ts`: updated expectations so conversions start at swap completion while converted activations retain beam + conversion + 0.16 s row-major delays.
+
+### Verification
+
+- 60 fps Chromium capture (`/tmp/fps4-bomb-stripe`, seeded Color Bomb + horizontal red stripe swap): all target red candies are converted to horizontal/vertical striped sprites by ~407–507 ms (at swap completion), before the bomb burst is visually dominant, and they remain striped through beams/activations until cleared; no reversion to plain red before explosion.
+- Final checks after this pass: `pnpm test` 13 files / 157 tests passed, `pnpm typecheck` passed, `pnpm lint` passed, `pnpm build` passed.

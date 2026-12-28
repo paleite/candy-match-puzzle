@@ -217,7 +217,10 @@ export class PresentationDriver {
         }, -1)
         : order
       if (event.kind === 'conversion') {
-        causalDelay = Math.max(causalDelay, this.updateBaseDelay + beamDelay + Math.max(0, damageOrder) * this.timing.bombConversionStaggerSeconds)
+        // Reference Color Bomb + Striped frames show target-color candies already transformed into
+        // striped sprites at 18.700 s, before the 18.733 s lightning burst. Start all conversions at
+        // swap completion; converted activations still wait for beam + conversion timing below.
+        causalDelay = Math.max(causalDelay, this.updateBaseDelay)
       } else {
         const conversionDelay = this.updateHasBombConversion
           ? this.timing.bombConversionSeconds + Math.max(0, damageOrder) * this.timing.convertedActivationStaggerSeconds

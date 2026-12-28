@@ -102,7 +102,7 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     expect(firstActivation).toBeGreaterThan(firstConversion)
   })
 
-  it('staggers converted special conversion and activation in row-major order', () => {
+  it('converts Color Bomb targets at swap and staggers converted activation in row-major order', () => {
     const fixture = createFixture({ layout: boardLayout({ '0,0': 'P', '0,1': 'P', '6,6': 'P' }) })
     const bombAnchor = fixture.index(6, 6)
     const cause = { special: 'bomb' as const, anchor: bombAnchor }
@@ -131,14 +131,14 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
     const beamDelay = PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds
     expect(delays[0]).toBe(0)
-    expect(delays[1]).toBeCloseTo(beamDelay)
-    expect(delays[2]).toBeCloseTo(beamDelay + PRESENTATION_TIMING.bombConversionStaggerSeconds)
+    expect(delays[1]).toBe(0)
+    expect(delays[2]).toBe(0)
     expect(delays[3]).toBeCloseTo(beamDelay + PRESENTATION_TIMING.bombConversionSeconds)
     expect(delays[4]).toBeCloseTo(beamDelay + PRESENTATION_TIMING.bombConversionSeconds + PRESENTATION_TIMING.convertedActivationStaggerSeconds)
     driver.dispose()
   })
 
-  it('nests Color Bomb conversion delay before converted activation and damage', () => {
+  it('keeps converted activation and damage after conversion completion timing', () => {
     const fixture = createFixture({ layout: boardLayout({ '0,0': 'P:b', '0,1': 'P:h', '3,3': 'P' }) })
     const source = { special: 'bomb' as const, anchor: fixture.index(0, 0) }
     const log = appendPresentation(emptyPresentationLog(), 0, [
@@ -164,7 +164,7 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     const beamDelay = PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds
     expect(shown).toEqual([
       0,
-      beamDelay,
+      0,
       beamDelay + PRESENTATION_TIMING.bombConversionSeconds,
       beamDelay + PRESENTATION_TIMING.bombConversionSeconds,
     ])
