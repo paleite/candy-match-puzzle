@@ -76,8 +76,27 @@ describe('[characterization] P1 special candy combinations: all 15 pairs in both
         if ((left === 'fish' || right === 'fish') && left !== 'bomb' && right !== 'bomb') {
           expect(accepted.presentation.events.filter(event => event.kind === 'special' && event.special === 'fish')).toHaveLength(3)
         }
+        const fishWrappedPair = (left === 'fish' && right === 'wrapped') || (right === 'fish' && left === 'wrapped')
+        if (fishWrappedPair) {
+          const conversions = accepted.presentation.events.filter(event => event.kind === 'conversion' && event.special === 'wrapped')
+          expect(conversions).toHaveLength(3)
+          for (const conversion of conversions) {
+            if (conversion.kind !== 'conversion') continue
+            expect(accepted.presentation.events.some(event => event.kind === 'special' && event.special === 'wrapped' && event.anchor === conversion.anchor && event.sequence > conversion.sequence)).toBe(true)
+          }
+        }
         if (left === 'bomb' && right === 'bomb') {
           expect(accepted.game.board.every(occupant => occupant === null)).toBe(true)
+        }
+        const wrappedStripePair = (left === 'wrapped' && (right === 'horizontal' || right === 'vertical')) || (right === 'wrapped' && (left === 'horizontal' || left === 'vertical'))
+        if (wrappedStripePair) {
+          const combo = accepted.presentation.events.find(event => event.kind === 'combo')
+          expect(combo?.kind === 'combo' ? combo.combo : null).toBe('wrapped-stripe')
+          const lineEvents = accepted.presentation.events.filter(event => event.kind === 'damage' && event.cause && (event.cause.special === 'horizontal' || event.cause.special === 'vertical'))
+          expect(lineEvents).toHaveLength(6)
+          if (combo?.kind === 'combo') {
+            expect(lineEvents.slice(0, 3).every(event => event.kind === 'damage' && event.cause?.special === combo.stripe)).toBe(true)
+          }
         }
       })
     }

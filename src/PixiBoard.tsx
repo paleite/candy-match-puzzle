@@ -64,6 +64,7 @@ export function PixiBoard(props: Props) {
     const heldAnimations = new Set<gsap.core.Timeline>()
     const heldMoveIds = new Set<number>()
     const fishImpacts = new Map<number, FishImpact>()
+    const pendingConversions = new Set<number>()
     const lifecycle = { disposed: false }
     const motionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
     let reducedMotion = motionQuery?.matches ?? false
@@ -252,6 +253,7 @@ export function PixiBoard(props: Props) {
       crushBlocks.clear()
       releaseCrushHold()
       fishImpacts.clear()
+      pendingConversions.clear()
       killHintPulse()
       for (const index of hintCells) cellArts[index]?.setHintPulse(0.7)
       render()
@@ -432,10 +434,12 @@ export function PixiBoard(props: Props) {
         snapshot.game.board.forEach((candy, index) => {
           if (!candy) return
           const { x, y } = center(index)
-          const nextKey = `${candy.color}:${candy.special ?? ''}:${candy.licorice ?? false}:${candy.armed ?? false}`
+          const existing = sprites.get(candy.id)
+          const conversionPending = pendingConversions.has(candy.id) && existing !== undefined
+          const nextKey = conversionPending ? existing.appearanceKey : `${candy.color}:${candy.special ?? ''}:${candy.licorice ?? false}:${candy.armed ?? false}`
           const creationDelay = pendingCreationDelays.get(candy.id)
           if (creationDelay !== undefined) pendingCreationDelays.delete(candy.id)
-          let sprite = sprites.get(candy.id)
+          let sprite = existing
           if (!sprite) {
             const art = new OccupantArt()
             art.container.position.set(x, snapshot.moving.has(candy.id) ? y - cellSize : y)
@@ -450,9 +454,11 @@ export function PixiBoard(props: Props) {
             else if (!initialLoad && !snapshot.moving.has(candy.id)) spawnPop(sprite, candy.special !== undefined || candy.armed === true)
           } else {
             const container = sprite.art.container
-            const upgraded = !initialLoad && nextKey !== sprite.appearanceKey && (candy.special !== undefined || candy.armed === true) && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
-            sprite.art.sync(candy)
-            sprite.appearanceKey = nextKey
+            const upgraded = !conversionPending && !initialLoad && nextKey !== sprite.appearanceKey && (candy.special !== undefined || candy.armed === true) && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
+            if (!conversionPending) {
+              sprite.art.sync(candy)
+              sprite.appearanceKey = nextKey
+            }
             if (upgraded) {
               if (crushBlocks.size > 0 && !sprite.held) {
                 sprite.held = true
@@ -562,7 +568,7 @@ export function PixiBoard(props: Props) {
         if (!isCreation) cascadeCursor++
         // Explicit causal delays already encode combo/conversion order; do not stack the generic
         // in-update cascade stagger on top of them (it delayed Color Bomb conversions/activations).
-        let effectDelay = causalDelay > 0 ? causalDelay : cascadeDelay
+        let effectDelay = causalDelay > 0 || event.kind === 'combo' ? causalDelay : cascadeDelay
         if (event.kind === 'creation') pendingCreationDelays.set(event.occupantId, effectDelay)
         if (event.kind === 'damage') {
           for (const cell of event.cells) {
@@ -575,7 +581,7 @@ export function PixiBoard(props: Props) {
           for (const occupantId of event.removedIds) {
             const cell = spriteCells.get(occupantId)
             const stripeOffset = cause && cell !== undefined ? stripeImpactSeconds(cause.anchor, cell, cause.special, size) : 0
-            const baseDelay = Math.max(cascadeDelay, causalDelay) + stripeOffset
+            const baseDelay = effectDelay + stripeOffset
             const impact = cell === undefined ? undefined : fishImpacts.get(cell)
             const crushDelay = impact && (impact.occupantId === null || impact.occupantId === occupantId) ? Math.max(baseDelay, impact.delay) : baseDelay
             const impactScale = event.cause?.special === 'bomb' ? 1.35 : event.cause?.special === 'wrapped' ? 1.22 : 1.12
@@ -587,8 +593,10 @@ export function PixiBoard(props: Props) {
           for (const [id, cell] of spriteCells) if (cell === event.target && sprites.has(id)) { occupantId = id; break }
           fishImpacts.set(event.target, { delay: effectDelay + FISH_TRAVEL_DURATION, occupantId })
         }
+        if (event.kind === 'conversion' && effectDelay > 0) pendingConversions.add(event.occupantId)
         let cleanup = () => {}
         const convertOccupant = (conversion: Extract<PresentationEffectEvent, { kind: 'conversion' }>): void => {
+          pendingConversions.delete(conversion.occupantId)
           const sprite = crushSprites.get(conversion.occupantId) ?? sprites.get(conversion.occupantId)
           if (!sprite) return
           const container = sprite.art.container
@@ -604,6 +612,7 @@ export function PixiBoard(props: Props) {
         const playback = createBoardEffect(event, { extent, gridSize: size, center }, scheduleRender, () => { cleanup(); onComplete() }, effectDelay, convertOccupant)
         cleanup = () => {
           if (event.kind === 'creation') pendingCreationDelays.delete(event.occupantId)
+          if (event.kind === 'conversion') pendingConversions.delete(event.occupantId)
           effectLayers.delete(playback.container)
           playback.container.destroy({ children: true })
           scheduleRender()
@@ -719,6 +728,7 @@ export function PixiBoard(props: Props) {
       spriteCells.clear()
       pendingCreationDelays.clear()
       fishImpacts.clear()
+      pendingConversions.clear()
       if (initialized) app.destroy(true, { children: true })
       else { backdrop.destroy(); for (const art of cellArts) art.destroy() }
     }

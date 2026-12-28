@@ -30,6 +30,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   const firstWrappedEvents: DamagePresentationEvent[] = []
   const conversionEvents: DamagePresentationEvent[] = []
   let bombEvent: DamagePresentationEvent | undefined
+  let wrappedStripeEvent: DamagePresentationEvent | undefined
   if (first !== second && left.special && right.special) {
     const plan = planCombination(game, first, second)
     const suppressed = new Set([left.id, right.id])
@@ -54,11 +55,27 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     }
     const conversionSource = bombIndex === undefined ? undefined : { special: 'bomb' as const, anchor: bombIndex }
     const retainedCells = new Set(game.board.flatMap((occupant, index) => occupant && (retained.has(occupant.id) || conversions.has(occupant.id)) ? [index] : []))
-    for (const cells of plan.footprints) {
+    const wrappedStripe = plan.wrappedStripe
+    const wrappedCauses = wrappedStripe?.causes
+    if (wrappedStripe) {
+      wrappedStripeEvent = {
+        kind: 'combo',
+        combo: 'wrapped-stripe',
+        anchor: wrappedStripe.anchor,
+        color: wrappedStripe.color,
+        stripeColor: wrappedStripe.stripeColor,
+        stripe: wrappedStripe.stripe,
+        rows: wrappedStripe.rows,
+        columns: wrappedStripe.columns,
+      }
+    }
+    for (let footprintIndex = 0; footprintIndex < plan.footprints.length; footprintIndex++) {
+      const cells = plan.footprints[footprintIndex]!
+      const lineCause = wrappedCauses?.[footprintIndex]
       effects.push({
         cells: cells.filter(index => !retainedCells.has(index)),
         suppressActivation: suppressed,
-        ...(conversionSource ? { source: conversionSource } : {}),
+        ...(lineCause ? { source: { special: lineCause.orientation, anchor: lineCause.anchor } } : conversionSource ? { source: conversionSource } : {}),
       })
     }
     for (const conversion of plan.conversions) {
@@ -109,7 +126,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   const moving = new Set([...stored.moving].filter(id => !damage.removedIds.has(id)))
   const settling = new Set([...stored.settling].filter(id => !damage.removedIds.has(id)))
   const owned = addPendingOwner(stored.matchContext, preferredOccupantIds, state.activeCauses)
-  const presented = emitPresentation({ ...stored, matchContext: owned.context, moving, settling }, ...(bombEvent ? [bombEvent] : []), ...firstWrappedEvents, ...conversionEvents, ...damage.presentation)
+  const presented = emitPresentation({ ...stored, matchContext: owned.context, moving, settling }, ...(bombEvent ? [bombEvent] : []), ...(wrappedStripeEvent ? [wrappedStripeEvent] : []), ...firstWrappedEvents, ...conversionEvents, ...damage.presentation)
   let next: Resolution = scheduleMatchWakeup(presented, presented.queue.tick)
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
   for (const effect of [...delayed, ...damage.delayed]) if (!damage.removedIds.has(effect.occupantId)) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, started.wave.id)

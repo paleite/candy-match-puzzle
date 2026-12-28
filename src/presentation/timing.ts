@@ -2,10 +2,13 @@
  * Central presentation timing in seconds.
  *
  * These are project calibration values, not exact measured Candy Crush
- * timings. Logical resolution never waits for these durations. Combination
+ * timings. Logical resolution never waits for these durations. Wrapped + Striped
  * pacing is calibrated from frame observations of the public King Community
- * striped + wrapped comparison video (video id 4ea9s8DbBqs): the old blast
- * spans about 2.4 s and the newer two-phase blast about 3.4 s before popup.
+ * striped + wrapped comparison video (video id 4ea9s8DbBqs, 2023 test) plus
+ * older/newer clips: the specials merge into a giant candy, then three line
+ * blasts clear three rows and three columns once. The current/reverted classic
+ * behavior runs the two orientations sequentially; the 2023 test ran them
+ * simultaneously and was later reverted after player feedback.
  * 60 fps reference creation frames (B-47Lh8ylvs) show the special appearing
  * ~0.17-0.20 s after swap motion with its burst overlapping the match clear;
  * chained bursts recur roughly every 0.17-0.30 s, so explicit causal delays
@@ -29,6 +32,8 @@ export type PresentationTiming = Readonly<{
   wrappedFirstBlastSeconds: number
   wrappedInterBlastAnticipationSeconds: number
   wrappedSecondBlastSeconds: number
+  wrappedStripeMergeSeconds: number
+  wrappedStripePhaseStaggerSeconds: number
   bombAnticipationSeconds: number
   bombBeamSeconds: number
   bombConversionSeconds: number
@@ -58,6 +63,8 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   wrappedFirstBlastSeconds: 0.3,
   wrappedInterBlastAnticipationSeconds: 0.34,
   wrappedSecondBlastSeconds: 0.38,
+  wrappedStripeMergeSeconds: 0.5,
+  wrappedStripePhaseStaggerSeconds: 0.42,
   bombAnticipationSeconds: 0.06,
   bombBeamSeconds: 0.34,
   bombConversionSeconds: 0.28,

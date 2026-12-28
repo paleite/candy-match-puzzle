@@ -57,10 +57,12 @@ export class PresentationDriver {
   private terminal: Readonly<{ generation: number; status: Game['status'] }> | null = null
   private pendingWrappedDelay: Readonly<{ occupantId: number; anchor: number; delay: number }> | null = null
   private pendingFishImpacts = new Map<number, number>()
+  private wrappedSecondReadyAt = new Map<number, number>()
   private updateHasBombConversion = false
   private updateConversionAnchors: number[] = []
   private updateBaseDelay = 0
   private updateSpecialDelays = new Map<number, number>()
+  private comboPhaseDelays: Map<string, number> | null = null
   private creationReadyAt = new Map<number, number>()
   private reducedMotion: boolean
 
@@ -83,7 +85,9 @@ export class PresentationDriver {
       this.terminal = null
       this.pending = null
       this.pendingFishImpacts.clear()
+      this.wrappedSecondReadyAt.clear()
       this.updateSpecialDelays.clear()
+      this.comboPhaseDelays = null
       this.creationReadyAt.clear()
     } else if (update.log.nextSequence < this.log.nextSequence) {
       throw new Error('Presentation log regressed within attempt')
@@ -150,6 +154,7 @@ export class PresentationDriver {
     this.updateConversionAnchors = []
     this.updateBaseDelay = 0
     this.updateSpecialDelays.clear()
+    this.comboPhaseDelays = null
     this.reconcile(this.reducedMotion ? 'snap' : 'animate')
     this.maybePresentTerminal()
   }
@@ -176,14 +181,29 @@ export class PresentationDriver {
 
   private presentEffect(event: PresentationEffectEvent): void {
     let causalDelay = this.updateBaseDelay
-    if (event.kind === 'creation') {
+    const cause = event.kind === 'damage' || event.kind === 'conversion' || event.kind === 'special' ? event.cause : undefined
+    if (event.kind === 'combo') {
+      const mergeEnd = this.updateBaseDelay + this.timing.wrappedStripeMergeSeconds
+      const rowStart = mergeEnd + (event.stripe === 'horizontal' ? 0 : this.timing.wrappedStripePhaseStaggerSeconds)
+      const columnStart = mergeEnd + (event.stripe === 'vertical' ? 0 : this.timing.wrappedStripePhaseStaggerSeconds)
+      const anchorRow = Math.floor(event.anchor / size), anchorColumn = event.anchor % size
+      this.comboPhaseDelays = new Map()
+      for (const row of event.rows) this.comboPhaseDelays.set(`horizontal:${row * size + anchorColumn}`, rowStart)
+      for (const column of event.columns) this.comboPhaseDelays.set(`vertical:${anchorRow * size + column}`, columnStart)
+    } else if (event.kind === 'creation') {
       // Reference 60 fps creation frames show the new special appearing just as the swap/match clear starts,
       // with its creation burst overlapping the clear rather than waiting for the crush to finish.
       causalDelay = this.updateBaseDelay
       const creationDuration = event.special === 'bomb' ? this.timing.bombCreationSeconds : this.timing.specialCreationSeconds
       this.creationReadyAt.set(event.occupantId, this.now() + causalDelay + creationDuration)
     } else if (event.kind === 'special' && event.special === 'wrapped' && event.phase === 'second') {
-      causalDelay = this.timing.wrappedInterBlastAnticipationSeconds
+      const readyAt = this.wrappedSecondReadyAt.get(event.occupantId)
+      if (readyAt !== undefined) {
+        causalDelay = Math.max(this.timing.wrappedInterBlastAnticipationSeconds, readyAt - this.now())
+        this.wrappedSecondReadyAt.delete(event.occupantId)
+      } else {
+        causalDelay = this.timing.wrappedInterBlastAnticipationSeconds
+      }
       this.pendingWrappedDelay = {
         occupantId: event.occupantId,
         anchor: event.anchor,
@@ -196,18 +216,39 @@ export class PresentationDriver {
         this.pendingWrappedDelay = null
       }
     }
-    if (event.kind === 'damage' && event.cause && this.updateSpecialDelays.has(event.cause.anchor)) {
-      const activationDelay = this.updateSpecialDelays.get(event.cause.anchor) ?? 0
+    if (event.kind === 'conversion' || (event.kind === 'special' && event.special === 'wrapped' && event.phase === 'first')) {
+      const fishImpact = this.pendingFishImpacts.get(event.anchor)
+      if (fishImpact !== undefined) {
+        causalDelay = Math.max(causalDelay, fishImpact)
+        if (event.kind === 'special') {
+          this.wrappedSecondReadyAt.set(event.occupantId, this.now() + causalDelay + this.timing.wrappedInterBlastAnticipationSeconds)
+        }
+      }
+    }
+    if (event.kind === 'damage' && cause && this.updateSpecialDelays.has(cause.anchor)) {
+      const activationDelay = this.updateSpecialDelays.get(cause.anchor) ?? 0
       causalDelay = Math.max(causalDelay, activationDelay)
-      if (event.cause.special === 'wrapped') {
+      if (cause.special === 'wrapped') {
         causalDelay = Math.max(causalDelay, activationDelay + this.timing.wrappedFirstBlastSeconds * 0.4)
       }
     }
-    if (event.kind !== 'creation' && event.cause && (event.cause.special === 'horizontal' || event.cause.special === 'vertical') && event.kind === 'special') {
-      const target = event.special === 'fish' ? event.target ?? event.anchor : event.anchor
-      causalDelay = Math.max(causalDelay, stripeImpactSeconds(event.cause.anchor, target, event.cause.special, size, this.timing))
+    const comboCause = cause?.special === 'horizontal' || cause?.special === 'vertical'
+      ? { orientation: cause.special, anchor: cause.anchor }
+      : null
+    const comboPhase = comboCause ? this.comboPhaseDelays?.get(`${comboCause.orientation}:${comboCause.anchor}`) : undefined
+    if (comboCause && comboPhase !== undefined) {
+      let phaseDelay = comboPhase
+      if (event.kind === 'special') {
+        const target = event.special === 'fish' ? event.target ?? event.anchor : event.anchor
+        phaseDelay += stripeImpactSeconds(comboCause.anchor, target, comboCause.orientation, size, this.timing)
+      }
+      causalDelay = Math.max(causalDelay, phaseDelay)
     }
-    if (event.kind !== 'creation' && event.cause?.special === 'bomb') {
+    if (event.kind !== 'creation' && cause && (cause.special === 'horizontal' || cause.special === 'vertical') && event.kind === 'special') {
+      const target = event.special === 'fish' ? event.target ?? event.anchor : event.anchor
+      causalDelay = Math.max(causalDelay, stripeImpactSeconds(cause.anchor, target, cause.special, size, this.timing))
+    }
+    if (event.kind !== 'creation' && cause?.special === 'bomb') {
       const beamDelay = this.timing.bombAnticipationSeconds + this.timing.bombBeamSeconds
       const order = this.updateConversionAnchors.indexOf(event.kind === 'special' ? event.anchor : event.kind === 'conversion' ? event.anchor : -1)
       const damageOrder = event.kind === 'damage'

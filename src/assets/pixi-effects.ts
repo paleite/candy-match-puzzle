@@ -132,6 +132,78 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
       fallback.circle(x, y, 28).fill({ color: 0xffdc70, alpha: 0.55 })
       timeline.to(fallback, { alpha: 0, duration: conversionDuration * 0.88, ease: 'power1.out' }, 0)
     }
+  } else if (event.kind === 'combo') {
+    const { x, y } = center(event.anchor)
+    const cellExtent = extent / gridSize
+    const merge = timing.wrappedStripeMergeSeconds
+    const phaseGap = timing.wrappedStripePhaseStaggerSeconds
+    const travel = timing.stripeTravelSeconds
+    const wrappedColor = COLOR_HEX[event.color]
+    const beamTint = COLOR_HEX[event.stripeColor]
+    const giant = addSprite(`candy-${event.color}-wrapped` as ImageId, x, y, 98, 98, 1)
+    if (giant) {
+      giant.sprite.scale.set(giant.baseScaleX * 0.25, giant.baseScaleY * 0.25)
+      timeline.to(giant.sprite.scale, { x: giant.baseScaleX * 1.18, y: giant.baseScaleY * 1.18, duration: merge * 0.5, ease: 'back.out(2.2)' }, 0)
+      timeline.to(giant.sprite.scale, { x: giant.baseScaleX * 1.05, y: giant.baseScaleY * 1.05, duration: merge * 0.28, ease: 'sine.inOut' }, merge * 0.5)
+      timeline.to(giant.sprite.scale, { x: giant.baseScaleX * 1.5, y: giant.baseScaleY * 1.5, duration: 0.16, ease: 'power2.out' }, merge * 0.82)
+      timeline.to(giant.sprite, { alpha: 0, duration: 0.16, ease: 'power1.in' }, merge)
+    } else {
+      fallback.circle(x, y, 36).fill({ color: wrappedColor, alpha: 0.75 }).stroke({ color: 0xffffff, width: 5 })
+      timeline.to(fallback, { alpha: 0, duration: merge, ease: 'power1.in' }, 0)
+    }
+    const halo = addSprite('effect-shockwave', x, y, 92, 92, 0.85)
+    if (halo) {
+      halo.sprite.tint = wrappedColor
+      halo.sprite.scale.set(halo.baseScaleX * 0.45, halo.baseScaleY * 0.45)
+      timeline.to(halo.sprite.scale, { x: halo.baseScaleX * 1.35, y: halo.baseScaleY * 1.35, duration: merge * 0.85, ease: 'power2.out' }, 0)
+      timeline.to(halo.sprite, { alpha: 0, duration: merge * 0.72, ease: 'power1.out' }, merge * 0.25)
+    }
+    const burst = addSprite('effect-shockwave', x, y, 150, 150, 0.95)
+    if (burst) {
+      burst.sprite.tint = 0xffffff
+      burst.sprite.scale.set(burst.baseScaleX * 0.2, burst.baseScaleY * 0.2)
+      timeline.to(burst.sprite.scale, { x: burst.baseScaleX * 1.8, y: burst.baseScaleY * 1.8, duration: 0.34, ease: 'power2.out' }, merge)
+      timeline.to(burst.sprite, { alpha: 0, duration: 0.34, ease: 'power1.out' }, merge)
+    }
+    for (let index = 0; index < 8; index++) {
+      const angle = index * Math.PI / 4
+      addSparkle(x + Math.cos(angle) * (26 + (index % 3) * 10), y + Math.sin(angle) * (26 + (index % 3) * 10), 34, merge + index * 0.012, angle)
+    }
+    const phases = event.stripe === 'horizontal'
+      ? [{ orientation: 'horizontal' as const, lines: event.rows, start: merge }, { orientation: 'vertical' as const, lines: event.columns, start: merge + phaseGap }]
+      : [{ orientation: 'vertical' as const, lines: event.columns, start: merge }, { orientation: 'horizontal' as const, lines: event.rows, start: merge + phaseGap }]
+    for (const phase of phases) {
+      const band = new Graphics()
+      for (const line of phase.lines) {
+        const horizontal = phase.orientation === 'horizontal'
+        const lineCenter = (line + 0.5) * cellExtent
+        const width = cellExtent * 0.82
+        if (horizontal) {
+          band.rect(0, lineCenter - width / 2, extent, width).fill({ color: beamTint, alpha: 0.28 })
+          band.rect(0, lineCenter - 8, extent, 16).fill({ color: 0xffffff, alpha: 0.5 })
+        } else {
+          band.rect(lineCenter - width / 2, 0, width, extent).fill({ color: beamTint, alpha: 0.28 })
+          band.rect(lineCenter - 8, 0, 16, extent).fill({ color: 0xffffff, alpha: 0.5 })
+        }
+      }
+      container.addChild(band)
+      band.alpha = 0
+      timeline.to(band, { alpha: 1, duration: 0.1, ease: 'power1.out' }, phase.start)
+      timeline.to(band, { alpha: 0, duration: travel, ease: 'power1.in' }, phase.start + travel * 0.35)
+      for (const line of phase.lines) {
+        const horizontal = phase.orientation === 'horizontal'
+        const beamX = horizontal ? extent / 2 : (line + 0.5) * cellExtent
+        const beamY = horizontal ? (line + 0.5) * cellExtent : extent / 2
+        const beam = addSprite('effect-beam', beamX, beamY, extent, 72, 1)
+        if (!beam) continue
+        beam.sprite.tint = beamTint
+        if (!horizontal) beam.sprite.rotation = Math.PI / 2
+        beam.sprite.scale.set(beam.baseScaleX * 0.06, beam.baseScaleY * 0.55)
+        timeline.to(beam.sprite.scale, { x: beam.baseScaleX, y: beam.baseScaleY, duration: 0.14, ease: 'power2.out' }, phase.start)
+        timeline.to(beam.sprite, { alpha: 0, duration: travel * 0.75, ease: 'power1.in' }, phase.start + travel * 0.25)
+      }
+    }
+    timeline.to({}, { duration: 0.001 }, merge + phaseGap + travel)
   } else if (event.kind === 'creation') {
     const { x, y } = center(event.anchor)
     const isBomb = event.special === 'bomb'

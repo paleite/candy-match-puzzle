@@ -199,10 +199,11 @@ Browser visual check: run the game, trigger deterministic Wrapped Candy and spec
 | King official blockers page (article 360000754717) | `docs/research/mechanical-evidence.md` | Licorice stops blasts and movement | Exact beam timing not documented |
 | Fandom Colour Bomb | `docs/research/mechanical-evidence.md` | Same-color conversion, converted-special activation uncertainty | Platform-dependent behavior unresolved |
 | King official Fish help (25385670407709) | `docs/research/mechanical-evidence.md` | Fish formation and activation concept | Target priority and modern combinations not documented |
-| "NEW Striped + Wrapped Candy Combo Animation! - Old vs New Comparison" (EO - King Community, YouTube `4ea9s8DbBqs`, 2023-08-24, 30 fps) and King Community discussion 414875 | `docs/research/mechanical-evidence.md` | Combination pacing calibration: old blast ~2.4 s, new two-phase blast ~3.4 s before popup | Single public recording; not engine timing; no controlled per-frame reference for every combination |
+| "NEW Striped + Wrapped Candy Combo Animation! - Old vs New Comparison" (King Community channel, YouTube `4ea9s8DbBqs`, 2023-08-24, 30 fps), "Striped and Wrapped" (Candy Crush Saga Official, `RSBGH2-pyJ0`, 2013-11-22), King Community discussions 414875/415382/417003, and third-party clips `utDzDlIbDYE`, `OM98OM0adwM`, `dSfiVKw9mBA`, `G4KxwX2yb0w` | `docs/research/mechanical-evidence.md` | Classic/reverted wrapped+striped: giant merge + single pass of three rows/three columns, sequential orientation phases (order follows striped partner); 2023 test made blasts simultaneous and was reverted | King-published community/official clips support classic structure; third-party clips corroboration only; not engine timing |
+| "Wrapped fish" (Candy Crush Saga Official, YouTube `lI-UIbYeRHo`, 2014-02-07) and Fandom Jelly Fish combinations | `docs/research/mechanical-evidence.md` | Old Fish+Wrapped: fish reaches an ordinary target, turns it into a wrapped candy (~7.40 s), then detonates; modern current behavior is a single wrapped fish with 5x5 blast | King-published official old-client clip; modern 5x5 variant unresolved/not implemented |
 | "Candy crush saga//Colour bomb and stripped candy combo" (Candy Khiladi, YouTube `yCT_kjS_Tck`, 2022-02-10, 30 fps) | `docs/research/mechanical-evidence.md` | Color Bomb + Striped impact behavior and pacing: lightning burst ~18.8 s, beam/clear waves with visible debris through ~21.8 s, refill ~22.0 s | Community gameplay recording; qualitative impact and approximate durations |
 | "A Sweet Throwback to Level 1" (Candy Crush Saga Official, YouTube `cC3EvwKsFvM`, 2017-06-21, 30 fps) | `docs/research/mechanical-evidence.md` | Normal match flash/glow and particles around matched candies before refill (~12.8–13.2 s); also source of the one-off recreated verification board | Official but older 2017 client; not modern exact timing |
-| "Candy Crush Saga Gameplay 4k 60fps" (Abhi Game Khelo, YouTube `B-47Lh8ylvs`, 2025-06-11, 60 fps) and package notes in `docs/research/animation-resources.md` | `docs/research/mechanical-evidence.md` | Matched candies pale, special appears at anchor with creation burst, refill settles around it; creation particle envelopes up to 1.1 s, Color Bomb creation timeline 1.417 s (~46.8–48.2 s) | Single public recording plus static resource metadata; qualitative anchor/visibility |
+| "Candy Crush Saga Gameplay 4k 60fps" (Abhi Game Khelo, YouTube `B-47Lh8ylvs`, 2025-06-11, 60 fps) and package notes in `docs/research/animation-resources.md` | `docs/research/mechanical-evidence.md` | Matched candies pale, special appears at anchor with creation burst, refill settles around it; creation particle envelopes up to 1.1 s, Color Bomb creation timeline 1.417 s (~46.8–48.2 s) | **Third-party upload, not King-published**; single public recording plus static resource metadata; qualitative anchor/visibility only |
 | Recreated original Level 1 verification board | One-off manual check; not committed | 8×8 reduction of the official 2017 opening board (6 colors, corners adapted to campaign mask); vertical purple 4-match created a horizontal stripe with anchored burst | Manual verification only; no parity fixture |
 | "Candy Crush Saga Android Gameplay #14" (DroidCheat, YouTube `d5Rf0An-jEg`, 2014-11-30, 30 fps) | `docs/research/mechanical-evidence.md` | Special activation bright white burst/popups; candies clear inside the flash | Older Android recording; qualitative impact only |
 | "Candy Crush Saga (2024) 1 to 21, Gameplay." (Gaming Tech By RCS, YouTube `G0HZi1xx_4s`, uploaded 2025-12-08, 30 fps) | `docs/research/mechanical-evidence.md` | Recent match/activation white flash, sparkles, then clear/refill | Single vertical community recording; qualitative timing |
@@ -238,6 +239,7 @@ All values are project calibration in `src/presentation/timing.ts`, not measured
 | Wrapped first blast | 0.30 s | wrapped first phase visual |
 | Wrapped inter-blast anticipation | 0.34 s | second wrapped event and matching damage delay |
 | Wrapped second blast | 0.38 s | wrapped second phase visual |
+| Wrapped + Striped merge / phase stagger | 0.50 s / 0.42 s | giant merged candy reveal; sequential 3-row/3-column beam phases ordered by striped partner, with distance-staggered impacts |
 | Stripe anticipation / full-line travel | 0.10 s / 0.48 s | stripe event beams; distance-staggered downstream delay |
 | Bomb anticipation / beam | 0.06 s / 0.34 s | Color Bomb beams; target sprites convert at swap completion and converted activation waits for beam + conversion timing |
 | Color Bomb conversion | 0.28 s | converted-special flash/ring interval; resident sprite becomes and stays transformed special art |
@@ -246,7 +248,7 @@ All values are project calibration in `src/presentation/timing.ts`, not measured
 | Special creation (stripe/wrapped/fish) / Color Bomb creation | 0.42 / 0.62 s | anchored creation burst; reveal starts with swap/match clear (reference ~0.17–0.20 s after swap motion) and burst completion gates activation |
 | Damage / blocker / objective / reshuffle / completion | 0.55 / 0.28 / 0.32 / 0.42 / 0.44 s | effect and UI transitions |
 
-Reference observation: sampled 5 fps frames of the public striped+wrapped comparison video place the old blast at ~9.9–12.3 s (~2.4 s) and the newer two-phase blast at ~16.9–20.3 s (~3.4 s), with a visible settle/refill gap between the initial sweep and secondary blast. Values above are calibrated toward that pacing, not claimed as exact King engine timings.
+Reference observation (corrected in follow-up pass 7): frame-by-frame review shows the classic/reverted striped+wrapped combo is a single pass — giant merged candy, burst, three row beams and three column beams clearing three rows and three columns once, with the two orientations sequential in striped-partner order. The 2023 King test made the blasts simultaneous; discussion 414875 confirms that test change and discussions 415382/417003 report the old sequential combo returned. The 18.9–19.9 s action in the comparison clip is a separate cascade/action, not a second combo phase; earlier pass notes describing a 3.4 s two-phase combo were incorrect.
 
 ## Prioritized plan
 
@@ -329,7 +331,7 @@ Fixes:
 
 - **Candy Khiladi, "Candy crush saga//Colour bomb and stripped candy combo"** (`https://www.youtube.com/watch?v=yCT_kjS_Tck`, uploaded 2022-02-10, 30 fps): sampled frames 18.2–22.0 s. Lightning burst begins around 18.8 s; beam/clear waves with visible candy fragments/debris continue through ~21.8 s; refill completes around 22.0 s. Targeted candies visibly react to the beams before disappearing; they do not simply blink out.
 - **Candy Crush Saga Official, "A Sweet Throwback to Level 1"** (`https://www.youtube.com/watch?v=cC3EvwKsFvM`, uploaded 2017-06-21, 30 fps): sampled frames 12.5–13.6 s. A normal match shows a bright glow/flash and particles on matched candies for ~0.3–0.4 s before cleared cells fall/refill. This is an older official client, so it supports qualitative impact visibility rather than modern exact timing.
-- Existing **EO - King Community striped + wrapped old/new comparison** (`4ea9s8DbBqs`) and King Community discussion `414875` remain the calibration basis for the two-phase combo pacing.
+- Existing **King Community striped + wrapped old/new comparison** (`4ea9s8DbBqs`), **Candy Crush Saga Official "Striped and Wrapped"** (`RSBGH2-pyJ0`, 2013), King Community discussions `414875`/`415382`/`417003`, and third-party gameplay clips (`dSfiVKw9mBA`, `OM98OM0adwM`) are the calibration basis for the single-pass sequential merge/blast structure; the 2023 simultaneous test is documented as reverted.
 
 ### Root causes of the missing crush animation
 
@@ -388,7 +390,7 @@ Match resolution placed a new special at its anchor but emitted no presentation 
 - **Color Bomb creation (`B-47Lh8ylvs`, 60 fps, 46.8–48.02 s):** first swap/selection motion 46.850 s; matched row pale/ghosted 46.967 s; Color Bomb visible at anchor 47.017 s (solid 47.050 s, +0.167–0.20 s from motion start); creation flash 47.067 s; burst peak 47.233–47.267 s; refill/particles through ~47.85 s; settled 48.017 s (~1.17 s total). The special appears while the matched candies are still clearing, not after crush collapse.
 - **Wrapped creation (`B-47Lh8ylvs`, 60 fps, 49.5–50.10 s):** swap 49.50–49.60 s; ghost 49.633 s; creation flash 49.683–49.70 s (+0.18–0.20 s from swap start); settled ~50.10 s (~0.60 s total).
 - **Color Bomb + Striped (`ref-cb-stripe`, 30 fps, 18.6–22.0 s):** lightning onset 18.700–18.733 s; peak white 18.867–18.900 s; overlapping converted-stripe beam waves 18.93–20.60 s; refill/cleanup to ~21.9–22.0 s (~3.2 s total). There is no idle prefix before conversion/activation waves; cadence is ~0.1–0.2 s.
-- **Striped + Wrapped (`ref-striped-wrapped`, 30 fps, 16.7–20.5 s):** new two-phase sequence: initial super-candy sweep 16.83–17.6 s, refill gap 18.1–18.9 s, second phase ~18.97–20.0 s (~3.4 s total). Old sequence 9.9–12.3 s is a single continuous ~2.4 s beam/clear episode.
+- **Striped + Wrapped (`ref-striped-wrapped`, 30 fps; 2013–2022 clips):** old 9.6–12.3 s: giant blue/white merge 9.7–9.9 s, burst 10.0 s, three horizontal row beams 10.1–10.6 s, three vertical column beams 10.7–11.2 s, settle ~11.4 s, later cascade 12.0 s. 2023 test 16.6–18.3 s: adjacent orange striped+wrapped merge into giant orange wrapped 16.7–16.9 s, burst 17.0 s, simultaneous three-column + three-row bands 17.1–17.5 s, refill/settle 17.6–18.2 s. The 18.9–19.9 s action is a separate cascade/action, not a second combo phase. 2022 `dSfiVKw9mBA`: giant merge 8.53–9.33 s, burst 9.33 s, vertical columns 9.73–10.4 s, horizontal rows 10.47–10.8 s, refill 10.8–11.3 s.
 - **Chained boosters (`7NMXDtCgv0Y` YouTube Short, 30 fps, 5.0–8.0 s):** chain starts 5.933 s; burst/cascade peaks at 5.967, 6.167, 6.333, 6.633, 6.933, 7.133 and 7.400 s (~0.17–0.30 s apart), overlapping to ~8.0 s; next cascade at 8.70 s.
 
 ### Fixes from the comparison
@@ -401,7 +403,7 @@ Match resolution placed a new special at its anchor but emitted no presentation 
 
 - 60 fps CDP captures after fixes: Color Bomb creation reveal ~0.22 s after swap motion, settled ~0.9–1.0 s; striped creation reveal before activation and activation ~0.42 s after reveal; Color Bomb + Striped combo starts conversions and target flashes/beams at swap completion, activations proceed in 0.16 s waves without the 1.6 s dead prefix; Striped + Wrapped clear begins around 0.5 s after swap and refills/settles by ~1.5–2.0 s.
 - `pnpm test` 13 files / 157 tests passed after updating the creation-delay assertion; `pnpm typecheck` and `pnpm lint` passed.
-- Unresolved difference: reference Striped + Wrapped new animation is a two-phase super-candy variant (~3.4 s); current project clears the 3-row/3-column footprints in one wave with generic cell effects and no dedicated super-candy visual. The old ~2.4 s beam presentation is also not recreated. This remains documented rather than asserted parity.
+- Superseded by follow-up pass 7: the earlier two-phase interpretation was a misread of a separate cascade/action in the comparison clip. The current reference-backed implementation is a single pass with a giant merge and sequential 3-line phases; see pass 7.
 - Converted Color Bomb + Striped wave count depends on the number of target-color candies; timing per wave is calibrated, absolute duration scales with board color count.
 
 ## Follow-up pass 6: persistent Color Bomb conversion sprites
@@ -420,4 +422,52 @@ Frame-by-frame inspection of `ref-cb-stripe.mp4` (30 fps): at 18.600 s target gr
 ### Verification
 
 - 60 fps Chromium capture (`/tmp/fps4-bomb-stripe`, seeded Color Bomb + horizontal red stripe swap): all target red candies are converted to horizontal/vertical striped sprites by ~407–507 ms (at swap completion), before the bomb burst is visually dominant, and they remain striped through beams/activations until cleared; no reversion to plain red before explosion.
+  - Final checks after this pass: `pnpm test` 13 files / 157 tests passed, `pnpm typecheck` passed, `pnpm lint` passed, `pnpm build` passed.
+
+## Follow-up pass 7: Wrapped + Striped merge and sequential line blasts
+
+### Reference correction and finding
+
+Re-checking the comparison video and adding 2013–2022 references (`utDzDlIbDYE`, `AcafEi5GyQ4`, `OM98OM0adwM`, `dSfiVKw9mBA`, `G4KxwX2yb0w`) plus the King Community announcements (414875, 415382, 417003) corrected the earlier misread:
+
+- Classic/reverted behavior: the swapped wrapped and striped candies **merge into a giant candy**, flash, then three line beams clear **three rows and three columns once**. The two orientations run **sequentially**; order follows the striped partner orientation (2022 `dSfiVKw9mBA` vertical columns 9.73–10.4 s then horizontal rows 10.47–10.8 s; old `4ea9s8DbBqs` horizontal rows 10.1–10.6 s then vertical columns 10.7–11.2 s).
+- 2023 live test (`4ea9s8DbBqs` new segment 16.6–18.3 s): adjacent orange striped+wrapped merge into a giant orange wrapped candy 16.7–16.9 s, burst 17.0 s, then **simultaneous** three-column + three-row bands 17.1–17.5 s and refill/settle 17.6–18.2 s. King's 414875 announcement confirms the test changed sequential blasts to simultaneous; 415382/417003 report the old sequential behavior returned.
+- The 18.9–19.9 s action in the comparison clip is a separate cascade/action; it is not a second combo phase. Earlier audit notes treating the clip as a 3.4 s two-phase combo were wrong.
+
+### Implementation
+
+- `src/domain/combinations.ts`: `planCombination` now returns an explicit `wrappedStripe` plan for wrapped+stripe pairs with the wrapped/striped colors, striped orientation, affected rows/columns, ordered footprints, and per-line cause anchors; footprint shape remains direct-hit cell lists.
+- `src/domain/command-resolution.ts` and `execute-effects.ts`: emit a `combo` presentation event (`wrapped-stripe`) before damage and tag each row/column damage footprint with its orientation-anchored cause so impacts propagate along each beam.
+- `src/presentation/driver.ts` and `timing.ts`: schedule the giant merge at swap completion, then phase 1/phase 2 at `wrappedStripeMergeSeconds` (0.50 s) + `wrappedStripePhaseStaggerSeconds` (0.42 s), ordered horizontal-first for a horizontal striped partner and vertical-first for a vertical striped partner; line causes add `stripeImpactSeconds` propagation and remain unstacked with generic cascade stagger.
+- `src/assets/pixi-effects.ts`: new combo effect renders the giant wrapped candy merge/halo, white burst and sparkles, then broad tinted/white bands and beam sprites across the three rows or columns in the correct sequence.
+- `src/PixiBoard.tsx`: damage crush delays use the resolved effect delay directly (no `max(cascadeDelay, causalDelay)` override) and add per-cell stripe propagation, so beam phases and crush timing stay aligned.
+- `src/audio/sound-events.ts`: combo events trigger the wrapped special sound.
+- `tests/domain/combinations.test.ts`: existing wrapped+stripe characterization now also checks the emitted combo event and six line-caused damage footprints.
+
+### Verification
+
+- 60 fps Chromium capture (`/tmp/ws-h2`, horizontal stripe + wrapped): giant wrapped merge at ~0.3–0.9 s, burst ~1.0 s, three horizontal row bands ~1.1–1.3 s, three vertical column bands ~1.3–1.6 s, cleared cross, then refill. Vertical-partner order verified by capture `/tmp/ws-v` and code path. No page errors.
+- Final checks after this pass: `pnpm test` 13 files / 157 tests passed, `pnpm typecheck` passed, `pnpm lint` passed, `pnpm build` passed.
+- Remaining differences: giant art is the wrapped candy sprite scaled up (no bespoke striped-wrapped composite); combo popup/audio timing is generic; exact per-client beam order may vary by build.
+
+## Follow-up pass 8: Reference provenance and Fish + Wrapped target transformation
+
+### Reference provenance correction
+
+Channel metadata was re-verified for the cited videos:
+
+- King-published: **Candy Crush Saga Official** `RSBGH2-pyJ0` ("Striped and Wrapped", 2013) and `lI-UIbYeRHo` ("Wrapped fish", 2014); **EO - King Community** `4ea9s8DbBqs` (2023 old/new striped+wrapped comparison, King Community channel). King Community discussions 414875/415382/417003 are community/official-announcement pages.
+- Third-party gameplay uploads (not King-published): `B-47Lh8ylvs` (Abhi Game Khelo), `utDzDlIbDYE`/`AcafEi5GyQ4` (edepot), `OM98OM0adwM` (Saga Fan), `dSfiVKw9mBA` (Naftrix Gaming), `G4KxwX2yb0w` (IceCreamJunkie), plus the Shorts channels used only for noisy corroboration. These are Candy Crush Saga footage but are corroboration only, not King-published sources; docs now label them that way. `docs/research/mechanical-evidence.md` and `docs/research/animation-resources.md` updated accordingly.
+- Official 2014 "Wrapped fish" frames: fish reaches an ordinary orange candy; the target visibly becomes an orange wrapped candy (~7.37–7.47 s) before detonating. Fandom records this as the old rule (three wrapped fish turn landed candies into wrapped candies and detonate them) and the modern current rule as one wrapped fish with a single 5x5 blast.
+
+### Fish + Wrapped target transformation fix
+
+- `src/domain/execute-effects.ts`: when a wrapped fish converts an eligible ordinary target into a wrapped candy, push an explicit `conversion` presentation event (`special: 'wrapped'`) for the target occupant before the wrapped activation event. Domain outcomes and old 3-fish provisional matrix are unchanged.
+- `src/presentation/driver.ts`: apply the pending fish impact delay to the target `conversion` and first wrapped phase so they occur when the fish arrives rather than at swap time; remember the wrapped second-blast ready time so a delayed fish-converted wrapped second blast does not fire before its first phase.
+- `src/PixiBoard.tsx`: track delayed conversion occupants so reconciliation keeps the old plain sprite until the conversion effect fires; `convertOccupant` then syncs the resident target sprite to the wrapped art, pops it, and leaves it visible through its wrapped phases until crushed. Pending conversions are cleared on motion change, generation changes and unmount.
+- `tests/domain/combinations.test.ts`: existing fish+wrapped characterization now asserts three emitted wrapped conversion events and that a wrapped first-phase event for each anchor follows its conversion.
+
+### Verification
+
+- Seeded fish+wrapped Chromium capture (`/tmp/ws-fish-wrapped`, `/tmp/fw-500/760/840/920/1050/1200.png`): conversion events fire at ~806 ms after the swap click; target candies at the three fish targets visibly change into red wrapped sprites by ~840 ms and remain wrapped through ~1.2 s before detonation/refill; no page errors. Official 2014 reference comparison confirms target-before-detonation transformation.
 - Final checks after this pass: `pnpm test` 13 files / 157 tests passed, `pnpm typecheck` passed, `pnpm lint` passed, `pnpm build` passed.

@@ -12,6 +12,7 @@ export type CreationPresentationEvent = Readonly<{ kind: 'creation'; anchor: num
 export type DamagePresentationEvent =
   | Readonly<{ kind: 'damage'; cells: readonly number[]; removedIds: readonly number[]; cause?: PresentationCause }>
   | Readonly<{ kind: 'conversion'; anchor: number; occupantId: number; color: Color; special: Special; cause?: PresentationCause }>
+  | Readonly<{ kind: 'combo'; combo: 'wrapped-stripe'; anchor: number; color: Color; stripeColor: Color; stripe: 'horizontal' | 'vertical'; rows: readonly number[]; columns: readonly number[] }>
   | CreationPresentationEvent
   | Readonly<{ kind: 'special'; special: 'wrapped'; anchor: number; occupantId: number; phase: 'first' | 'second'; targetCells: readonly number[]; cause?: PresentationCause }>
   | Readonly<{ kind: 'special'; special: Exclude<Special, 'wrapped'>; anchor: number; occupantId?: number; target?: number; targetColor?: Color; targetCells?: readonly number[]; cause?: PresentationCause }>
@@ -45,6 +46,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
       const occupant = game.board[target]
       if (queued.special === 'wrapped' && occupant && !occupant.special && !occupant.licorice && !occupant.armed && !game.overlay[target] && !protectedCells.has(target)) {
         game = awardScore({ ...game, board: game.board.map((item, index) => index === target ? { id: occupant.id, color: occupant.color, special: 'wrapped' as const } : item) }, scorePoints.specialCreation.wrapped)
+        presentation.push({ kind: 'conversion', anchor: target, occupantId: occupant.id, color: occupant.color, special: 'wrapped' })
         effect = { cells: [target] }
       } else {
         effect = { cells: queued.special && queued.special !== 'fish' ? specialCells(game, target, queued.special) : [target] }
