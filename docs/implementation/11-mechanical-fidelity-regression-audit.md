@@ -20,7 +20,7 @@ Correct confirmed domain-mechanics defects against the current Candy Crush Saga 
 - Fandom Striped Candy: 4 in a row creates a vertically striped candy, 4 in a column creates a horizontally striped candy. Historical guides describe swipe-direction orientation. Classification: **contradictory evidence**; retain the current matched-line rule as a provisional project decision and document the conflict.
 - Fandom Colour Bomb combinations: Color Bomb + Striped converts same-color candies into a horizontal-vertical alternating pattern from top-left; mentions platform-dependent activation of existing converted specials. Classification: **corroborated observation**.
 - Fandom Wrapped Candy / King Community: second blast waits until candies finish dropping. Classification: **corroborated observation**.
-- King Community (2025): Fish + Fish creates 3 fish; Fish + wrapped / Fish + striped “no longer works” in current gameplay. Classification: **corroborated observation** / **contradictory** with the current project combination table; do not change this unresolved combination behavior without a controlled modern-client recording.
+- King Community (2025): Fish + Fish creates 3 fish; early March 2025 reports said Fish + wrapped / Fish + striped “no longer works,” but King Community announcements and the April/May 2025 Fish rework updates clarified that Fish+Striped and Fish+Wrapped work with one fish (striped row/column or 5×5 blast). Current behavior was implemented in the later pass 9; this audit section is historical.
 
 No live controlled modern-client recordings were captured in this pass. Expectations derived from the brief and documentation are labelled provisional where noted.
 
@@ -224,7 +224,7 @@ pnpm build
 ## Open questions
 
 - Exact modern-client stripe orientation for swaps where swipe direction and matched-line orientation differ (historical guides vs modern Fandom conflict).
-- Modern Fish+Striped and Fish+Wrapped combination behavior after the 2025 Fish rework (community reports combos no longer work; no controlled recording).
+- Current Fish 3.0 targeting/retargeting weighting and exact per-platform Color Bomb converted-special ordering remain unresolved; 2025 Fish+Striped/Wrapped combo structure is documented and implemented in the later pass 9.
 - Reference creation-anchor selection for cascade-generated specials and occupied preferred anchors.
 - Exact overlay/jelly damage interaction and multilayer frosting repeated-hit behavior (no controlled observations).
 - Whether Licorice Swirls can be swapped with special candies in all modern clients (official page confirms movement/blocks; Fandom says swap with candies except Color Bomb; no recording).

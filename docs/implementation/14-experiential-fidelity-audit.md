@@ -200,7 +200,7 @@ Browser visual check: run the game, trigger deterministic Wrapped Candy and spec
 | Fandom Colour Bomb | `docs/research/mechanical-evidence.md` | Same-color conversion, converted-special activation uncertainty | Platform-dependent behavior unresolved |
 | King official Fish help (25385670407709) | `docs/research/mechanical-evidence.md` | Fish formation and activation concept | Target priority and modern combinations not documented |
 | "NEW Striped + Wrapped Candy Combo Animation! - Old vs New Comparison" (King Community channel, YouTube `4ea9s8DbBqs`, 2023-08-24, 30 fps), "Striped and Wrapped" (Candy Crush Saga Official, `RSBGH2-pyJ0`, 2013-11-22), King Community discussions 414875/415382/417003, and third-party clips `utDzDlIbDYE`, `OM98OM0adwM`, `dSfiVKw9mBA`, `G4KxwX2yb0w` | `docs/research/mechanical-evidence.md` | Classic/reverted wrapped+striped: giant merge + single pass of three rows/three columns, sequential orientation phases (order follows striped partner); 2023 test made blasts simultaneous and was reverted | King-published community/official clips support classic structure; third-party clips corroboration only; not engine timing |
-| "Wrapped fish" (Candy Crush Saga Official, YouTube `lI-UIbYeRHo`, 2014-02-07) and Fandom Jelly Fish combinations | `docs/research/mechanical-evidence.md` | Old Fish+Wrapped: fish reaches an ordinary target, turns it into a wrapped candy (~7.40 s), then detonates; modern current behavior is a single wrapped fish with 5x5 blast | King-published official old-client clip; modern 5x5 variant unresolved/not implemented |
+| Historical "Wrapped fish" (Candy Crush Saga Official, YouTube `lI-UIbYeRHo`, 2014-02-07); current King Community Fish rework announcement (`discussion/494375`) and Fandom Jelly Fish combinations | `docs/research/mechanical-evidence.md` | 2014 clip shows target conversion before detonation; 2025 current Fish rework changes Fish+Wrapped to a single fish that applies a 5×5 blast at its target without conversion | King-published old-client clip historical; current 2025 behavior implemented in pass 9 |
 | "Candy crush saga//Colour bomb and stripped candy combo" (Candy Khiladi, YouTube `yCT_kjS_Tck`, 2022-02-10, 30 fps) | `docs/research/mechanical-evidence.md` | Color Bomb + Striped impact behavior and pacing: lightning burst ~18.8 s, beam/clear waves with visible debris through ~21.8 s, refill ~22.0 s | Community gameplay recording; qualitative impact and approximate durations |
 | "A Sweet Throwback to Level 1" (Candy Crush Saga Official, YouTube `cC3EvwKsFvM`, 2017-06-21, 30 fps) | `docs/research/mechanical-evidence.md` | Normal match flash/glow and particles around matched candies before refill (~12.8–13.2 s); also source of the one-off recreated verification board | Official but older 2017 client; not modern exact timing |
 | "Candy Crush Saga Gameplay 4k 60fps" (Abhi Game Khelo, YouTube `B-47Lh8ylvs`, 2025-06-11, 60 fps) and package notes in `docs/research/animation-resources.md` | `docs/research/mechanical-evidence.md` | Matched candies pale, special appears at anchor with creation burst, refill settles around it; creation particle envelopes up to 1.1 s, Color Bomb creation timeline 1.417 s (~46.8–48.2 s) | **Third-party upload, not King-published**; single public recording plus static resource metadata; qualitative anchor/visibility only |
@@ -452,6 +452,8 @@ Re-checking the comparison video and adding 2013–2022 references (`utDzDlIbDYE
 
 ## Follow-up pass 8: Reference provenance and Fish + Wrapped target transformation
 
+> Historical/superseded: pass 8 implemented the 2014 Fish+Wrapped target-conversion behavior. Current 2025 King Community rework says Fish+Wrapped is a single fish with a 5×5 blast and no target conversion; pass 9 replaces the old behavior. The provenance correction in pass 8 remains valid.
+
 ### Reference provenance correction
 
 Channel metadata was re-verified for the cited videos:
@@ -471,3 +473,32 @@ Channel metadata was re-verified for the cited videos:
 
 - Seeded fish+wrapped Chromium capture (`/tmp/ws-fish-wrapped`, `/tmp/fw-500/760/840/920/1050/1200.png`): conversion events fire at ~806 ms after the swap click; target candies at the three fish targets visibly change into red wrapped sprites by ~840 ms and remain wrapped through ~1.2 s before detonation/refill; no page errors. Official 2014 reference comparison confirms target-before-detonation transformation.
 - Final checks after this pass: `pnpm test` 13 files / 157 tests passed, `pnpm typecheck` passed, `pnpm lint` passed, `pnpm build` passed.
+
+## Follow-up pass 9: Current Fish combos and current combo reference matching
+
+### Current references
+
+- King Community Announcements **"You Asked, We Listened – The Fish Just Got Better!"** (`discussion/494375`, posted Apr 14, 2025; updated Jun 6, 2025 by Community Manager QueenB): Fish matched with Striped or Wrapped swims to more helpful spots and targets blockers; **Fish + Wrapped produces a bigger 5×5 blast**; updates rolled out gradually.
+- King Community Announcements **"Let's Dive into the World of Jelly Fish"** (`discussion/488193`, comment `3282075`, Feb 2025): 2×2 creates a Fish; **only one Fish appears at a time instead of three**; targeting is faster/smarter.
+- King Community player observations (`discussion/490397`, Mar 2025 updated May 2025; `discussion/492861`, Apr 2025): Fish+Striped targets blockers and clears one row/column like a striped candy; Fish+Wrapped clears one blocker and surroundings like a wrapped candy; Fish+Fish creates 3 fish; Fish+Colour Bomb useful; Fish+Striped/Wrapped give only one striped/wrapped explosion.
+- King-published **Candy Crush Saga Official** "The Comeback of the Fish | Crush & Tell Ep. 4" (`youtube.com/watch?v=gXUGBIezRV4`, 2025-12-04) and PocketGamer interview (2025-12-04): Fish 3.0 evaluates the board, uses multi-tier targeting, and retargets destroyed targets; current 2025/2026 behavior.
+- King official current help: **"Learn all about the Fish"** confirms 2×2 Fish creation and swapping to activate; **"Creating and combining Special Candies"** lists Super Candy (Wrapped+Striped) and Color Bomb+Striped/Wrapped/Bomb; **"Learn all about the Wrapped Candy"** confirms 3×3 and Color Bomb/Striped combinations.
+- Current Fandom (retrieved 2026-12-28) records the current matrix: Fish+Striped = single striped fish, stripe effect at target, no target conversion; Fish+Wrapped = single wrapped fish, single 5×5 blast; Fish+Fish = 3 fish; Fish+Colour Bomb = same-color candies become fish and activate once; Colour Bomb+Striped = alternating H/V stripes including specials; Colour Bomb+Wrapped (new effect) converts same-color candies to wrapped and activates; Colour Bomb+Colour Bomb clears all cells; Wrapped+Wrapped = both 5×5 twice; Striped+Striped = H+V cross; Striped+Wrapped = giant 3×3 clears 3 rows then 3 columns.
+- 2025 current-client third-party corroboration: `5q0MmXsQBdo` (Suzy Fuller, 2025-02-27; one fish and one striped/wrapped fish after rework), `egQF7d_Acjs` (2025-05-02; Color Bomb+Striped compilation), `bUb5HpdQUFA` (2025-08-13; two wrapped candies). These are **not King-published**; corroboration only.
+
+### Changes
+
+- `src/domain/combinations.ts`: fish combos now produce one fish effect for Fish+Striped and Fish+Wrapped, while Fish+Fish remains three fish effects.
+- `src/domain/execute-effects.ts`: removed old Fish+Wrapped conversion path. Fish+Striped carries `impact` orientation and target stripe cells; Fish+Wrapped carries `impact: 'wrapped'` and a playable 5×5 area (radius 2) around the target; fish-impact effects carry a fish cause so downstream special/damage events inherit the fish-target delay. Fish effects carry `origin` so the fish travels from its post-swap cell.
+- `src/domain/command-resolution.ts`: passes the fish post-swap origin into combination fish effects.
+- `src/presentation/driver.ts`: delays events caused by fish impact until `fishTravelSeconds`; wrapped first phases hit by a fish impact schedule their second-blast anticipation correctly.
+- `src/assets/pixi-effects.ts`: fish event supports impact visuals—single full-line striped beam with cell flashes for Fish+Striped, and a single 5×5 shockwave/flash burst for Fish+Wrapped; no target conversion is rendered.
+- `tests/domain/combinations.test.ts`: updated existing characterization for one-fish Fish+Striped/Fish+Wrapped, three fish for Fish+Fish, fish impact data, and absence of wrapped target conversion.
+
+### Verification
+
+- Seeded Chromium capture `/tmp/cc-current-fish-wrapped`: swap completion followed by one fish travel; single 5×5 clear at target (~0.9 s after click); no target-changing-to-wrapped sprite before the blast. Capture sheet `/tmp/cc-current-fish-wrapped-sheet.png`.
+- Seeded Chromium capture `/tmp/cc-current-fish-striped`: swap completion followed by one fish travel; single horizontal row clear at target (~1.1 s after click); no multiple stripe fish. Capture sheet `/tmp/cc-current-fish-striped-sheet.png`.
+- Existing wrapped+striped, Color Bomb+Striped/Wrapped/Fish/Bomb, Wrapped+Wrapped, Striped+Striped, and Fish+Fish behavior was compared against current Fandom/King sources; no code change was needed for those pair mechanics in this pass.
+- Final checks after this pass: `pnpm test` 13 files / 157 tests passed, `pnpm typecheck` passed, `pnpm lint` passed, `pnpm build` passed.
+- Remaining differences: exact Fish 3.0 targeting/retargeting weighting is approximate; Color Bomb+Striped existing-stripe handling has web/mobile platform differences; giant wrapped+striped art remains a scaled wrapped sprite; combo popup/audio timing is generic.

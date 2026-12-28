@@ -44,7 +44,7 @@ export function planCombination(game: Game, source: number, destination: number)
     }
   } else if (left.special === 'fish' || right.special === 'fish') {
     const partner = left.special === 'fish' ? right.special : left.special
-    fish.push(...Array<Special | undefined>(3).fill(partner === 'fish' ? undefined : partner))
+    fish.push(...Array<Special | undefined>(partner === 'fish' ? 3 : 1).fill(partner === 'fish' ? undefined : partner))
   } else if (left.special === 'wrapped' && right.special === 'wrapped') {
     footprints.push(areaCells(8, destination, 2))
     causes.push(undefined)

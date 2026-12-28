@@ -454,6 +454,47 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
       fallback.ellipse(from.x, from.y, 17, 10).fill(0xffffff).poly([from.x - 13, from.y, from.x - 23, from.y - 10, from.x - 23, from.y + 10]).fill(0xffffff)
       timeline.to(fallback, { x: to.x - from.x, y: to.y - from.y, alpha: 0, duration: FISH_TRAVEL_DURATION, ease: 'power1.inOut' }, 0)
     }
+    if (event.impact) {
+      const impactStart = FISH_TRAVEL_DURATION
+      const cells = event.targetCells ?? []
+      if (event.impact === 'wrapped') {
+        const blast = addSprite('effect-shockwave', to.x, to.y, 140, 140, 0.95)
+        if (blast) {
+          blast.sprite.scale.set(blast.baseScaleX * 0.25, blast.baseScaleY * 0.25)
+          timeline.to(blast.sprite.scale, { x: blast.baseScaleX * 2.4, y: blast.baseScaleY * 2.4, duration: 0.46, ease: 'power2.out' }, impactStart)
+          timeline.to(blast.sprite, { alpha: 0, duration: 0.46, ease: 'power1.out' }, impactStart)
+        } else {
+          fallback.circle(to.x, to.y, 70).fill({ color: 0xffdc70, alpha: 0.55 }).stroke({ color: 0xffffff, width: 5 })
+          timeline.to(fallback, { alpha: 0, duration: 0.46, ease: 'power1.out' }, impactStart)
+        }
+        for (const [index, cell] of cells.entries()) {
+          const point = center(cell)
+          addCellFlash(point.x, point.y, 42, impactStart + index * 0.008)
+        }
+        for (let index = 0; index < 6; index++) {
+          const angle = index * Math.PI / 3
+          addSparkle(to.x + Math.cos(angle) * (28 + (index % 2) * 12), to.y + Math.sin(angle) * (28 + (index % 2) * 12), 34, impactStart + index * 0.015, angle)
+        }
+      } else {
+        const horizontal = event.impact === 'horizontal'
+        const beam = addSprite('effect-beam', horizontal ? extent / 2 : to.x, horizontal ? to.y : extent / 2, extent, 72, 1)
+        if (beam) {
+          if (!horizontal) beam.sprite.rotation = Math.PI / 2
+          beam.sprite.scale.set(beam.baseScaleX * 0.05, beam.baseScaleY * 0.55)
+          timeline.to(beam.sprite.scale, { x: beam.baseScaleX, y: beam.baseScaleY, duration: 0.14, ease: 'power2.out' }, impactStart)
+          timeline.to(beam.sprite, { alpha: 0, duration: timing.stripeTravelSeconds * 0.75, ease: 'power1.in' }, impactStart + 0.05)
+        } else {
+          if (horizontal) fallback.rect(0, to.y - 10, extent, 20).fill({ color: 0xffffff, alpha: 0.82 })
+          else fallback.rect(to.x - 10, 0, 20, extent).fill({ color: 0xffffff, alpha: 0.82 })
+          timeline.to(fallback, { alpha: 0, duration: timing.stripeTravelSeconds, ease: 'power1.out' }, impactStart)
+        }
+        for (const [index, cell] of cells.entries()) {
+          const point = center(cell)
+          addCellFlash(point.x, point.y, 34, impactStart + index * 0.012)
+          if (!compact || index % 2 === 0) addSparkle(point.x, point.y, 26, impactStart + index * 0.012 + 0.02, (randomAt(event.sequence, cell, 3) - 0.5) * 0.8)
+        }
+      }
+    }
     addSparkle(from.x, from.y, 44, 0, 0.2)
     addSparkle(to.x, to.y, 58, FISH_TRAVEL_DURATION, 0)
   }

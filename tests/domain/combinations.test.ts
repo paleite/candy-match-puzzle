@@ -57,7 +57,8 @@ describe('[characterization] P1 special candy combinations: all 15 pairs in both
           expect(plan.conversions.length).toBeGreaterThan(0)
           expect(plan.conversions.every(conversion => conversion.special === 'fish')).toBe(true)
         } else if (left === 'fish' || right === 'fish') {
-          expect(plan.fish).toHaveLength(3)
+          const fishCount = left === 'fish' && right === 'fish' ? 3 : 1
+          expect(plan.fish).toHaveLength(fishCount)
           expect(plan.fish.every(entry => entry === partnerSpecial)).toBe(true)
         } else {
           expect(plan.fish).toEqual([])
@@ -74,16 +75,21 @@ describe('[characterization] P1 special candy combinations: all 15 pairs in both
           expect(survivors).toHaveLength(0)
         }
         if ((left === 'fish' || right === 'fish') && left !== 'bomb' && right !== 'bomb') {
-          expect(accepted.presentation.events.filter(event => event.kind === 'special' && event.special === 'fish')).toHaveLength(3)
+          const fishEvents = accepted.presentation.events.filter(event => event.kind === 'special' && event.special === 'fish')
+          expect(fishEvents).toHaveLength(left === 'fish' && right === 'fish' ? 3 : 1)
+          if (left === 'fish' && right === 'fish') {
+            expect(fishEvents.every(event => event.kind === 'special' && event.special === 'fish' && event.impact === undefined)).toBe(true)
+          }
         }
         const fishWrappedPair = (left === 'fish' && right === 'wrapped') || (right === 'fish' && left === 'wrapped')
         if (fishWrappedPair) {
-          const conversions = accepted.presentation.events.filter(event => event.kind === 'conversion' && event.special === 'wrapped')
-          expect(conversions).toHaveLength(3)
-          for (const conversion of conversions) {
-            if (conversion.kind !== 'conversion') continue
-            expect(accepted.presentation.events.some(event => event.kind === 'special' && event.special === 'wrapped' && event.anchor === conversion.anchor && event.sequence > conversion.sequence)).toBe(true)
-          }
+          expect(accepted.presentation.events.some(event => event.kind === 'conversion' && event.special === 'wrapped')).toBe(false)
+          expect(accepted.presentation.events.some(event => event.kind === 'special' && event.special === 'fish' && event.impact === 'wrapped' && (event.targetCells?.length ?? 0) > 0)).toBe(true)
+        }
+        const fishStripePair = (left === 'fish' && (right === 'horizontal' || right === 'vertical')) || (right === 'fish' && (left === 'horizontal' || left === 'vertical'))
+        if (fishStripePair) {
+          const stripe = left === 'horizontal' || left === 'vertical' ? left : right
+          expect(accepted.presentation.events.some(event => event.kind === 'special' && event.special === 'fish' && event.impact === stripe && (event.targetCells?.length ?? 0) > 0)).toBe(true)
         }
         if (left === 'bomb' && right === 'bomb') {
           expect(accepted.game.board.every(occupant => occupant === null)).toBe(true)

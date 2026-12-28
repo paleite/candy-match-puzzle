@@ -225,6 +225,15 @@ export class PresentationDriver {
         }
       }
     }
+    if (cause?.special === 'fish') {
+      const fishImpact = this.pendingFishImpacts.get(cause.anchor)
+      if (fishImpact !== undefined) {
+        causalDelay = Math.max(causalDelay, fishImpact)
+        if (event.kind === 'special' && event.special === 'wrapped' && event.phase === 'first') {
+          this.wrappedSecondReadyAt.set(event.occupantId, this.now() + causalDelay + this.timing.wrappedInterBlastAnticipationSeconds)
+        }
+      }
+    }
     if (event.kind === 'damage' && cause && this.updateSpecialDelays.has(cause.anchor)) {
       const activationDelay = this.updateSpecialDelays.get(cause.anchor) ?? 0
       causalDelay = Math.max(causalDelay, activationDelay)

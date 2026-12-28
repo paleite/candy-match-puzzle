@@ -93,7 +93,8 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
       effects.push({ cells: [anchor], ...(conversionSource ? { source: conversionSource } : {}) })
     }
     const reservations = new Set<number>()
-    for (const special of plan.fish) effects.push({ fish: true, special, excluded: new Set([first, second]), reservations })
+    const fishOrigin = left.special === 'fish' ? second : right.special === 'fish' ? first : undefined
+    for (const special of plan.fish) effects.push({ fish: true, special, excluded: new Set([first, second]), reservations, ...(fishOrigin !== undefined ? { origin: fishOrigin } : {}) })
     delayed.push(...plan.delayed)
     for (const effect of plan.delayed) {
       const anchor = game.board.findIndex(occupant => occupant?.id === effect.occupantId)
