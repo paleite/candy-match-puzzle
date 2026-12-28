@@ -163,3 +163,94 @@ describe('[characterization] P1 Color Bomb conversion ordering', () => {
     ])
   })
 })
+
+describe('[reference-conformance] Fish combination order and effects', () => {
+  for (const orientation of ['horizontal', 'vertical'] as const) {
+    it(`Fish + ${orientation} striped: one striped fish, ordered partner clear, impact, then target damage`, () => {
+      const fixture = createFixture({
+        layout: boardLayout({ '3,3': 'P:f', '3,4': orientation === 'horizontal' ? 'B:h' : 'B:v' }),
+      })
+      const command = commandFor(fixture, 3, 3, 3, 4)
+      const accepted = acceptCommand(createResolution(fixture.game), command)
+      const events = accepted.presentation.events
+      const fishIndex = events.findIndex(event => event.kind === 'special' && event.special === 'fish')
+      expect(fishIndex).toBeGreaterThanOrEqual(0)
+      const fishEvent = events[fishIndex]
+      expect(fishEvent).toMatchObject({ kind: 'special', special: 'fish', anchor: fixture.index(3, 4), impact: orientation, color: 'purple' })
+      if (fishEvent?.kind !== 'special' || fishEvent.special !== 'fish' || fishEvent.target === undefined) throw new Error('Expected fish event')
+      expect(events.filter(event => event.kind === 'special' && event.special === 'fish')).toHaveLength(1)
+      expect(events.some(event => event.kind === 'conversion')).toBe(false)
+      expect(events.some(event => event.kind === 'special' && (event.special === 'horizontal' || event.special === 'vertical'))).toBe(false)
+      const target = fishEvent.target
+      const line = orientation === 'horizontal'
+        ? Array.from({ length: 8 }, (_, column) => Math.floor(target / 8) * 8 + column)
+        : Array.from({ length: 8 }, (_, row) => row * 8 + target % 8)
+      expect([...(fishEvent.targetCells ?? [])].sort((a, b) => a - b)).toEqual(line)
+
+      const partnerDamageIndex = events.findIndex(event => event.kind === 'damage' && event.removedIds.includes(command.first.id) && event.removedIds.includes(command.second.id))
+      expect(partnerDamageIndex).toBeGreaterThanOrEqual(0)
+      expect(partnerDamageIndex).toBeLessThan(fishIndex)
+      const targetDamageIndex = events.findIndex((event, index) => index > fishIndex && event.kind === 'damage' && event.cause?.special === 'fish' && event.cause.anchor === target)
+      expect(targetDamageIndex).toBeGreaterThan(fishIndex)
+      const targetDamage = events[targetDamageIndex]
+      if (targetDamage?.kind !== 'damage') throw new Error('Expected target damage event')
+      expect(targetDamage.cells).toEqual(expect.arrayContaining([...(fishEvent.targetCells ?? [])]))
+    })
+  }
+
+  it('Fish + wrapped: one wrapped fish, single 5x5 impact, no target conversion or second wrapped phase', () => {
+    const fixture = createFixture({ layout: boardLayout({ '3,3': 'P:f', '3,4': 'B:w' }) })
+    const command = commandFor(fixture, 3, 3, 3, 4)
+    const accepted = acceptCommand(createResolution(fixture.game), command)
+    const events = accepted.presentation.events
+    const fishIndex = events.findIndex(event => event.kind === 'special' && event.special === 'fish')
+    expect(fishIndex).toBeGreaterThanOrEqual(0)
+    const fishEvent = events[fishIndex]
+    expect(fishEvent).toMatchObject({ kind: 'special', special: 'fish', anchor: fixture.index(3, 4), impact: 'wrapped', color: 'purple' })
+    if (fishEvent?.kind !== 'special' || fishEvent.special !== 'fish' || fishEvent.target === undefined) throw new Error('Expected fish event')
+    expect(events.filter(event => event.kind === 'special' && event.special === 'fish')).toHaveLength(1)
+    expect(events.some(event => event.kind === 'conversion')).toBe(false)
+    expect(events.filter(event => event.kind === 'special' && event.special === 'wrapped')).toHaveLength(0)
+    const targetRow = Math.floor(fishEvent.target / 8), targetColumn = fishEvent.target % 8
+    const expected = Array.from({ length: 64 }, (_, index) => index).filter(index => Math.abs(Math.floor(index / 8) - targetRow) <= 2 && Math.abs(index % 8 - targetColumn) <= 2)
+    expect([...(fishEvent.targetCells ?? [])].sort((a, b) => a - b)).toEqual(expected)
+    const partnerDamageIndex = events.findIndex(event => event.kind === 'damage' && event.removedIds.includes(command.first.id) && event.removedIds.includes(command.second.id))
+    expect(partnerDamageIndex).toBeGreaterThanOrEqual(0)
+    expect(partnerDamageIndex).toBeLessThan(fishIndex)
+    const targetDamageIndex = events.findIndex((event, index) => index > fishIndex && event.kind === 'damage' && event.cause?.special === 'fish' && event.cause.anchor === fishEvent.target)
+    expect(targetDamageIndex).toBeGreaterThan(fishIndex)
+  })
+
+  it('Color Bomb + fish converts same-color candies to fish that each activate once on distinct targets', () => {
+    const layout = [
+      'B R:jelly1 G:jelly1 B P:jelly1 R G Y',
+      'G B:jelly1 Y P R G Y P',
+      'R:jelly1 G Y P B G Y P:jelly1',
+      'P R G P:b B:f R G Y',
+      'B G Y P R Y:jelly1 G P',
+      'R:jelly1 G Y P R B G Y',
+      'Y P R G Y P R G',
+      'P R G Y P R G Y',
+    ]
+    const fixture = createFixture({ layout, level: { targetColor: 'orange', targetCount: 0 } })
+    const command = commandFor(fixture, 3, 3, 3, 4)
+    const accepted = acceptCommand(createResolution(fixture.game), command)
+    const events = accepted.presentation.events
+    const bombIndex = events.findIndex(event => event.kind === 'special' && event.special === 'bomb')
+    const conversions = events.flatMap((event, index) => event.kind === 'conversion' ? [{ event, index }] : [])
+    const fishEvents = events.flatMap((event, index) => event.kind === 'special' && event.special === 'fish' ? [{ event, index }] : [])
+    expect(bombIndex).toBeGreaterThanOrEqual(0)
+    expect(conversions).toHaveLength(6)
+    expect(conversions.every(({ event }) => event.special === 'fish' && event.color === 'blue')).toBe(true)
+    expect(fishEvents).toHaveLength(6)
+    expect(fishEvents.every(({ event }) => event.impact === undefined)).toBe(true)
+    expect(conversions.every(({ index }) => index > bombIndex)).toBe(true)
+    expect(fishEvents.every(({ index }) => index > bombIndex)).toBe(true)
+    expect(new Set(fishEvents.map(({ event }) => event.target)).size).toBe(6)
+    fishEvents.forEach(({ event, index }) => {
+      if (event.target === undefined) throw new Error('Expected fish event')
+      expect(event.cause).toMatchObject({ special: 'bomb' })
+      expect(events.findIndex((candidate, candidateIndex) => candidateIndex > index && candidate.kind === 'damage' && candidate.cause?.special === 'fish' && candidate.cause.anchor === event.target)).toBeGreaterThan(index)
+    })
+  })
+})

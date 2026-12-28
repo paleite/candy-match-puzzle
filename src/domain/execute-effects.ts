@@ -15,10 +15,10 @@ export type DamagePresentationEvent =
   | Readonly<{ kind: 'combo'; combo: 'wrapped-stripe'; anchor: number; color: Color; stripeColor: Color; stripe: 'horizontal' | 'vertical'; rows: readonly number[]; columns: readonly number[] }>
   | CreationPresentationEvent
   | Readonly<{ kind: 'special'; special: 'wrapped'; anchor: number; occupantId: number; phase: 'first' | 'second'; targetCells: readonly number[]; cause?: PresentationCause }>
-  | Readonly<{ kind: 'special'; special: Exclude<Special, 'wrapped'>; anchor: number; occupantId?: number; target?: number; targetColor?: Color; targetCells?: readonly number[]; impact?: 'horizontal' | 'vertical' | 'wrapped'; cause?: PresentationCause }>
+  | Readonly<{ kind: 'special'; special: Exclude<Special, 'wrapped'>; anchor: number; occupantId?: number; target?: number; color?: Color; targetColor?: Color; targetCells?: readonly number[]; impact?: 'horizontal' | 'vertical' | 'wrapped'; cause?: PresentationCause }>
 export type Effect =
   | (DamageEffect & { suppressActivation?: ReadonlySet<number>; source?: PresentationCause })
-  | { fish: true; special?: Special; excluded: ReadonlySet<number>; reservations?: Set<number>; source?: PresentationCause; occupantId?: number; origin?: number }
+  | { fish: true; special?: Special; color?: Color; excluded: ReadonlySet<number>; reservations?: Set<number>; source?: PresentationCause; occupantId?: number; origin?: number }
 
 export function executeEffects(initial: Game, initialEffects: readonly Effect[], initialWave: MatchWave) {
   let game = initial
@@ -29,6 +29,14 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
   const removedIds = new Set<number>()
   let chocolateRemoved = false
   const delayed: { occupantId: number; radius: number }[] = []
+  const convertedFishReservations = new Map<number, Set<number>>()
+  const reservationSet = (anchor: number): Set<number> => {
+    const existing = convertedFishReservations.get(anchor)
+    if (existing) return existing
+    const created = new Set<number>()
+    convertedFishReservations.set(anchor, created)
+    return created
+  }
   for (let cursor = 0; cursor < pending.length; cursor++) {
     if (cursor >= 4096) return { game: finalizeAttempt(game, 'failed'), removedIds, chocolateRemoved, delayed, presentation, wave: { ...wave, activatedIds: activated } }
     const queued = pending[cursor]!
@@ -58,6 +66,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
         anchor: origin,
         ...(queued.occupantId !== undefined ? { occupantId: queued.occupantId } : {}),
         target,
+        ...(queued.color ? { color: queued.color } : {}),
         ...(impact ? { impact, targetCells } : {}),
         ...(parentSource ? { cause: parentSource } : {}),
       })
@@ -74,7 +83,16 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
       activated.add(occupant.id)
       game = awardScore(game, scorePoints.specialActivation[special])
       if (special === 'fish') {
-        pending.push({ fish: true, excluded: new Set(effect.cells), source: { special, anchor: index }, occupantId: occupant.id, origin: index })
+        const convertedByBomb = effectSource?.special === 'bomb'
+        pending.push({
+          fish: true,
+          excluded: new Set(effect.cells),
+          source: convertedByBomb ? effectSource : { special, anchor: index },
+          occupantId: occupant.id,
+          origin: index,
+          color: occupant.color,
+          ...(convertedByBomb ? { reservations: reservationSet(effectSource.anchor) } : {}),
+        })
       } else if (special === 'wrapped') {
         const cells = specialCells(game, index, special)
         retained.set(index, { id: occupant.id, color: occupant.color, armed: true })

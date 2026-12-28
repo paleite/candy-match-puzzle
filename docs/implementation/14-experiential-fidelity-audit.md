@@ -502,3 +502,29 @@ Channel metadata was re-verified for the cited videos:
 - Existing wrapped+striped, Color Bomb+Striped/Wrapped/Fish/Bomb, Wrapped+Wrapped, Striped+Striped, and Fish+Fish behavior was compared against current Fandom/King sources; no code change was needed for those pair mechanics in this pass.
 - Final checks after this pass: `pnpm test` 13 files / 157 tests passed, `pnpm typecheck` passed, `pnpm lint` passed, `pnpm build` passed.
 - Remaining differences: exact Fish 3.0 targeting/retargeting weighting is approximate; Color Bomb+Striped existing-stripe handling has web/mobile platform differences; giant wrapped+striped art remains a scaled wrapped sprite; combo popup/audio timing is generic.
+
+## Follow-up pass 10: Fish combo presentation order and visual states
+
+### Defined order
+
+- **Fish + Striped:** swap completes and both partners are consumed; a single striped fish (fish color with white stripe bars matching the striped partner's orientation) travels from the post-swap fish cell to the target; on arrival the stripe effect activates along the target row/column and target damage follows. The target is not converted into a striped candy.
+- **Fish + Wrapped:** swap completes and both partners are consumed; a single wrapped fish (fish color with white wrapper cross/ring) travels to the target; on arrival one 5×5 blast applies. No target conversion and no second wrapped phase.
+- **Fish + Color Bomb:** swap completes; Color Bomb event and simultaneous conversion events make all other same-color candies visible as fish sprites at swap completion; Color Bomb beam/conversion interval follows; converted fish activate in row-major order after the beam, each choosing a distinct target and launching once (no three-way split); target damage arrives after fish travel.
+- **Fish + Fish:** three fish launch from the combination origin to distinct targets; each target takes damage after fish travel.
+
+### Changes
+
+- `src/domain/execute-effects.ts`: fish effects/events carry `color` for combo fish art; converted fish activated by a Color Bomb inherit the bomb cause, share a target-reservation set with sibling converted fish, and no longer launch at swap time before the bomb beam.
+- `src/domain/command-resolution.ts`: passes the fish color into combination fish effects.
+- `src/assets/pixi-effects.ts`: fish flight uses the colored fish art and renders a striped fish (white bars oriented by partner stripe) for Fish+Striped and a wrapped fish (white cross and golden ring) for Fish+Wrapped; normal fish use the colored fish art.
+- `src/presentation/driver.ts`: existing bomb-cause timing now applies to converted fish events because they carry the bomb cause; converted fish launch after the beam/conversion interval in row-major stagger and target damage waits for fish travel.
+- `tests/domain/combinations.test.ts`: added reference-conformance tests for Fish+Striped (both orientations), Fish+Wrapped, and Fish+Color Bomb order, conversion count, no-split behavior, single activation per fish and distinct targets.
+- `tests/domain/presentation-sequencing.test.ts`: added driver timing regression tests for Fish+Striped/Wrapped partner clear → fish travel → impact damage, and Fish+Color Bomb conversion → beam/conversion delay → row-major fish activation → target damage.
+
+### Verification
+
+- Seeded Chromium Fish+Striped capture (`/tmp/fish-striped-180.png`, `/tmp/fish-striped-280.png`): swap shows a green fish with white stripe bars at the post-swap fish cell; fish travels to the top-row red target; horizontal row beam and target damage follow; no target conversion.
+- Seeded Chromium Fish+Color Bomb capture (`/tmp/fish-bomb-100.png` through `/tmp/fish-bomb-2000.png`): blue candies become visible fish sprites first; Color Bomb burst follows; converted fish launch one-by-one after the beam; target cells clear after each fish travels.
+- Focused regression run after this pass: `pnpm test -- tests/domain/combinations.test.ts tests/domain/presentation-sequencing.test.ts` 13 files / 165 tests passed; `pnpm typecheck` passed; `pnpm lint` passed.
+- Final full checks after the last edit: `pnpm test` 13 files / 165 tests passed; `pnpm typecheck` passed; `pnpm lint` passed; `pnpm build` passed.
+- Remaining differences: exact Fish 3.0 target/retarget weighting remains approximate; Color Bomb+Striped existing-stripe handling has web/mobile differences; combo popup/audio timing is generic.

@@ -432,3 +432,94 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     driver.dispose()
   })
 })
+
+describe('[reference-conformance] Fish combination presentation order', () => {
+  function captureDelays(accepted: ReturnType<typeof acceptCommand>) {
+    const shown: { event: PresentationEffectEvent; delay: number }[] = []
+    const host: PresentationHost = {
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: () => null,
+      showEffect: (event, _onComplete, delay = 0) => {
+        shown.push({ event, delay })
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      terminalPresented: () => undefined,
+    }
+    const driver = new PresentationDriver(host)
+    driver.update({ generation: 1, log: accepted.presentation, snapshot: { game: accepted.game, moving: new Set(), selected: null } })
+    driver.dispose()
+    return shown
+  }
+
+  for (const [partner, impact] of [['h', 'horizontal'], ['v', 'vertical'], ['w', 'wrapped']] as const) {
+    it(`Fish + ${impact}: partner clear, fish travel, then impact damage`, () => {
+      const fixture = createFixture({ layout: boardLayout({ '3,3': 'P:f', '3,4': `B:${partner}` }) })
+      const first = { index: fixture.index(3, 3), id: fixture.idAt(3, 3) }
+      const second = { index: fixture.index(3, 4), id: fixture.idAt(3, 4) }
+      const accepted = acceptCommand(fixture.resolution, { first, second })
+      const shown = captureDelays(accepted)
+      const fishEntry = shown.find(entry => entry.event.kind === 'special' && entry.event.special === 'fish')
+      expect(fishEntry).toBeDefined()
+      if (!fishEntry || fishEntry.event.kind !== 'special' || fishEntry.event.special !== 'fish') throw new Error('Expected fish effect')
+      expect(fishEntry.delay).toBe(0)
+      expect(fishEntry.event).toMatchObject({ impact, color: 'purple' })
+      const target = fishEntry.event.target
+      if (target === undefined) throw new Error('Expected fish target')
+      const partnerDamage = shown.find(entry => entry.event.kind === 'damage' && entry.event.removedIds.includes(first.id) && entry.event.removedIds.includes(second.id))
+      const targetDamage = shown.find(entry => entry.event.kind === 'damage' && entry.event.cause?.special === 'fish' && entry.event.cause.anchor === target)
+      expect(partnerDamage).toBeDefined()
+      expect(targetDamage).toBeDefined()
+      if (!partnerDamage || !targetDamage) throw new Error('Expected fish damage effects')
+      expect(partnerDamage.delay).toBe(0)
+      expect(targetDamage.delay).toBeCloseTo(PRESENTATION_TIMING.fishTravelSeconds)
+      expect(shown.indexOf(partnerDamage)).toBeLessThan(shown.indexOf(fishEntry))
+      expect(shown.indexOf(fishEntry)).toBeLessThan(shown.indexOf(targetDamage))
+    })
+  }
+
+  it('Color Bomb + fish converts first, then launches fish in row-major conversion order after the beam', () => {
+    const layout = [
+      'B R:jelly1 G:jelly1 B P:jelly1 R G Y',
+      'G B:jelly1 Y P R G Y P',
+      'R:jelly1 G Y P B G Y P:jelly1',
+      'P R G P:b B:f R G Y',
+      'B G Y P R Y:jelly1 G P',
+      'R:jelly1 G Y P R B G Y',
+      'Y P R G Y P R G',
+      'P R G Y P G Y P',
+    ]
+    const fixture = createFixture({ layout, level: { targetColor: 'orange', targetCount: 0 } })
+    const first = { index: fixture.index(3, 3), id: fixture.idAt(3, 3) }
+    const second = { index: fixture.index(3, 4), id: fixture.idAt(3, 4) }
+    const accepted = acceptCommand(fixture.resolution, { first, second })
+    const shown = captureDelays(accepted)
+    const conversionAnchors: number[] = []
+    for (const entry of shown) {
+      if (entry.event.kind === 'conversion') {
+        expect(entry.delay).toBe(0)
+        conversionAnchors.push(entry.event.anchor)
+      }
+    }
+    expect(conversionAnchors).toHaveLength(6)
+    const fishEntries = shown.flatMap(entry => entry.event.kind === 'special' && entry.event.special === 'fish' && entry.event.target !== undefined
+      ? [{ entry, anchor: entry.event.anchor, target: entry.event.target, cause: entry.event.cause }]
+      : [])
+    expect(fishEntries).toHaveLength(6)
+    const beamBase = PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds + PRESENTATION_TIMING.bombConversionSeconds
+    for (const fish of fishEntries) {
+      const order = conversionAnchors.indexOf(fish.anchor)
+      expect(order).toBeGreaterThanOrEqual(0)
+      expect(fish.entry.delay).toBeCloseTo(beamBase + order * PRESENTATION_TIMING.convertedActivationStaggerSeconds)
+      expect(fish.cause).toMatchObject({ special: 'bomb' })
+      const targetDamage = shown.find(candidate => candidate.event.kind === 'damage' && candidate.event.cause?.special === 'fish' && candidate.event.cause.anchor === fish.target)
+      expect(targetDamage).toBeDefined()
+      if (!targetDamage) continue
+      expect(targetDamage.delay).toBeCloseTo(fish.entry.delay + PRESENTATION_TIMING.fishTravelSeconds)
+      expect(shown.indexOf(fish.entry)).toBeLessThan(shown.indexOf(targetDamage))
+      expect(shown.indexOf(fish.entry)).toBeGreaterThan(conversionAnchors.length - 1)
+    }
+    expect(new Set(fishEntries.map(fish => fish.target)).size).toBe(6)
+  })
+})

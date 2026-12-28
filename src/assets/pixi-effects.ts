@@ -41,7 +41,7 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
   const timing = PRESENTATION_TIMING
   const compact = typeof window !== 'undefined' && (window.matchMedia('(max-width: 600px)').matches || navigator.hardwareConcurrency <= 4)
 
-  const addSprite = (id: ImageId, x: number, y: number, width: number, height: number, alpha = 1, anchorX = 0.5, anchorY = 0.5): SpriteHandle | null => {
+  const addSprite = (id: ImageId, x: number, y: number, width: number, height: number, alpha = 1, anchorX = 0.5, anchorY = 0.5, parent: Container = container): SpriteHandle | null => {
     const texture: Texture | undefined = textures.get(id)
     if (!texture) return null
     const sprite = new Sprite(texture)
@@ -51,7 +51,7 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
     const baseScaleY = height / texture.height
     sprite.scale.set(baseScaleX, baseScaleY)
     sprite.alpha = alpha
-    container.addChild(sprite)
+    parent.addChild(sprite)
     return { sprite, baseScaleX, baseScaleY }
   }
 
@@ -419,41 +419,62 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
       timeline.to(targetPulse.sprite, { alpha: 0.25, duration: FISH_TRAVEL_DURATION * 0.6, ease: 'power1.in' }, 0.08)
       timeline.to(targetPulse.sprite, { alpha: 0, duration: 0.16, ease: 'power1.out' }, FISH_TRAVEL_DURATION)
     }
-    const fish = addSprite('special-fish', from.x, from.y, 56, 56, 1)
-    if (fish) {
-      const baseX = fish.baseScaleX
-      const baseY = fish.baseScaleY
-      fish.sprite.rotation = direction
-      fish.sprite.scale.set(baseX * 0.86, baseY * 0.86)
-      const travel = { t: 0 }
-      timeline.to(travel, {
-        t: 1,
-        duration: FISH_TRAVEL_DURATION,
-        ease: 'power1.inOut',
-        onUpdate: () => {
-          const t = travel.t, inverse = 1 - t
-          fish.sprite.x = inverse * inverse * from.x + 2 * inverse * t * controlX + t * t * to.x
-          fish.sprite.y = inverse * inverse * from.y + 2 * inverse * t * controlY + t * t * to.y
-          fish.sprite.rotation = direction + Math.sin(t * Math.PI * 5) * 0.14
-          fish.sprite.scale.set(baseX * (0.86 + 0.14 * Math.abs(Math.sin(t * Math.PI * 6))), baseY * (0.92 + 0.08 * Math.cos(t * Math.PI * 12)))
-        },
-      }, 0)
-      const bubbleCount = compact ? 2 : 4
-      for (let bubbleIndex = 0; bubbleIndex < bubbleCount; bubbleIndex++) {
-        const t = 0.12 + bubbleIndex * (0.64 / bubbleCount)
-        const inverse = 1 - t
-        const bubble = addSprite('effect-fish-trail', inverse * inverse * from.x + 2 * inverse * t * controlX + t * t * to.x, inverse * inverse * from.y + 2 * inverse * t * controlY + t * t * to.y, 22, 22, 0)
-        if (!bubble) continue
-        bubble.sprite.scale.set(bubble.baseScaleX * 0.4, bubble.baseScaleY * 0.4)
-        timeline.to(bubble.sprite, { alpha: 0.85, duration: 0.08, ease: 'power1.out' }, t * FISH_TRAVEL_DURATION * 0.6)
-        timeline.to(bubble.sprite.scale, { x: bubble.baseScaleX * 1.1, y: bubble.baseScaleY * 1.1, duration: 0.22, ease: 'power1.out' }, t * FISH_TRAVEL_DURATION * 0.6)
-        timeline.to(bubble.sprite, { alpha: 0, duration: 0.22, ease: 'power1.in' }, t * FISH_TRAVEL_DURATION * 0.6 + 0.12)
-      }
-      timeline.to(fish.sprite, { alpha: 0, duration: 0.1, ease: 'power1.in' }, FISH_TRAVEL_DURATION - 0.04)
-    } else {
-      fallback.ellipse(from.x, from.y, 17, 10).fill(0xffffff).poly([from.x - 13, from.y, from.x - 23, from.y - 10, from.x - 23, from.y + 10]).fill(0xffffff)
-      timeline.to(fallback, { x: to.x - from.x, y: to.y - from.y, alpha: 0, duration: FISH_TRAVEL_DURATION, ease: 'power1.inOut' }, 0)
+    const fishGroup = new Container()
+    fishGroup.position.set(from.x, from.y)
+    container.addChild(fishGroup)
+    const fishArt = (event.color ? `candy-${event.color}-fish` : 'special-fish') as ImageId
+    const fish = addSprite(textures.has(fishArt) ? fishArt : 'special-fish', 0, 0, 58, 58, 1, 0.5, 0.5, fishGroup)
+    if (!fish) {
+      const shape = new Graphics()
+      shape.ellipse(0, 0, 19, 11).fill(0xffffff).poly([-14, 0, -26, -11, -26, 11]).fill(0xffffff)
+      fishGroup.addChild(shape)
     }
+    if (event.impact) {
+      const decoration = new Graphics()
+      if (event.impact === 'wrapped') {
+        decoration.roundRect(-4, -21, 8, 42, 4).fill({ color: 0xffffff, alpha: 0.95 })
+        decoration.roundRect(-21, -4, 42, 8, 4).fill({ color: 0xffffff, alpha: 0.95 })
+        decoration.circle(0, 0, 25).stroke({ color: 0xffe58a, width: 3, alpha: 0.9 })
+      } else {
+        const horizontal = event.impact === 'horizontal'
+        const bars = horizontal
+          ? [[-10, 30, 5], [-3.5, 40, 5], [3.5, 40, 5], [10, 30, 5]]
+          : [[-10, 22, 5], [-3.5, 32, 5], [3.5, 32, 5], [10, 22, 5]]
+        for (const [offset, length, thickness] of bars) {
+          if (offset === undefined || length === undefined || thickness === undefined) continue
+          if (horizontal) decoration.roundRect(-length / 2, offset - thickness / 2, length, thickness, thickness / 2).fill({ color: 0xffffff, alpha: 0.92 })
+          else decoration.roundRect(offset - thickness / 2, -length / 2, thickness, length, thickness / 2).fill({ color: 0xffffff, alpha: 0.92 })
+        }
+      }
+      fishGroup.addChild(decoration)
+    }
+    fishGroup.rotation = direction
+    fishGroup.scale.set(0.86, 0.86)
+    const travel = { t: 0 }
+    timeline.to(travel, {
+      t: 1,
+      duration: FISH_TRAVEL_DURATION,
+      ease: 'power1.inOut',
+      onUpdate: () => {
+        const t = travel.t, inverse = 1 - t
+        fishGroup.x = inverse * inverse * from.x + 2 * inverse * t * controlX + t * t * to.x
+        fishGroup.y = inverse * inverse * from.y + 2 * inverse * t * controlY + t * t * to.y
+        fishGroup.rotation = direction + Math.sin(t * Math.PI * 5) * 0.14
+        fishGroup.scale.set(0.86 + 0.14 * Math.abs(Math.sin(t * Math.PI * 6)), 0.92 + 0.08 * Math.cos(t * Math.PI * 12))
+      },
+    }, 0)
+    const bubbleCount = compact ? 2 : 4
+    for (let bubbleIndex = 0; bubbleIndex < bubbleCount; bubbleIndex++) {
+      const t = 0.12 + bubbleIndex * (0.64 / bubbleCount)
+      const inverse = 1 - t
+      const bubble = addSprite('effect-fish-trail', inverse * inverse * from.x + 2 * inverse * t * controlX + t * t * to.x, inverse * inverse * from.y + 2 * inverse * t * controlY + t * t * to.y, 22, 22, 0)
+      if (!bubble) continue
+      bubble.sprite.scale.set(bubble.baseScaleX * 0.4, bubble.baseScaleY * 0.4)
+      timeline.to(bubble.sprite, { alpha: 0.85, duration: 0.08, ease: 'power1.out' }, t * FISH_TRAVEL_DURATION * 0.6)
+      timeline.to(bubble.sprite.scale, { x: bubble.baseScaleX * 1.1, y: bubble.baseScaleY * 1.1, duration: 0.22, ease: 'power1.out' }, t * FISH_TRAVEL_DURATION * 0.6)
+      timeline.to(bubble.sprite, { alpha: 0, duration: 0.22, ease: 'power1.in' }, t * FISH_TRAVEL_DURATION * 0.6 + 0.12)
+    }
+    timeline.to(fishGroup, { alpha: 0, duration: 0.1, ease: 'power1.in' }, FISH_TRAVEL_DURATION - 0.04)
     if (event.impact) {
       const impactStart = FISH_TRAVEL_DURATION
       const cells = event.targetCells ?? []
