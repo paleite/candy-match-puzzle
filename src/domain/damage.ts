@@ -1,5 +1,6 @@
 import type { Game } from './core'
 import { type DamageEffect, effectTargets } from './effects'
+import { canBeRemovedByEffect } from './eligibility'
 
 export type DamageResult = Readonly<{ game: Game; removedIds: ReadonlySet<number>; chocolateRemoved: boolean }>
 
@@ -26,7 +27,7 @@ export function applyDamage(game: Game, effects: readonly DamageEffect[]): Damag
       if (overlay[index]! > 0) overlay[index] = overlay[index]! - 1
       else {
         const occupant = board[index]
-        if (occupant && !occupant.armed) removeOccupant(index)
+        if (canBeRemovedByEffect(occupant)) removeOccupant(index)
       }
       if (frosting[index]! > 0) frosting[index] = frosting[index]! - 1
       if (chocolate[index]) { chocolate[index] = false; chocolateRemoved = true }

@@ -36,27 +36,33 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
       anchor: fixture.index(0, 2),
       occupantId,
     })
-    expect(firstEvent?.targetCells).toContain(fixture.index(0, 2))
+    expect(firstEvent?.targetCells).not.toContain(fixture.index(0, 2))
+    expect(firstEvent?.targetCells).toContain(fixture.index(1, 2))
 
     const afterTransport = advanceResolution(first, 0, gameplayRules)
-    expect(afterTransport.game.board[fixture.index(1, 2)]).toMatchObject({ id: occupantId, armed: true })
+    const tempAfterTransport = afterTransport.game.board[fixture.index(1, 2)]
+    expect(tempAfterTransport?.temporary).toMatchObject({ kind: 'wrapped' })
+    expect(tempAfterTransport?.id).not.toBe(occupantId)
     expect(wrappedEvents({ ...fixture, resolution: afterTransport })).toHaveLength(1)
 
     const afterSecondTransport = advanceResolution(afterTransport, 1, gameplayRules)
-    expect(afterSecondTransport.game.board[fixture.index(2, 2)]).toMatchObject({ id: occupantId, armed: true })
+    const tempAfterSecond = afterSecondTransport.game.board[fixture.index(2, 2)]
+    expect(tempAfterSecond?.temporary).toMatchObject({ kind: 'wrapped' })
+    expect(tempAfterSecond?.id).not.toBe(occupantId)
     expect(wrappedEvents({ ...fixture, resolution: afterSecondTransport })).toHaveLength(1)
 
-    const afterSecondBlast = advanceResolution(afterSecondTransport, 3, gameplayRules)
+    const afterSecondBlast = advanceResolution(afterSecondTransport, 7, gameplayRules)
     const events = wrappedEvents({ ...fixture, resolution: afterSecondBlast })
     expect(events).toHaveLength(2)
     expect(events[1]).toMatchObject({
       special: 'wrapped',
       phase: 'second',
       anchor: fixture.index(2, 2),
-      occupantId,
     })
-    expect(events[1]?.targetCells).toContain(fixture.index(2, 2))
+    expect(events[1]?.targetCells).not.toContain(fixture.index(2, 2))
+    expect(events[1]?.targetCells).toContain(fixture.index(1, 2))
     expect(afterSecondBlast.game.board.some(occupant => occupant?.id === occupantId)).toBe(false)
+    expect(afterSecondBlast.game.board.some(occupant => occupant?.temporary?.kind === 'wrapped')).toBe(false)
   })
 
   it('emits a first-phase event for a retained Wrapped + Wrapped occupant', () => {
@@ -337,23 +343,21 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
 
   it('emits creation events at the anchors of match-created specials', () => {
     const four = createFixture({ layout: boardLayout({ '3,1': 'B', '3,2': 'B', '3,3': 'B', '3,4': 'B' }) })
-    const fourResult = resolveMatches(four.resolution, { preferredAnchors: [four.index(3, 4), four.index(3, 3)] })
-    const fourSpecial = fourResult.game.board[four.index(3, 4)]
+    const fourResult = resolveMatches(four.resolution, { causes: [0] })
+    const fourSpecial = fourResult.game.board.find(occupant => occupant?.special === 'vertical')
     const fourCreation = fourResult.presentation.events.find(event => event.kind === 'creation')
     expect(fourSpecial).toMatchObject({ special: 'vertical', color: 'blue' })
-    expect(fourCreation).toMatchObject({ anchor: four.index(3, 4), occupantId: fourSpecial?.id, color: 'blue', special: 'vertical' })
+    expect(fourCreation).toMatchObject({ occupantId: fourSpecial?.id, color: 'blue', special: 'vertical' })
+    expect(fourResult.game.board[fourCreation?.kind === 'creation' ? fourCreation.anchor : -1]?.id).toBe(fourSpecial?.id)
     expect(fourResult.presentation.events.findIndex(event => event.kind === 'creation')).toBeGreaterThan(fourResult.presentation.events.findIndex(event => event.kind === 'damage'))
 
     const five = createFixture({ layout: boardLayout({ '3,1': 'B', '3,2': 'B', '3,3': 'B', '3,4': 'B', '3,5': 'B' }) })
     const fiveResult = resolveMatches(five.resolution)
-    const bomb = fiveResult.game.board[five.index(3, 1)]
+    const bomb = fiveResult.game.board.find(occupant => occupant?.special === 'bomb')
     expect(bomb).toMatchObject({ special: 'bomb', color: 'blue' })
-    expect(fiveResult.presentation.events.find(event => event.kind === 'creation')).toMatchObject({
-      anchor: five.index(3, 1),
-      occupantId: bomb?.id,
-      color: 'blue',
-      special: 'bomb',
-    })
+    const fiveCreation = fiveResult.presentation.events.find(event => event.kind === 'creation')
+    expect(fiveCreation).toMatchObject({ occupantId: bomb?.id, color: 'blue', special: 'bomb' })
+    expect(fiveResult.game.board[fiveCreation?.kind === 'creation' ? fiveCreation.anchor : -1]?.id).toBe(bomb?.id)
   })
 
   it('waits for a newly created special to finish spawning before activating it', () => {

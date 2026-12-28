@@ -1,5 +1,7 @@
 import type { BoosterInventory } from '../domain/boosters'
 import type { Board, Candy, Color, Game } from '../domain/core'
+import { isTemporaryWrapped } from '../domain/eligibility'
+import { deriveItemRng } from '../domain/random'
 import type { Special } from '../domain/specials'
 import { type Level, LevelSchema } from './schema'
 
@@ -217,12 +219,12 @@ function assertMatchFree(board: Board): Board {
   for (const color of COLORS) {
     for (let index = 0; index < board.length; index++) {
       const occupant = board[index]
-      if (!occupant || occupant.licorice || occupant.special === 'bomb' || occupant.armed || occupant.color !== color) continue
+      if (!occupant || occupant.licorice || occupant.special === 'bomb' || isTemporaryWrapped(occupant) || occupant.color !== color) continue
       const row = Math.floor(index / 8), column = index % 8
       const at = (r: number, c: number) => r >= 0 && r < 8 && c >= 0 && c < 8 ? board[r * 8 + c] : null
       const same = (r: number, c: number) => {
         const other = at(r, c)
-        return !!other && !other.licorice && other.special !== 'bomb' && !other.armed && other.color === color
+        return !!other && !other.licorice && other.special !== 'bomb' && !isTemporaryWrapped(other) && other.color === color
       }
       if (column <= 5 && same(row, column + 1) && same(row, column + 2)) throw new Error(`Debug board has a horizontal match at ${index}`)
       if (row <= 5 && same(row + 1, column) && same(row + 2, column)) throw new Error(`Debug board has a vertical match at ${index}`)
@@ -252,6 +254,8 @@ export function createDebugGame(debug: DebugLevel, seed: number = debug.level.se
     chocolate: [...debug.level.chocolate],
     overlay: [...debug.level.overlay],
     seed: seed >>> 0,
+    itemRng: deriveItemRng(seed >>> 0),
+    lastSwap: null,
     nextId: Math.max(0, ...debug.board.map(candy => candy?.id ?? 0)) + 1,
     moves: debug.level.moves,
     remaining: debug.level.targetCount,

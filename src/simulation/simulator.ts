@@ -1,4 +1,5 @@
 import { createGame, type Game, move, size } from '../domain/core'
+import { isTemporaryWrapped } from '../domain/eligibility'
 import { type OccupantReference, type SwapCommand, validateCommand } from '../domain/interaction'
 import { attemptResult, objectiveShortfall, objectiveState, objectiveTotal } from '../domain/scoring'
 import { groups, type Special } from '../domain/specials'
@@ -74,7 +75,7 @@ function candidateCommands(game: VisibleGame): readonly SwapCommand[] {
   const last = game.board.length - 1
   for (let index = 0; index <= last; index++) {
     const occupant = game.board[index]
-    if (!occupant || game.overlay[index] || occupant.armed) continue
+    if (!occupant || game.overlay[index] || isTemporaryWrapped(occupant)) continue
     const first: OccupantReference = { index, id: occupant.id }
     const column = index % size
     const targets: number[] = []

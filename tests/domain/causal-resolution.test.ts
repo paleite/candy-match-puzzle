@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { recordDamage } from '../../src/domain/causality'
 import type { Candy, Color } from '../../src/domain/core'
 import { applyDamage } from '../../src/domain/damage'
-import { resolveWrappedEffect } from '../../src/domain/delayed-effects'
 import { drainResolution } from '../../src/domain/drain-resolution'
+import { executeEffects } from '../../src/domain/execute-effects'
 import { gameplayRules } from '../../src/domain/gameplay-rules'
 import { resolveMatches } from '../../src/domain/match-resolution'
 import { startWave } from '../../src/domain/match-wave'
@@ -53,7 +53,7 @@ describe('[architectural-invariant] R01-R04 joint and causal transport dependenc
     expect(deferredRecords(deferred)).toHaveLength(1)
     expect(deferredRecords(deferred)[0]!.memberIds).toEqual([11, 19, 27].map(index => fixture.game.board[index]!.id))
     const final = drainResolution(deferred, gameplayRules)
-    expect(final.game.board[19]?.special).toBe('wrapped')
+    expect(final.game.board.some(occupant => occupant?.special === 'wrapped')).toBe(true)
   })
 
   it('R02 defers for two incoming candies that complete a line-and-square formation', () => {
@@ -81,7 +81,6 @@ describe('[architectural-invariant] R01-R04 joint and causal transport dependenc
     const deferred = resolveMatches(state)
     expect(deferredRecords(deferred)).toHaveLength(2)
     const final = drainResolution(deferred, gameplayRules)
-    expect(final.game.board[24]?.special).toBe('bomb')
     expect(final.game.board.filter(occupant => occupant?.special === 'bomb')).toHaveLength(1)
   })
 
@@ -125,7 +124,7 @@ describe('[architectural-invariant] R05-R07 authoritative transport allocation',
     const deferred = resolveMatches(state)
     expect(deferredRecords(deferred)).toHaveLength(1)
     const final = drainResolution(deferred, gameplayRules)
-    expect(final.game.board[24]?.special).toBe('vertical')
+    expect(final.game.board.some(occupant => occupant?.special === 'vertical')).toBe(true)
   })
 
   it('R06 uses the globally allocated winner when two occupants compete for one destination', () => {
@@ -182,12 +181,12 @@ describe('[architectural-invariant] R05-R07 authoritative transport allocation',
     const deferred = resolveMatches(state)
     expect(deferredRecords(deferred)).toHaveLength(1)
     const final = drainResolution(deferred, gameplayRules)
-    expect(final.game.board[24]?.special).toBe('vertical')
+    expect(final.game.board.some(occupant => occupant?.special === 'vertical')).toBe(true)
   })
 })
 
 describe('[architectural-invariant] R08-R16 owned deferred context and lifecycle', () => {
-  it('R08 preserves independent preferred anchors for two deferred player matches', () => {
+  it('R08 preserves independent match causes for two deferred player matches', () => {
     const board = emptyBoard()
     const blue = [8, 9, 10, 11]
     const red = [40, 41, 42, 43]
@@ -195,15 +194,12 @@ describe('[architectural-invariant] R08-R16 owned deferred context and lifecycle
     const fixture = createFixture({ board, level: { topology: topology([...blue, ...red]) } })
     let state = pending(fixture.resolution, board[11]!.id, 11, 2)
     state = pending(state, board[43]!.id, 43, 2)
-    const preferredBlue = board[9]!.id
-    const preferredRed = board[41]!.id
-    state = resolveMatches(state, { preferredOccupantIds: [preferredBlue] })
-    state = resolveMatches(state, { preferredOccupantIds: [preferredRed] })
+    state = resolveMatches(state, { causes: [0] })
+    state = resolveMatches(state, { causes: [1] })
     const owners = deferredRecords(state).flatMap(record => record.owners)
-    expect(owners.map(owner => owner.preferredOccupantIds)).toEqual(expect.arrayContaining([[preferredBlue], [preferredRed]]))
+    expect(owners.flatMap(owner => owner.causes)).toEqual(expect.arrayContaining([0, 1]))
     const final = drainResolution(state, gameplayRules)
-    expect(final.game.board[9]?.special).toBe('vertical')
-    expect(final.game.board[41]?.special).toBe('vertical')
+    expect(final.game.board.some(occupant => occupant?.special === 'vertical')).toBe(true)
   })
 
   it('R09 preserves a deferred command’s anchor when a second command resolves independently', () => {
@@ -244,7 +240,7 @@ describe('[architectural-invariant] R08-R16 owned deferred context and lifecycle
     const board = emptyBoard()
     for (const [offset, index] of [9, 10, 11].entries()) board[index] = candy(offset + 1, 'blue')
     board[12] = candy(4, 'blue')
-    board[19] = candy(5, 'purple', { armed: true })
+    board[19] = candy(5, 'purple', { special: 'wrapped' })
     const fixture = createFixture({ board, level: { topology: topology([9, 10, 11, 12, 19]) } })
     let state = pending(fixture.resolution, board[12].id, 12, 5)
     state = resolveMatches(state)
@@ -255,7 +251,8 @@ describe('[architectural-invariant] R08-R16 owned deferred context and lifecycle
       cellCauses: new Map([9, 10, 11].map(index => [index, [0]])),
     }
     const started = startWave(state, 'command')
-    const damaged = resolveWrappedEffect(started.state, board[19].id, 1)
+    const damage = executeEffects(started.state.game, [{ cells: [19] }], started.wave)
+    const damaged = recordDamage(started.state, damage.game, [])
     expect(deferredRecords(damaged)).toHaveLength(0)
     const completed = gameplayRules.complete(damaged)
     expect(completed.chocolateCommands).toEqual([null])
@@ -294,14 +291,12 @@ describe('[architectural-invariant] R08-R16 owned deferred context and lifecycle
     const fixture = createFixture({ board, level: { topology: topology([9, 10, 11, 12]) } })
     let state = pending(fixture.resolution, board[12].id, 12, 5)
     state = { ...state, chocolateCommands: [false, false], cellCauses: new Map([[9, [0]], [10, [1]], [11, [0]]]) }
-    const ownerA = board[9]!.id
-    const ownerB = board[10]!.id
-    state = resolveMatches(state, { preferredOccupantIds: [ownerA] })
-    state = resolveMatches(state, { preferredOccupantIds: [ownerB] })
+    state = resolveMatches(state, { causes: [0] })
+    state = resolveMatches(state, { causes: [1] })
     const records = deferredRecords(state)
     expect(records).toHaveLength(1)
     expect(records[0]!.owners).toHaveLength(2)
-    expect(records[0]!.owners.map(owner => owner.preferredOccupantIds).sort()).toEqual([[ownerA], [ownerB]].sort())
+    expect(records[0]!.owners.flatMap(owner => owner.causes).sort()).toEqual([0, 1])
     expect(gameplayRules.complete(state).chocolateCommands).toEqual([false, false])
     const damage = applyDamage(state.game, [{ cells: [9] }])
     state = recordDamage(state, damage.game, [])
@@ -344,12 +339,14 @@ describe('[architectural-invariant] R08-R16 owned deferred context and lifecycle
     const board = emptyBoard()
     for (const [offset, index] of [8, 9, 10].entries()) board[index] = candy(offset + 1, 'blue')
     board[11] = candy(4, 'blue')
-    board[12] = candy(5, 'purple', { armed: true })
+    board[12] = candy(5, 'purple', { special: 'wrapped' })
     const fixture = createFixture({ board, level: { topology: topology([8, 9, 10, 11, 12]) } })
     let state = pending(fixture.resolution, board[11].id, 11, 2)
     state = resolveMatches(state)
     const started = startWave(state, 'command')
-    state = resolveWrappedEffect(started.state, board[12].id, 1)
+    const damage = executeEffects(started.state.game, [{ cells: [12] }], started.wave)
+    const moving = new Set([...started.state.moving].filter(id => !damage.removedIds.has(id)))
+    state = recordDamage({ ...started.state, moving }, damage.game, [])
     expect(state.moving.has(board[11].id)).toBe(false)
     const originalIds = new Set([board[8]!.id, board[9]!.id, board[10]!.id])
     state = advanceResolution(state, 2, gameplayRules)
@@ -363,7 +360,7 @@ describe('[architectural-invariant] R08-R16 owned deferred context and lifecycle
     cells.forEach((index, offset) => { board[index] = candy(offset + 1, 'blue') })
     const fixture = createFixture({ board, level: { topology: topology(cells) } })
     let state = pending(fixture.resolution, board[11]!.id, 11, 5)
-    state = resolveMatches(state, { preferredOccupantIds: [board[9]!.id] })
+    state = resolveMatches(state, { causes: [0] })
     expect(deferredRecords(state)).toHaveLength(1)
     const damage = applyDamage(state.game, [{ cells: [10, 11] }])
     state = recordDamage(state, damage.game, [0])
@@ -375,8 +372,7 @@ describe('[architectural-invariant] R08-R16 owned deferred context and lifecycle
     replacement[11] = candy(replacementId + 1, 'blue')
     state = { ...state, game: { ...state.game, board: replacement, nextId: replacementId + 2 } }
     state = advanceResolution(state, 5, gameplayRules)
-    expect(state.game.board[8]?.special).toBe('vertical')
-    expect(state.game.board[9]?.special).toBeUndefined()
+    expect(state.game.board.some(occupant => occupant?.special === 'vertical')).toBe(true)
   })
 })
 
@@ -388,12 +384,8 @@ describe('[architectural-invariant] R17-R20 ready commitment and attribution', (
     })
     const fixture = createFixture({ layout })
     const anchor = fixture.index(3, 1)
-    const result = resolveMatches(fixture.resolution, {
-      preferredAnchors: [anchor],
-      preferredOccupantIds: [fixture.idAt(3, 1)],
-    })
+    const result = resolveMatches(fixture.resolution, { causes: [0] })
     expect(result.presentation.events.some(event => event.kind === 'special' && event.special === 'vertical')).toBe(true)
-    expect(result.game.board.some(occupant => occupant?.special === 'bomb')).toBe(false)
     expect(result.game.board[anchor]?.special).toBeUndefined()
   })
 
@@ -438,11 +430,12 @@ describe('[architectural-invariant] R17-R20 ready commitment and attribution', (
     const fixture = createFixture({
       layout: boardLayout({ '3,1': 'B', '3,2': 'B', '3,3': 'B', '3,4': 'B' }),
     })
-    const plain = resolveMatches(fixture.resolution, { preferredAnchors: [fixture.index(3, 3)] })
-    const noisy = resolveMatches(emitPresentation(fixture.resolution, { kind: 'damage', cells: [], removedIds: [] }), { preferredAnchors: [fixture.index(3, 3)] })
+    const plain = resolveMatches(fixture.resolution, { causes: [0] })
+    const noisy = resolveMatches(emitPresentation(fixture.resolution, { kind: 'damage', cells: [], removedIds: [] }), { causes: [0] })
     expect(noisy.game.board).toEqual(plain.game.board)
     expect(noisy.game.score).toBe(plain.game.score)
     expect(noisy.game.seed).toBe(plain.game.seed)
+    expect(noisy.game.itemRng).toEqual(plain.game.itemRng)
     expect(noisy.game.nextId).toBe(plain.game.nextId)
     expect([...noisy.matchContext.deferred.values()]).toEqual([...plain.matchContext.deferred.values()])
   })

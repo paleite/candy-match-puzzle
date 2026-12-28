@@ -1,7 +1,8 @@
 {
   "schemaVersion": 1,
   "title": "Flash wrapped-in-straight-four reference fixtures",
-  "status": "review-artifact; no production tests wired yet",
+  "status": "implemented-and-tested on the production 8x8 resolver; version-specific Flash reference behavior",
+  "productionTests": "tests/domain/flash-reference.test.ts adapts these 9x9 fixtures by cropping to 8x8 while preserving every causal cell; static probes are isolated and documented in docs/research/wrapped-four-match-investigation.md section K.",
   "scope": "Version-specific Flash reference behavior only. Not a claim about modern HTML5/mobile clients.",
   "coordinateSystem": {
     "origin": "top-left",

@@ -2,21 +2,22 @@ import { type Causes, mergeCauses } from './causality'
 import type { Game } from './core'
 import { inFlightIds } from './eligibility'
 import { advance, emptyQueue, type EventQueue, schedule } from './event-queue'
-import { type SwapCommand, validateCommand } from './interaction'
+import { createSwapDescriptor, isFailedSwapAttempt, type SwapCommand, validateCommand } from './interaction'
 import { emptyMatchContext, type MatchContext } from './match-context'
-import { activateStoredWave, emptyWaveState, type WaveState } from './match-wave'
+import { emptyWaveState, type WaveState } from './match-wave'
 import { appendPresentation, emptyPresentationLog, type PresentationLog, type PresentationPayload } from './presentation'
 import { finalizeAttempt } from './scoring'
 import { applyTransport, planTransport } from './transport'
 
-export type MatchRequest = Readonly<{ preferredAnchors?: readonly number[]; preferredOccupantIds?: readonly number[]; causes?: Causes }>
+export type MatchRequest = Readonly<{ causes?: Causes }>
 export type ResolutionEvent =
   | { kind: 'input'; command: SwapCommand }
   | { kind: 'arrival'; occupantId: number; destination: number }
-  | { kind: 'effect'; occupantId: number; radius: number; causes: Causes; waveId: number }
   | { kind: 'match' }
   | { kind: 'transport' }
   | { kind: 'terminal' }
+  | { kind: 'stability' }
+export type StabilityState = Readonly<{ previousReasonableStable: boolean }>
 export type Resolution = Readonly<{
   game: Game
   moving: ReadonlySet<number>
@@ -28,9 +29,10 @@ export type Resolution = Readonly<{
   matchContext: MatchContext
   presentation: PresentationLog
   wave: WaveState
+  stability: StabilityState
 }>
 export function createResolution(game: Game): Resolution {
-  return { game, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), presentation: emptyPresentationLog(), wave: emptyWaveState() }
+  return { game, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), presentation: emptyPresentationLog(), wave: emptyWaveState(), stability: { previousReasonableStable: false } }
 }
 
 /** Keep at most one pending match wakeup at the earliest required tick. */
@@ -52,11 +54,11 @@ export function emitPresentation(state: Resolution, ...payloads: readonly Presen
 /** Hooks must resolve only the current phase, never a complete turn. */
 export type ResolutionRules = {
   accept: (state: Resolution, command: SwapCommand) => Resolution
-  effect: (state: Resolution, occupantId: number, radius: number) => Resolution
   match: (state: Resolution, request?: MatchRequest) => Resolution
   spawn: (state: Resolution) => Resolution
   complete: (state: Resolution) => Resolution
   terminal: (state: Resolution) => Resolution
+  stability: (state: Resolution) => Resolution
 }
 export function advanceResolution(initial: Resolution, tick: number, rules: ResolutionRules): Resolution {
   const result = advance(initial, initial.queue, tick, (previous, queue, event) => {
@@ -64,9 +66,11 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
     const payload = event.payload
     switch (payload.kind) {
       case 'input': {
-        const accepted = validateCommand(state.game, inFlightIds(state.moving, state.settling), payload.command, 8)
+        const inFlight = inFlightIds(state.moving, state.settling)
+        const accepted = validateCommand(state.game, inFlight, payload.command, 8)
         if (state.game.status === 'playing' && payload.command.first.index !== payload.command.second.index && state.game.board[payload.command.first.index]?.id === payload.command.first.id && state.game.board[payload.command.second.index]?.id === payload.command.second.id) state = emitPresentation(state, { kind: 'swap', command: payload.command, accepted })
         if (accepted) state = rules.accept({ ...state, chocolateCommands: [...state.chocolateCommands, false], activeCauses: [state.chocolateCommands.length] }, payload.command)
+        else if (isFailedSwapAttempt(state.game, inFlight, payload.command, 8)) state = { ...state, game: { ...state.game, lastSwap: createSwapDescriptor(payload.command, true) } }
         break
       }
       case 'arrival': {
@@ -79,9 +83,6 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
         state = { ...state, queue: schedule(state.queue, event.tick, 'transport', { kind: 'transport' }) }
         break
       }
-      case 'effect':
-        if (state.game.board.some(occupant => occupant?.id === payload.occupantId)) state = rules.effect(activateStoredWave({ ...state, activeCauses: payload.causes }, payload.waveId), payload.occupantId, payload.radius)
-        break
       case 'match': state = rules.match(state); break
       case 'transport': {
         const hadArrivals = state.settling.size > 0
@@ -104,6 +105,7 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
       case 'terminal':
         if (!state.moving.size && !state.queue.pending.length && !state.matchContext.deferred.size) state = rules.terminal(state)
         break
+      case 'stability': state = rules.stability(state); break
     }
     if (payload.kind !== 'terminal' && !state.queue.pending.some(item => item.tick === event.tick && item.phase !== 'input' && item.phase !== 'terminal')) state = rules.complete(state)
     if (payload.kind !== 'terminal' && !state.moving.size && !state.queue.pending.length && !state.matchContext.deferred.size) {

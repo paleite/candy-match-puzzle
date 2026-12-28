@@ -1,19 +1,18 @@
 import { recordDamage } from './causality'
 import { planCombination } from './combinations'
-import type { Game } from './core'
-import { scheduleWrappedEffect } from './delayed-effects'
+import type { Game, TemporaryWrappedRequest } from './core'
 import { areaCells } from './effects'
 import { inFlightIds } from './eligibility'
 import { schedule } from './event-queue'
 import { type DamagePresentationEvent, type Effect, executeEffects } from './execute-effects'
-import type { SwapCommand } from './interaction'
-import { addPendingOwner } from './match-context'
+import { createSwapDescriptor, type SwapCommand } from './interaction'
 import { resolveMatches } from './match-resolution'
 import { startWave, storeWave } from './match-wave'
 import { emitPresentation, type Resolution, scheduleMatchWakeup } from './resolution'
 import { awardScore, scorePoints } from './scoring'
 import { specialCells } from './special-effects'
 import { eligibleGroups } from './specials'
+import { ensureStabilityTick, insertTemporaryWrapped } from './temporary-wrapped'
 
 /** Called only after identity and eligibility validation. */
 export function acceptCommand(state: Resolution, command: SwapCommand): Resolution {
@@ -22,21 +21,20 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   const left = board[first]!, right = board[second]!
   board[first] = right
   board[second] = left
-  let game: Game = { ...state.game, board, moves: state.game.moves - 1 }
+  const lastSwap = createSwapDescriptor(command, false)
+  let game: Game = { ...state.game, board, moves: state.game.moves - 1, lastSwap }
   const matchGroups = eligibleGroups(game.board, inFlightIds(state.moving, state.settling), 8)
-  const preferredOccupantIds = [left.id, right.id].filter(id => game.board.some(occupant => occupant?.id === id))
   const effects: Effect[] = []
-  const delayed: { occupantId: number; radius: number }[] = []
   const firstWrappedEvents: DamagePresentationEvent[] = []
   const conversionEvents: DamagePresentationEvent[] = []
   let bombEvent: DamagePresentationEvent | undefined
   let wrappedStripeEvent: DamagePresentationEvent | undefined
+  let combinationTemporary: TemporaryWrappedRequest[] = []
   if (first !== second && left.special && right.special) {
     const plan = planCombination(game, first, second)
     const suppressed = new Set([left.id, right.id])
-    const retained = new Set(plan.delayed.map(effect => effect.occupantId))
     const conversions = new Map(plan.conversions.map(conversion => [conversion.occupantId, conversion.special]))
-    const converted = { ...game, board: board.map(occupant => occupant && retained.has(occupant.id) ? { id: occupant.id, color: occupant.color, armed: true as const } : occupant && conversions.has(occupant.id) ? { id: occupant.id, color: occupant.color, special: conversions.get(occupant.id) } : occupant) }
+    const converted = { ...game, board: board.map(occupant => occupant && conversions.has(occupant.id) ? { id: occupant.id, color: occupant.color, special: conversions.get(occupant.id) } : occupant) }
     const conversionPoints = plan.conversions.reduce((total, conversion) => total + scorePoints.specialCreation[conversion.special], 0)
     game = awardScore(converted, conversionPoints + scorePoints.specialActivation[left.special] + scorePoints.specialActivation[right.special])
     const bombIndex = left.special === 'bomb' ? second : right.special === 'bomb' ? first : undefined
@@ -54,7 +52,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
       }
     }
     const conversionSource = bombIndex === undefined ? undefined : { special: 'bomb' as const, anchor: bombIndex }
-    const retainedCells = new Set(game.board.flatMap((occupant, index) => occupant && (retained.has(occupant.id) || conversions.has(occupant.id)) ? [index] : []))
+    const retainedCells = new Set(game.board.flatMap((occupant, index) => occupant && conversions.has(occupant.id) ? [index] : []))
     const wrappedStripe = plan.wrappedStripe
     const wrappedCauses = wrappedStripe?.causes
     if (wrappedStripe) {
@@ -96,12 +94,10 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     const fishOrigin = left.special === 'fish' ? second : right.special === 'fish' ? first : undefined
     const fishColor = left.special === 'fish' ? left.color : right.special === 'fish' ? right.color : undefined
     for (const special of plan.fish) effects.push({ fish: true, special, excluded: new Set([first, second]), reservations, ...(fishOrigin !== undefined ? { origin: fishOrigin } : {}), ...(fishColor ? { color: fishColor } : {}) })
-    delayed.push(...plan.delayed)
-    for (const effect of plan.delayed) {
-      const anchor = game.board.findIndex(occupant => occupant?.id === effect.occupantId)
-      if (anchor < 0 || !game.board[anchor]?.armed) continue
-      const targetCells = areaCells(8, anchor, effect.radius).filter(index => game.level.topology.playable[index])
-      firstWrappedEvents.push({ kind: 'special', special: 'wrapped', anchor, occupantId: effect.occupantId, phase: 'first', targetCells })
+    combinationTemporary = [...plan.temporaryWrapped]
+    for (const request of combinationTemporary) {
+      const targetCells = areaCells(8, request.index, request.radius).filter(index => game.level.topology.playable[index] && index !== request.index)
+      firstWrappedEvents.push({ kind: 'special', special: 'wrapped', anchor: request.index, occupantId: request.sourceId, color: request.color, phase: 'first', targetCells })
     }
   } else if (left.special || right.special) {
     const anchor = left.special ? second : first
@@ -120,17 +116,21 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   cellCauses.set(first, state.activeCauses)
   cellCauses.set(second, state.activeCauses)
   state = { ...state, game, cellCauses }
-  if (!effects.length) return resolveMatches(state, { preferredAnchors: [second, first], preferredOccupantIds, causes: state.activeCauses })
+  if (!effects.length) return resolveMatches(state, { causes: state.activeCauses })
   const started = startWave(state, 'command')
   const damage = executeEffects(game, effects, started.wave)
   const recorded = recordDamage(started.state, damage.game, started.state.activeCauses)
   const stored = storeWave(recorded, damage.wave)
   const moving = new Set([...stored.moving].filter(id => !damage.removedIds.has(id)))
   const settling = new Set([...stored.settling].filter(id => !damage.removedIds.has(id)))
-  const owned = addPendingOwner(stored.matchContext, preferredOccupantIds, state.activeCauses)
-  const presented = emitPresentation({ ...stored, matchContext: owned.context, moving, settling }, ...(bombEvent ? [bombEvent] : []), ...(wrappedStripeEvent ? [wrappedStripeEvent] : []), ...firstWrappedEvents, ...conversionEvents, ...damage.presentation)
-  let next: Resolution = scheduleMatchWakeup(presented, presented.queue.tick)
+  const temporaryRequests: TemporaryWrappedRequest[] = [
+    ...combinationTemporary.map(request => ({ ...request, causes: state.activeCauses })),
+    ...damage.temporaryWrapped.map(request => ({ ...request, causes: state.activeCauses })),
+  ]
+  let next: Resolution = emitPresentation({ ...stored, moving, settling }, ...(bombEvent ? [bombEvent] : []), ...(wrappedStripeEvent ? [wrappedStripeEvent] : []), ...firstWrappedEvents, ...conversionEvents, ...damage.presentation)
+  next = scheduleMatchWakeup(next, next.queue.tick)
+  if (temporaryRequests.length) next = insertTemporaryWrapped(next, temporaryRequests, state.activeCauses)
+  next = ensureStabilityTick(next)
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
-  for (const effect of [...delayed, ...damage.delayed]) if (!damage.removedIds.has(effect.occupantId)) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, started.wave.id)
   return next
 }

@@ -69,8 +69,9 @@ describe('[characterization] P1 special candy combinations: all 15 pairs in both
         const originalIds = new Set([command.first.id, command.second.id])
         const survivors = accepted.game.board.filter(occupant => occupant && originalIds.has(occupant.id))
         if (left === 'wrapped' && right === 'wrapped') {
-          expect(survivors.map(occupant => occupant!.id)).toEqual([command.first.id])
-          expect(survivors[0]!.armed).toBe(true)
+          expect(survivors).toHaveLength(0)
+          const pending = accepted.game.board.find(occupant => occupant?.temporary?.kind === 'wrapped')
+          expect(pending?.temporary).toMatchObject({ kind: 'wrapped', radius: 2, sourceId: command.first.id, countdown: 5 })
         } else {
           expect(survivors).toHaveLength(0)
         }
@@ -112,7 +113,7 @@ describe('[characterization] P1 special candy combinations: all 15 pairs in both
 describe('[characterization] P1 Color Bomb conversion ordering', () => {
   it('converts same-color candies to alternating horizontal and vertical stripes from top-left', () => {
     const layout = [
-      'B:w B:overlay1 B:a B:l B B . .',
+      'B:w B:overlay1 B:temp B:l B B . .',
       'B . B . . . . .',
       '. . . . . . . .',
       '. . . . . . . .',
@@ -143,7 +144,7 @@ describe('[characterization] P1 Color Bomb conversion ordering', () => {
 
   it('activates converted specials in row-major conversion order', () => {
     const layout = [
-      'B:w B:overlay1 B:a B:l B B . .',
+      'B:w B:overlay1 B:temp B:l B B . .',
       'B . B . . . . .',
       '. . . . . . . .',
       '. . . . . . . .',

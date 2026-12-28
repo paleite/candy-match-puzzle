@@ -1,5 +1,5 @@
 /** Domain time is an integer tick, never a presentation timestamp. */
-export const phase = { effect: 0, arrival: 1, match: 2, transport: 3, input: 4, terminal: 5 } as const
+export const phase = { arrival: 1, match: 2, transport: 3, input: 4, terminal: 5, stability: 6 } as const
 export type Phase = keyof typeof phase
 export type ScheduledEvent<Payload> = Readonly<{ tick: number; phase: Phase; sequence: number; payload: Payload }>
 export type EventQueue<Payload> = Readonly<{ tick: number; nextSequence: number; pending: readonly ScheduledEvent<Payload>[] }>

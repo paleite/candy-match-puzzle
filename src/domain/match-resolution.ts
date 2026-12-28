@@ -1,6 +1,6 @@
 import { type Causes, mergeCauses, recordDamage } from './causality'
-import type { Board, Color } from './core'
-import { scheduleWrappedEffect } from './delayed-effects'
+import type { Board, Color, TemporaryWrappedRequest } from './core'
+import { chooseCreationAnchor } from './creation-anchor'
 import { inFlightIds } from './eligibility'
 import { schedule } from './event-queue'
 import { type CreationPresentationEvent, executeEffects } from './execute-effects'
@@ -12,11 +12,12 @@ import {
   mergeOwnerLists,
   reconcileContext,
 } from './match-context'
-import { chooseCreationAnchor, startWave, storeWave } from './match-wave'
+import { startWave, storeWave } from './match-wave'
 import { emitPresentation, type MatchRequest, type Resolution, scheduleMatchWakeup } from './resolution'
 import { awardScore, scorePoints } from './scoring'
 import { matchDamageEffect } from './special-effects'
-import { groups, type MatchGroup, type Special } from './specials'
+import { creationSpecial, groups, type MatchGroup, type Special } from './specials'
+import { ensureStabilityTick, insertTemporaryWrapped } from './temporary-wrapped'
 import { projectTransport } from './transport'
 
 type ReadyCreation = Readonly<{ id: number; anchor: number; occupantId: number; color: Color; special: Special }>
@@ -30,15 +31,9 @@ type PatternData = Readonly<{
 }>
 
 function registerRequestOwner(state: Resolution, request: MatchRequest): Resolution {
-  const preferredIds = request.preferredOccupantIds !== undefined
-    ? [...request.preferredOccupantIds]
-    : (request.preferredAnchors ?? []).flatMap(index => {
-      const occupant = state.game.board[index]
-      return occupant ? [occupant.id] : []
-    })
   const causes = request.causes ?? []
-  if (!preferredIds.length && !causes.length) return state
-  const owned = addPendingOwner(state.matchContext, preferredIds, causes)
+  if (!causes.length) return state
+  const owned = addPendingOwner(state.matchContext, causes)
   return { ...state, matchContext: owned.context }
 }
 
@@ -55,19 +50,12 @@ function patternCauses(state: Resolution, pattern: MatchGroup): Causes {
   return mergeCauses(...pattern.cells.map(index => state.cellCauses.get(index) ?? []))
 }
 
-function relevantOwners(
-  owners: readonly MatchOwner[],
-  memberIds: readonly number[],
-  causes: Causes,
-): readonly MatchOwner[] {
-  const memberSet = new Set(memberIds)
+function relevantOwners(owners: readonly MatchOwner[], causes: Causes): readonly MatchOwner[] {
   const causeSet = new Set(causes)
   const result: MatchOwner[] = []
   for (const owner of owners) {
-    const preferredOccupantIds = owner.preferredOccupantIds.filter(id => memberSet.has(id))
-    const causeRelevant = owner.causes.some(cause => causeSet.has(cause))
-    if (!preferredOccupantIds.length && !causeRelevant) continue
-    result.push({ id: owner.id, preferredOccupantIds, causes: [...owner.causes] })
+    const relevant = owner.causes.filter(cause => causeSet.has(cause))
+    if (relevant.length) result.push({ id: owner.id, causes: relevant })
   }
   return result
 }
@@ -96,7 +84,7 @@ function patternChangedByProjection(projected: Board, pattern: MatchGroup, membe
   const projectedGroup = matching[0]!
   if (projectedGroup.cells.length !== positions.length) return true
   if (!positions.every(position => projectedGroup.cells.includes(position))) return true
-  return projectedGroup.special !== pattern.special
+  return projectedGroup.special !== pattern.special || projectedGroup.pattern !== pattern.pattern
 }
 
 function nextArrivalTick(state: Resolution): number {
@@ -111,15 +99,6 @@ function nextArrivalTick(state: Resolution): number {
 function scheduleDeferredWakeup(state: Resolution): Resolution {
   if (!state.matchContext.deferred.size) return state
   return scheduleMatchWakeup(state, nextArrivalTick(state))
-}
-
-function preferredIndices(settled: Board, owners: readonly MatchOwner[]): number[] {
-  const indexById = new Map<number, number>()
-  for (const [index, occupant] of settled.entries()) if (occupant) indexById.set(occupant.id, index)
-  return owners.flatMap(owner => owner.preferredOccupantIds.flatMap(id => {
-    const index = indexById.get(id)
-    return index === undefined ? [] : [index]
-  }))
 }
 
 function reconcileNoPatterns(state: Resolution, excludedIds: ReadonlySet<number>): Resolution {
@@ -139,36 +118,42 @@ function executeReadyPlans(
   settled: Board,
 ): Resolution {
   let nextId = state.game.nextId
+  let rng = state.game.itemRng
   const reserved = new Set<number>()
   const plans: ReadyPlan[] = []
   for (const data of ready) {
     let creation: ReadyCreation | undefined
-    if (data.pattern.special) {
-      const anchor = chooseCreationAnchor(data.pattern, preferredIndices(settled, data.owners), settled, state.game.overlay, reserved)
-      if (anchor !== undefined) {
+    const special = creationSpecial(data.pattern, state.game.lastSwap)
+    if (special) {
+      const selection = chooseCreationAnchor(data.pattern, settled, state.game.overlay, state.game.lastSwap, reserved, rng)
+      rng = selection.rng
+      if (selection.index !== undefined) {
+        const anchor = selection.index
         reserved.add(anchor)
         const occupant = settled[anchor]!
-        creation = { id: nextId++, anchor, occupantId: occupant.id, color: occupant.color, special: data.pattern.special }
+        creation = { id: nextId++, anchor, occupantId: occupant.id, color: occupant.color, special }
       }
     }
     plans.push({ pattern: data.pattern, causes: data.causes, ...(creation ? { creation } : {}) })
   }
-  const started = startWave(state, 'match', new Set(plans.flatMap(plan => plan.creation ? [plan.creation.id] : [])))
+  state = { ...state, game: { ...state.game, itemRng: rng } }
+  const started = startWave(state, 'match')
   let wave = started.wave
   let next = started.state
   const activeCreations = new Map<number, ReadyCreation>()
   for (const plan of plans) if (plan.creation) activeCreations.set(plan.creation.anchor, plan.creation)
+  const temporaryRequests: TemporaryWrappedRequest[] = []
   for (const plan of plans) {
     const creation = plan.creation
     if (creation && next.game.board[creation.anchor]?.id !== creation.occupantId) activeCreations.delete(creation.anchor)
     const damage = executeEffects(next.game, [matchDamageEffect(next.game, plan.pattern.cells)], wave)
     wave = damage.wave
+    for (const request of damage.temporaryWrapped) temporaryRequests.push({ ...request, causes: plan.causes })
     const recorded = recordDamage(next, damage.game, plan.causes)
     const moving = new Set([...next.moving].filter(id => !damage.removedIds.has(id)))
     const settling = new Set([...next.settling].filter(id => !damage.removedIds.has(id)))
     next = emitPresentation({ ...recorded, activeCauses: plan.causes, moving, settling }, ...damage.presentation)
     next = storeWave(next, wave)
-    for (const effect of damage.delayed) next = scheduleWrappedEffect(next, effect.occupantId, effect.radius, 1, wave.id)
   }
   const board = [...next.game.board]
   const cellCauses = new Map(next.cellCauses)
@@ -184,12 +169,15 @@ function executeReadyPlans(
     createdPoints += scorePoints.specialCreation[creation.special]
   }
   const game = awardScore({ ...next.game, board, nextId }, createdPoints)
-  const placed = emitPresentation({ ...next, game, cellCauses }, ...creationEvents)
+  let placed = emitPresentation({ ...next, game, cellCauses }, ...creationEvents)
+  if (temporaryRequests.length) placed = insertTemporaryWrapped(placed, temporaryRequests)
+  placed = ensureStabilityTick(placed)
   const queue = schedule(placed.queue, placed.queue.tick, 'transport', { kind: 'transport' })
   return { ...placed, queue }
 }
 
 export function resolveMatches(state: Resolution, request: MatchRequest = {}): Resolution {
+  const requestCauses = request.causes ?? []
   state = registerRequestOwner(state, request)
   if (state.settling.size > 0) return state
   const excludedIds = inFlightIds(state.moving, state.settling)
@@ -203,13 +191,12 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}): R
   const previousDeferred = [...state.matchContext.deferred.values()]
   const data = patterns.map((pattern): PatternData => {
     const memberIds = patternMemberIds(settled, pattern)
-    const cellCauses = patternCauses(state, pattern)
+    const cellCauses = mergeCauses(patternCauses(state, pattern), requestCauses)
     const memberSet = new Set(memberIds)
     const intersecting = previousDeferred.filter(record => record.memberIds.some(id => memberSet.has(id)))
-    const owners = relevantOwners(
-      mergeOwnerLists(...intersecting.map(record => record.owners), state.matchContext.pendingOwners),
-      memberIds,
-      cellCauses,
+    const owners = mergeOwnerLists(
+      ...intersecting.map(record => record.owners),
+      relevantOwners(state.matchContext.pendingOwners, cellCauses),
     )
     const causes = mergeCauses(cellCauses, ...owners.map(owner => owner.causes))
     return { pattern, memberIds, causes, owners, deferred: patternChangedByProjection(projected, pattern, memberIds) }

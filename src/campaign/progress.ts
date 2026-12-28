@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { type BoosterId, type BoosterInventory, emptyBoosterInventory } from '../domain/boosters'
 import type { Game } from '../domain/core'
+import { deriveItemRng } from '../domain/random'
 import type { AttemptResult } from '../domain/scoring'
 import { levels } from '../levels/campaign'
 import type { Level } from '../levels/schema'
@@ -146,16 +147,41 @@ export function saveProgress(progress: Progress): boolean {
 }
 
 const SpecialSchema = z.enum(['horizontal', 'vertical', 'wrapped', 'bomb', 'fish'])
+const TemporaryWrappedSchema = z.object({
+  kind: z.literal('wrapped'),
+  countdown: z.number().int().min(0).max(10),
+  radius: z.number().int().min(1).max(5),
+  sourceId: z.number().int().positive(),
+  createdTick: z.number().int().nonnegative(),
+  causes: z.array(z.number().int().nonnegative()),
+}).strict()
 const CandySchema = z.object({
   id: z.number().int().positive(),
   color: z.enum(['red', 'blue', 'green', 'yellow', 'purple', 'orange']),
   special: SpecialSchema.optional(),
   licorice: z.literal(true).optional(),
-  armed: z.literal(true).optional(),
+  temporary: TemporaryWrappedSchema.optional(),
 }).strict().refine(candy => {
-  const kinds = [candy.special !== undefined, candy.licorice !== undefined, candy.armed !== undefined].filter(Boolean).length
+  const kinds = [candy.special !== undefined, candy.licorice !== undefined, candy.temporary !== undefined].filter(Boolean).length
   return kinds <= 1
 }, { message: 'Candy may only have one kind of special state' })
+const MtRandomStateSchema = z.object({
+  seed: z.number().int().min(0).max(4294967295),
+  index: z.number().int().min(0).max(624),
+  words: z.array(z.number().int().min(0).max(4294967295)).length(624),
+}).strict()
+const SwapCellDescriptorSchema = z.object({
+  index: z.number().int().min(0).max(63),
+  occupantId: z.number().int().positive(),
+  x: z.number().int().min(0).max(7),
+  y: z.number().int().min(0).max(7),
+}).strict()
+const SwapDescriptorSchema = z.object({
+  from: SwapCellDescriptorSchema,
+  to: SwapCellDescriptorSchema,
+  axis: z.enum(['horizontal', 'vertical']),
+  failed: z.boolean(),
+}).strict()
 
 const AttemptSchema = z.object({
   version: z.literal(1),
@@ -166,6 +192,8 @@ const AttemptSchema = z.object({
   chocolate: z.array(z.boolean()).length(64),
   overlay: z.array(z.number().int().min(0).max(2)).length(64),
   seed: z.number().int().min(0).max(4294967295),
+  itemRng: MtRandomStateSchema.optional(),
+  lastSwap: SwapDescriptorSchema.nullable().optional(),
   nextId: z.number().int().positive(),
   moves: z.number().int().min(0).max(1000),
   remaining: z.number().int().min(0).max(500),
@@ -207,7 +235,7 @@ export function loadAttempt(): Readonly<{ game: Game; level: Level }> | null {
           if (!candy) return null
           if (candy.special !== undefined) return { id: candy.id, color: candy.color, special: candy.special }
           if (candy.licorice !== undefined) return { id: candy.id, color: candy.color, licorice: true }
-          if (candy.armed !== undefined) return { id: candy.id, color: candy.color, armed: true }
+          if (candy.temporary !== undefined) return { id: candy.id, color: candy.color, temporary: { ...candy.temporary, causes: [...candy.temporary.causes] } }
           return { id: candy.id, color: candy.color }
         }),
         level,
@@ -216,6 +244,8 @@ export function loadAttempt(): Readonly<{ game: Game; level: Level }> | null {
         chocolate: [...attempt.chocolate],
         overlay: [...attempt.overlay],
         seed: attempt.seed,
+        itemRng: attempt.itemRng ? { seed: attempt.itemRng.seed, index: attempt.itemRng.index, words: [...attempt.itemRng.words] } : deriveItemRng(attempt.seed),
+        lastSwap: attempt.lastSwap ?? null,
         nextId: attempt.nextId,
         moves: attempt.moves,
         remaining: attempt.remaining,
@@ -242,6 +272,8 @@ export function saveAttempt(game: Game): boolean {
       chocolate: game.chocolate,
       overlay: game.overlay,
       seed: game.seed,
+      itemRng: game.itemRng,
+      lastSwap: game.lastSwap,
       nextId: game.nextId,
       moves: game.moves,
       remaining: game.remaining,

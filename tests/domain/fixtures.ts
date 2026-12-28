@@ -1,6 +1,7 @@
-import type { Board, Candy, Color, Game } from '../../src/domain/core'
+import type { Board, Candy, Color, Game, SwapDescriptor, TemporaryWrapped } from '../../src/domain/core'
 import { type EventQueue, type Phase, schedule, type ScheduledEvent } from '../../src/domain/event-queue'
-import { nextRandom } from '../../src/domain/random'
+import { createSwapDescriptor, type SwapCommand } from '../../src/domain/interaction'
+import { deriveItemRng } from '../../src/domain/random'
 import { createResolution, type Resolution, type ResolutionEvent } from '../../src/domain/resolution'
 import type { Special } from '../../src/domain/specials'
 import { rectangularTopology, type Topology } from '../../src/domain/topology'
@@ -27,6 +28,7 @@ export type FixtureOptions = Readonly<{
   level?: Partial<Level>
   seed?: number
   idStart?: number
+  lastSwap?: SwapDescriptor | null
 }>
 
 export type Fixture = Readonly<{
@@ -77,16 +79,17 @@ export function parseLayout(rows: readonly string[], idStart = 1): ParsedLayout 
       const [colorToken, ...modifiers] = token.split(':')
       const color = TOKEN_COLOR[colorToken ?? '']
       if (!color) throw new Error(`Unknown layout token: ${token}`)
-      const candy: { id: number; color: Color; special?: Special; licorice?: true; armed?: true } = { id: nextId++, color }
+      const id = nextId++
+      const candy: { id: number; color: Color; special?: Special; licorice?: true; temporary?: TemporaryWrapped } = { id, color }
       for (const modifier of modifiers) {
         if (TOKEN_SPECIAL[modifier]) {
-          if (candy.special || candy.licorice || candy.armed) throw new Error(`Conflicting layout modifiers: ${token}`)
+          if (candy.special || candy.licorice || candy.temporary) throw new Error(`Conflicting layout modifiers: ${token}`)
           candy.special = TOKEN_SPECIAL[modifier]!
-        } else if (modifier === 'a') {
-          if (candy.special || candy.licorice || candy.armed) throw new Error(`Conflicting layout modifiers: ${token}`)
-          candy.armed = true
+        } else if (modifier === 'temp') {
+          if (candy.special || candy.licorice || candy.temporary) throw new Error(`Conflicting layout modifiers: ${token}`)
+          candy.temporary = { kind: 'wrapped', countdown: 5, radius: 1, sourceId: id, createdTick: 0, causes: [] }
         } else if (modifier === 'l') {
-          if (candy.special || candy.licorice || candy.armed) throw new Error(`Conflicting layout modifiers: ${token}`)
+          if (candy.special || candy.licorice || candy.temporary) throw new Error(`Conflicting layout modifiers: ${token}`)
           candy.licorice = true
           licorice[index] = true
         } else if (modifier.startsWith('overlay')) {
@@ -174,7 +177,8 @@ export function boardLayout(overrides: Readonly<Record<string, string>> = {}): s
   return grid.map(row => row.join(' '))
 }
 
-export function makeGame(level: Level, board: Board, nextId: number, seed = level.seed): Game {
+export function makeGame(level: Level, board: Board, nextId: number, seed = level.seed, lastSwap: SwapDescriptor | null = null): Game {
+  const normalizedSeed = seed >>> 0
   return {
     board,
     level,
@@ -182,7 +186,9 @@ export function makeGame(level: Level, board: Board, nextId: number, seed = leve
     frosting: [...level.frosting],
     chocolate: [...level.chocolate],
     overlay: [...level.overlay],
-    seed: seed >>> 0,
+    seed: normalizedSeed,
+    itemRng: deriveItemRng(normalizedSeed),
+    lastSwap,
     nextId,
     moves: level.moves,
     remaining: level.targetCount,
@@ -211,7 +217,7 @@ export function createFixture(options: FixtureOptions = {}): Fixture {
     ...options.level,
   })
   const nextId = Math.max(1, ...board.map(occupant => occupant?.id ?? 0)) + 1
-  const game = makeGame(level, board, nextId, options.seed ?? level.seed)
+  const game = makeGame(level, board, nextId, options.seed ?? level.seed, options.lastSwap ?? null)
   return {
     level,
     game,
@@ -224,6 +230,14 @@ export function createFixture(options: FixtureOptions = {}): Fixture {
       return occupant.id
     },
   }
+}
+
+export function withLastSwap(game: Game, firstIndex: number, secondIndex: number, failed = false): Game {
+  const first = game.board[firstIndex]
+  const second = game.board[secondIndex]
+  if (!first || !second) throw new Error('Swap requires two occupants')
+  const command: SwapCommand = { first: { index: firstIndex, id: first.id }, second: { index: secondIndex, id: second.id } }
+  return { ...game, lastSwap: createSwapDescriptor(command, failed) }
 }
 
 export function withBoard(game: Game, layout: readonly string[], seed?: number): Game {
@@ -268,34 +282,4 @@ export function withPendingArrival(resolution: Resolution, occupantId: number, d
 
 export function pendingEvents(resolution: Resolution): readonly ScheduledEvent<ResolutionEvent>[] {
   return resolution.queue.pending
-}
-
-/** Find a seed whose first refill draws produce the requested weighted colors. */
-export function seedForRefill(colors: readonly Color[], weights: readonly number[] = [1, 1, 1, 1, 1, 1]): number {
-  if (colors.length === 0) throw new Error('Refill sequence must not be empty')
-  const total = weights.reduce((sum, weight) => sum + weight, 0)
-  const order: readonly Color[] = ['red', 'blue', 'green', 'yellow', 'purple', 'orange']
-  for (let seed = 0; seed < 200000; seed++) {
-    let currentSeed = seed
-    let matched = true
-    for (const expected of colors) {
-      const [value, nextSeed] = nextRandom(currentSeed)
-      currentSeed = nextSeed
-      let threshold = value * total
-      let color: Color = order[order.length - 1]!
-      for (const [index, weight] of weights.entries()) {
-        threshold -= weight
-        if (threshold < 0) {
-          color = order[index]!
-          break
-        }
-      }
-      if (color !== expected) {
-        matched = false
-        break
-      }
-    }
-    if (matched) return seed
-  }
-  throw new Error('No seed found for requested refill sequence')
 }

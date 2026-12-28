@@ -1,5 +1,5 @@
 import { acceptCommand } from './command-resolution'
-import { resolveWrappedEffect } from './delayed-effects'
+import { isTemporaryWrapped } from './eligibility'
 import { emptyMatchContext, pendingContextCauses } from './match-context'
 import { resolveMatches } from './match-resolution'
 import { clearWaves } from './match-wave'
@@ -8,6 +8,7 @@ import type { Resolution, ResolutionRules } from './resolution'
 import { finalizeAttempt, objectivesComplete,objectiveState } from './scoring'
 import { hasLegalCommand, shuffleEligible } from './shuffle'
 import { spawnDispensers } from './spawn'
+import { resolveStabilityTick } from './temporary-wrapped'
 
 export { hasLegalCommand }
 
@@ -16,8 +17,11 @@ function completeCommands(state: Resolution): Resolution {
   const pendingCauses = new Set<number>()
   for (const event of state.queue.pending) {
     const payload = event.payload
-    if (payload.kind === 'effect') for (const cause of payload.causes) pendingCauses.add(cause)
     if (payload.kind === 'arrival' && state.moving.has(payload.occupantId)) for (const cause of state.cellCauses.get(payload.destination) ?? []) pendingCauses.add(cause)
+  }
+  for (const occupant of state.game.board) {
+    if (!occupant || !isTemporaryWrapped(occupant) || !('temporary' in occupant) || !occupant.temporary) continue
+    for (const cause of occupant.temporary.causes) pendingCauses.add(cause)
   }
   for (const cause of pendingContextCauses(state.matchContext, game.board, state.cellCauses)) pendingCauses.add(cause)
   const completed = new Set<number>()
@@ -25,7 +29,7 @@ function completeCommands(state: Resolution): Resolution {
     if (removed === null || pendingCauses.has(commandId)) continue
     completed.add(commandId)
     if (removed) continue
-    const candidates = game.board.flatMap((candy, index) => candy && !state.moving.has(candy.id) && !candy.armed && !candy.special && !candy.licorice && !game.overlay[index] && [index - 1, index + 1, index - 8, index + 8].some(neighbor => neighbor >= 0 && neighbor < 64 && Math.abs(neighbor % 8 - index % 8) + Math.abs(Math.floor(neighbor / 8) - Math.floor(index / 8)) === 1 && game.chocolate[neighbor]) ? [index] : [])
+    const candidates = game.board.flatMap((candy, index) => candy && !state.moving.has(candy.id) && !isTemporaryWrapped(candy) && !candy.special && !candy.licorice && !game.overlay[index] && [index - 1, index + 1, index - 8, index + 8].some(neighbor => neighbor >= 0 && neighbor < 64 && Math.abs(neighbor % 8 - index % 8) + Math.abs(Math.floor(neighbor / 8) - Math.floor(index / 8)) === 1 && game.chocolate[neighbor]) ? [index] : [])
     if (!candidates.length) continue
     const [value, seed] = nextRandom(game.seed)
     const target = candidates[Math.floor(value * candidates.length)]!
@@ -49,9 +53,9 @@ function evaluateTerminal(state: Resolution): Resolution {
 
 export const gameplayRules: ResolutionRules = {
   accept: acceptCommand,
-  effect: resolveWrappedEffect,
   match: resolveMatches,
   spawn: spawnDispensers,
   complete: completeCommands,
   terminal: evaluateTerminal,
+  stability: resolveStabilityTick,
 }

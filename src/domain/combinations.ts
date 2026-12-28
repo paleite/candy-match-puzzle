@@ -1,5 +1,6 @@
-import type { Color, Game } from './core'
+import type { Color, Game, TemporaryWrappedRequest } from './core'
 import { areaCells, type Axis, stripeCells } from './effects'
+import { isTemporaryWrapped } from './eligibility'
 import type { Special } from './specials'
 
 export type WrappedStripeCause = Readonly<{ orientation: Axis; anchor: number }>
@@ -17,7 +18,7 @@ export type CombinationPlan = Readonly<{
   footprints: readonly (readonly number[])[]
   conversions: readonly { occupantId: number; special: Special }[]
   fish: readonly (Special | undefined)[]
-  delayed: readonly { occupantId: number; radius: number }[]
+  temporaryWrapped: readonly TemporaryWrappedRequest[]
   wrappedStripe?: WrappedStripePlan
 }>
 
@@ -29,7 +30,7 @@ export function planCombination(game: Game, source: number, destination: number)
   const causes: (WrappedStripeCause | undefined)[] = []
   const conversions: { occupantId: number; special: Special }[] = []
   const fish: (Special | undefined)[] = []
-  const delayed: { occupantId: number; radius: number }[] = []
+  const temporaryWrapped: TemporaryWrappedRequest[] = []
   const isStripe = (special: Special | undefined): special is Axis => special === 'horizontal' || special === 'vertical'
   let wrappedStripe: Omit<WrappedStripePlan, 'causes'> | undefined
   if (left.special === 'bomb' && right.special === 'bomb') {
@@ -39,7 +40,7 @@ export function planCombination(game: Game, source: number, destination: number)
     const partner = left.special === 'bomb' ? right : left
     const special = partner.special!
     for (const occupant of game.board) {
-      if (!occupant || occupant.armed || occupant.licorice || occupant.special === 'bomb' || occupant.color !== partner.color || occupant.id === left.id || occupant.id === right.id) continue
+      if (!occupant || isTemporaryWrapped(occupant) || occupant.licorice || occupant.special === 'bomb' || occupant.color !== partner.color || occupant.id === left.id || occupant.id === right.id) continue
       conversions.push({ occupantId: occupant.id, special: isStripe(special) ? (conversions.length % 2 ? 'vertical' : 'horizontal') : special })
     }
   } else if (left.special === 'fish' || right.special === 'fish') {
@@ -48,7 +49,7 @@ export function planCombination(game: Game, source: number, destination: number)
   } else if (left.special === 'wrapped' && right.special === 'wrapped') {
     footprints.push(areaCells(8, destination, 2))
     causes.push(undefined)
-    delayed.push({ occupantId: right.id, radius: 2 })
+    temporaryWrapped.push({ index: destination, color: right.color, radius: 2, sourceId: right.id })
   } else if ((left.special === 'wrapped' && isStripe(right.special)) || (right.special === 'wrapped' && isStripe(left.special))) {
     const wrapped = left.special === 'wrapped' ? left : right
     const stripe = left.special === 'wrapped' ? right : left
@@ -96,7 +97,7 @@ export function planCombination(game: Game, source: number, destination: number)
     footprints: footprints.map(cells => cells.filter(index => game.level.topology.playable[index])),
     conversions,
     fish,
-    delayed,
+    temporaryWrapped,
     ...(wrappedStripe ? { wrappedStripe: { ...wrappedStripe, causes } } : {}),
   }
 }

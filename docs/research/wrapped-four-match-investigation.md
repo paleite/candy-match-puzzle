@@ -2,7 +2,7 @@
 
 Date: 2026-12-28
 
-Status: **Direct gameplay video of the target interaction is still missing, but the 2015–2016-era Flash reference client is now both statically decompiled and runtime-executed for controlled fixtures.** `MysticCCS/CandyCrushSaga` commit `3519c279c64aac7dca5e80b7ad280263e2456058` (`swf/CandyCrushGame.swf`, SHA-256 `40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5`) was decompiled with FFDec 26.6.0 and executed under Ruffle web 0.8.0 with controlled editor fixtures. This confirms placement, stripe orientation, first/second-blast ordering, gravity, and second-blast activation on the Flash reference; it is **version-specific Flash evidence**, not proof of modern HTML5/mobile parity or a substitute for direct target footage. See [flash-reference-fixtures.json](flash-reference-fixtures.json) and [flash-reference-implementation-plan.md](flash-reference-implementation-plan.md). No production gameplay code was changed.
+Status: **Implemented and tested (2026-12-28) for the approved Flash reference contract; direct modern-client gameplay video of the target interaction is still missing.** `MysticCCS/CandyCrushSaga` commit `3519c279c64aac7dca5e80b7ad280263e2456058` (`swf/CandyCrushGame.swf`, SHA-256 `40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5`) was decompiled with FFDec 26.6.0 and executed under Ruffle web 0.8.0 with controlled editor fixtures. This confirms placement, stripe orientation, first/second-blast ordering, gravity, and second-blast activation on the Flash reference; it is **version-specific Flash evidence**, not proof of modern HTML5/mobile parity or a substitute for direct target footage. Section K records the production implementation, regression tests, discrepancy matrix, intentional deviations and unresolved probes. See [flash-reference-fixtures.json](flash-reference-fixtures.json) and [flash-reference-implementation-plan.md](flash-reference-implementation-plan.md).
 
 ## A. Executive summary
 
@@ -281,7 +281,7 @@ The following JSON is a target-video capture skeleton, not an expected-state fix
 }
 ```
 
-## G. Implementation implications (read-only inspection of candy-match-puzzle)
+## G. Implementation implications (pre-implementation read-only inspection, superseded by section K)
 
 Inspected files: `src/domain/specials.ts`, `src/domain/command-resolution.ts`, `src/domain/match-resolution.ts`, `src/domain/execute-effects.ts`, `src/domain/delayed-effects.ts`, `src/domain/match-wave.ts`, `src/domain/transport.ts`, `src/domain/eligibility.ts`, and existing characterization tests under `tests/domain/` (including `creation-anchor.test.ts`, `protection.test.ts`, and `presentation-sequencing.test.ts`).
 
@@ -359,4 +359,24 @@ Runtime feasibility was tested in an isolated `/tmp` harness; no repository asse
 - [flash-reference-fixtures.json](flash-reference-fixtures.json): independently authored machine-readable fixtures plus static probes for `Temp_Wrapped`, `_lastSwap`/cascade, T/L priority, and rejected horizontal setup.
 - [flash-reference-implementation-plan.md](flash-reference-implementation-plan.md): explicit resolution contract, state-driven vs plan-driven evaluation, tick/countdown semantics, obsolete abstraction list, incremental implementation plan, and open verification questions.
 - This report: updated evidence classifications, reproducibility metadata, bytecode/tick findings, archived-version differential, and runtime feasibility.
-- No production code, tests, or assets were changed in this pass.
+- No production code, tests, or assets were changed in that research pass.
+
+## K. Production implementation and final discrepancy matrix (2026-12-28)
+
+The approved Flash reference contract is now implemented and tested. The authoritative module map and contracts are in [architecture](../architecture.md); the implemented fixture list and design record are in [flash-reference-implementation-plan.md](flash-reference-implementation-plan.md) section 8. Regression coverage is in `tests/domain/flash-reference.test.ts` and updated domain suites.
+
+Implied discrepancies corrected from the pre-implementation engine:
+
+| Mechanic | Previous behavior | Reference behavior | Implemented behavior | Evidence | Regression test | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| Match traversal | Connected-component union; merged intersections | Pattern-outer `[5, TorL, 4, 3]`, row-major anchors, clamped arms, consumed cells, overlapping matches retained | Flash traversal in `specials.ts`; Fish project extension between 4 and 3 | Static + bytecode | `special-groups.test.ts`, `flash-reference.test.ts` | Implemented |
+| Anchor selection | Fixed destination/source/intersection/row-major | Ordered cells; eligible swapped coordinate first; seeded MT Fisher–Yates fallback; no eligible cell → no creation | `creation-anchor.ts` + MT stream; swapped preference does not consume RNG; fallback shuffles all ordered cells | Static + runtime-confirmed | `creation-anchor.test.ts`, `flash-reference.test.ts` seeds/mirror | Implemented |
+| RNG | Legacy Mulberry32; fixed anchor | Game seed → `MT.next(2147483647)` → ItemFactory MT stream shared by refill/anchor shuffle | `random.ts` MT19937 state persisted in `Game.itemRng`; refill draws consume it; progress schema serializes it | Static + runtime-confirmed | `flash-reference.test.ts` determinism/persistence | Implemented |
+| Stripe orientation | Match line | Swap axis; null vertical; stale lastSwap reused by cascades and failed reversal | `creationSpecial(..., lastSwap)`; `Game.lastSwap` persisted across accepted/failed swaps | Static + runtime-confirmed; failed/cascade static | `creation-anchor.test.ts`, `flash-reference.test.ts` | Implemented |
+| Creation ordering / protection | `protectedIds` and delayed-wave protection | First blast snapshots before creation insertion; no blanket second-blast protection | Removed `delayed-effects.ts`/protection; effects/removal precede creation/temp insertion; second blast activates included specials | Static + runtime-confirmed | `protection.test.ts`, `flash-reference.test.ts` | Implemented |
+| Wrapped lifecycle | Retained `armed` wrapped; rolling reschedule | Remove original, insert `Temp_Wrapped` color occupant; 5 stability-gated ticks; second blast at current cell | Explicit temporary occupant metadata + `temporary-wrapped.ts` stability event; counts once per stable tick, pauses without reset, activates exactly once | Static + runtime-confirmed color/position | `wrapped-timing.test.ts`, `flash-reference.test.ts` | Implemented (double-decrement edge isolated) |
+| Pending temp interaction | Armed wrapped removable by other effects; match excluded | Static `Temp_Wrapped` inherits matchability and skips other `_recursionFind` plans while pending | Temp wrapped participates in color match; ordinary damage/activation/bomb/fish skip it; single decrement per tick | Static + bytecode; runtime unresolved | `protection.test.ts`, `flash-reference.test.ts` static-probe test | Implemented narrow static-probe choices |
+| Deferred context / chocolate | Preferred anchors in owners; pending effect event causes | Independent cause owners; pending temporary wrapped causes keep command pending | Cause-only `MatchOwner`; request/intersecting causes preserved; `completeCommands` includes temp wrapped causes | Architectural invariant | `causal-resolution.test.ts`, `chocolate-causality.test.ts`, `cascade-settlement.test.ts` | Implemented |
+| Modern clients / Fish | Provisional parity assumptions | Flash evidence only; Fish pattern is project extension | Version-specific Flash contract; Fish precedence/extension documented; no modern-client claim | Scope boundary | Full suite | Intentional limit |
+
+No dedicated Ruffle run was added for the remaining static probes in this implementation pass; the static-probe choices are isolated in tests and above so future runtime evidence can narrow them without disturbing the verified fixtures.

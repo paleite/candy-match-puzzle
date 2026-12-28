@@ -1,5 +1,6 @@
 import type { Color, Game } from './core'
 import { areaCells, type DamageEffect, stripeCells } from './effects'
+import { isTemporaryWrapped } from './eligibility'
 import type { Special } from './specials'
 
 const COLOR_ORDER: readonly Color[] = ['red', 'blue', 'green', 'yellow', 'purple', 'orange']
@@ -9,7 +10,7 @@ export function bombTargetColor(game: Game): Color {
   let best: Color = COLOR_ORDER[0]!
   let bestCount = -1
   for (const color of COLOR_ORDER) {
-    const count = game.board.filter(occupant => occupant && !occupant.armed && !occupant.licorice && occupant.special !== 'bomb' && occupant.color === color).length
+    const count = game.board.filter(occupant => occupant && !isTemporaryWrapped(occupant) && !occupant.licorice && occupant.special !== 'bomb' && occupant.color === color).length
     if (count > bestCount) {
       best = color
       bestCount = count
@@ -23,14 +24,14 @@ export function specialCells(game: Game, anchor: number, special: Exclude<Specia
   const cells = special === 'horizontal' || special === 'vertical'
     ? stripeCells(game.board, size, anchor, special)
     : special === 'wrapped' ? areaCells(size, anchor, 1)
-    : game.board.flatMap((occupant, index) => occupant && !occupant.licorice && occupant.special !== 'bomb' && occupant.color === color ? [index] : [])
+    : game.board.flatMap((occupant, index) => occupant && !isTemporaryWrapped(occupant) && !occupant.licorice && occupant.special !== 'bomb' && occupant.color === color ? [index] : [])
   return [...new Set([anchor, ...cells])].filter(index => game.level.topology.playable[index])
 }
 
 /** Ordered candidate tiers; caller owns seeded selection and reservations. */
 export function fishCandidates(game: Game, excluded: ReadonlySet<number>): number[] {
-  const available = game.board.flatMap((occupant, index) => !excluded.has(index) && game.level.topology.playable[index] && ((occupant && !occupant.armed) || game.frosting[index] || game.chocolate[index] || game.jelly[index] || game.overlay[index]) ? [index] : [])
-  const objectives = available.filter(index => game.jelly[index] || game.frosting[index] || (game.remaining > 0 && !game.board[index]?.armed && !game.board[index]?.licorice && game.board[index]?.special !== 'bomb' && game.board[index]?.color === game.level.targetColor))
+  const available = game.board.flatMap((occupant, index) => !excluded.has(index) && game.level.topology.playable[index] && ((occupant && !isTemporaryWrapped(occupant)) || game.frosting[index] || game.chocolate[index] || game.jelly[index] || game.overlay[index]) ? [index] : [])
+  const objectives = available.filter(index => game.jelly[index] || game.frosting[index] || (game.remaining > 0 && !isTemporaryWrapped(game.board[index]) && !game.board[index]?.licorice && game.board[index]?.special !== 'bomb' && game.board[index]?.color === game.level.targetColor))
   const blockers = available.filter(index => game.chocolate[index] || game.overlay[index] || game.board[index]?.licorice)
   return objectives.length ? objectives : blockers.length ? blockers : available
 }

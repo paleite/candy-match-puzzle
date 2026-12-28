@@ -16,6 +16,7 @@ import {
   emptyBoosterInventory,
 } from './domain/boosters'
 import type { Game } from './domain/core'
+import { isTemporaryWrapped } from './domain/eligibility'
 import type { OccupantReference } from './domain/interaction'
 import { type AttemptResult, attemptResult, objectiveState } from './domain/scoring'
 import type { Level } from './levels/schema'
@@ -215,7 +216,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
         if (game.status !== 'playing' || busy || snapshot.context.boosters[action.booster] <= 0) return
         if (action.booster === 'hammer') {
           const occupant = game.board[action.target.index]
-          if (!occupant || occupant.armed || occupant.id !== action.target.id) return
+          if (!occupant || isTemporaryWrapped(occupant) || occupant.id !== action.target.id) return
           send({ type: 'USE_BOOSTER', command: { booster: 'hammer', target: action.target } })
         } else {
           send({ type: 'USE_BOOSTER', command: { booster: action.booster } })
@@ -312,7 +313,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
             if (targeting === 'hammer') {
               if (!canUseBooster || snapshot.context.boosters.hammer <= 0) return
               const occupant = game.board[reference.index]
-              if (!occupant || occupant.armed || occupant.id !== reference.id) return
+              if (!occupant || isTemporaryWrapped(occupant) || occupant.id !== reference.id) return
               setTargeting(null)
               requestAction({ kind: 'booster', booster: 'hammer', target: reference })
             } else if (!targeting) {

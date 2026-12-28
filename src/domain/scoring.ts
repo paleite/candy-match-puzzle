@@ -1,5 +1,6 @@
 import type { StarThresholds } from '../levels/schema'
 import type { Color,Game } from './core'
+import { isTemporaryWrapped } from './eligibility'
 import type { Special } from './specials'
 
 export type StarCount = 0 | 1 | 2 | 3
@@ -66,7 +67,7 @@ export function scoreDamage(before: Game, after: Game, removedIds: ReadonlySet<n
   let points = 0
   for (const occupant of before.board) {
     if (!occupant || !removedIds.has(occupant.id)) continue
-    points += occupant.special || occupant.armed ? scorePoints.specialRemoval : scorePoints.candyRemoval
+    points += occupant.special || isTemporaryWrapped(occupant) ? scorePoints.specialRemoval : scorePoints.candyRemoval
   }
   points += layerLoss(before.jelly, after.jelly) * scorePoints.jellyLayer
   points += layerLoss(before.frosting, after.frosting) * scorePoints.frostingLayer

@@ -1,5 +1,6 @@
 import { recordDamage } from './causality'
 import { applyDamage } from './damage'
+import { isTemporaryWrapped } from './eligibility'
 import { schedule } from './event-queue'
 import type { OccupantReference } from './interaction'
 import { advanceResolution, emitPresentation, type Resolution, type ResolutionRules } from './resolution'
@@ -30,7 +31,7 @@ export function validateBooster(resolution: Resolution, command: BoosterCommand)
     const { index, id } = command.target
     if (!Number.isInteger(index) || index < 0 || index >= resolution.game.board.length) return 'invalid-target'
     const occupant = resolution.game.board[index]
-    if (!occupant || occupant.armed || occupant.id !== id) return 'invalid-target'
+    if (!occupant || isTemporaryWrapped(occupant) || occupant.id !== id) return 'invalid-target'
   }
   return null
 }

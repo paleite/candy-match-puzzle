@@ -66,7 +66,8 @@ describe('[characterization] P0 special activation during ordinary swaps', () =>
     })
     const result = accepted(fixture, command(fixture, 3, 3, 3, 4))
     expect(result.presentation.events.some(event => event.kind === 'special' && event.special === 'wrapped')).toBe(true)
-    expect(result.game.board[fixture.index(3, 4)]?.armed).toBe(true)
+    expect(result.game.board[fixture.index(3, 4)]?.special).toBeUndefined()
+    expect(result.game.board.some(occupant => occupant?.temporary?.kind === 'wrapped')).toBe(true)
   })
 
   it('activates a special when it lands in the match from the other swap direction', () => {
@@ -80,7 +81,8 @@ describe('[characterization] P0 special activation during ordinary swaps', () =>
     })
     const result = accepted(fixture, command(fixture, 3, 4, 3, 3))
     expect(result.presentation.events.some(event => event.kind === 'special' && event.special === 'wrapped')).toBe(true)
-    expect(result.game.board[fixture.index(3, 4)]?.armed).toBe(true)
+    expect(result.game.board[fixture.index(3, 4)]?.special).toBeUndefined()
+    expect(result.game.board.some(occupant => occupant?.temporary?.kind === 'wrapped')).toBe(true)
   })
 
   it('uses the moving-filtered board snapshot for special activation', () => {

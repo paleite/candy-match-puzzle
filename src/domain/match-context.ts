@@ -1,10 +1,9 @@
 import type { Causes } from './causality'
 import type { Board } from './core'
 
-/** A match request's independent ownership of creation-anchor preference and causation. */
+/** A match request's independent ownership of causation while its formation is deferred. */
 export type MatchOwner = Readonly<{
   id: number
-  preferredOccupantIds: readonly number[]
   causes: Causes
 }>
 
@@ -28,10 +27,9 @@ export function emptyMatchContext(): MatchContext {
 
 export function addPendingOwner(
   context: MatchContext,
-  preferredOccupantIds: readonly number[],
   causes: Causes = [],
 ): Readonly<{ context: MatchContext; owner: MatchOwner }> {
-  const owner: MatchOwner = { id: context.nextOwnerId, preferredOccupantIds: [...preferredOccupantIds], causes: [...causes] }
+  const owner: MatchOwner = { id: context.nextOwnerId, causes: [...causes] }
   return {
     context: { ...context, nextOwnerId: context.nextOwnerId + 1, pendingOwners: [...context.pendingOwners, owner] },
     owner,
@@ -39,23 +37,15 @@ export function addPendingOwner(
 }
 
 export function mergeOwnerLists(...lists: readonly (readonly MatchOwner[])[]): readonly MatchOwner[] {
-  const merged = new Map<number, { preferred: number[]; causes: Set<number> }>()
+  const merged = new Map<number, Set<number>>()
   for (const list of lists) {
     for (const owner of list) {
-      const existing = merged.get(owner.id)
-      if (existing) {
-        for (const id of owner.preferredOccupantIds) if (!existing.preferred.includes(id)) existing.preferred.push(id)
-        for (const cause of owner.causes) existing.causes.add(cause)
-      } else {
-        merged.set(owner.id, { preferred: [...owner.preferredOccupantIds], causes: new Set(owner.causes) })
-      }
+      const existing = merged.get(owner.id) ?? new Set<number>()
+      for (const cause of owner.causes) existing.add(cause)
+      merged.set(owner.id, existing)
     }
   }
-  return [...merged].map(([id, owner]) => ({
-    id,
-    preferredOccupantIds: owner.preferred,
-    causes: [...owner.causes].sort((first, second) => first - second),
-  }))
+  return [...merged].map(([id, causes]) => ({ id, causes: [...causes].sort((first, second) => first - second) }))
 }
 
 function occupantPositions(board: Board): Map<number, number> {

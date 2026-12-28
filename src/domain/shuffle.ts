@@ -1,4 +1,5 @@
 import type { Game } from './core'
+import { isTemporaryWrapped } from './eligibility'
 import { validateCommand } from './interaction'
 import { nextRandom } from './random'
 import { groups } from './specials'
@@ -19,7 +20,7 @@ export type ShuffleResult = Readonly<{ game: Game | null; seed: number }>
 
 /** Bounded Fisher-Yates over eligible normal candies. Preserves blockers, specials and overlays. */
 export function shuffleEligible(game: Game, attempts = 100): ShuffleResult {
-  const eligible = game.board.flatMap((occupant, index) => occupant && !occupant.armed && !occupant.special && !occupant.licorice && !game.overlay[index] ? [index] : [])
+  const eligible = game.board.flatMap((occupant, index) => occupant && !isTemporaryWrapped(occupant) && !occupant.special && !occupant.licorice && !game.overlay[index] ? [index] : [])
   let seed = game.seed
   for (let attempt = 0; attempt < attempts; attempt++) {
     const board = [...game.board]

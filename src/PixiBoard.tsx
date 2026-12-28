@@ -6,6 +6,7 @@ import { getArtState, preloadArt, subscribeArt } from './assets/art-loader'
 import { BoardBackdrop, type BoardMarker, CellLayerArt, EMPTY_CELL_LAYERS, OccupantArt } from './assets/pixi-art'
 import { createBoardEffect, FISH_TRAVEL_DURATION } from './assets/pixi-effects'
 import { type Game, size } from './domain/core'
+import { isTemporaryWrapped } from './domain/eligibility'
 import { type OccupantReference, type SwapCommand, validateCommand } from './domain/interaction'
 import type { PresentationEffectEvent, PresentationLog, PresentationSwapEvent } from './domain/presentation'
 import { bombTargetColor } from './domain/special-effects'
@@ -539,7 +540,6 @@ export function PixiBoard(props: Props) {
       heldMoveIds.delete(occupantId)
       if (!creationPending) container.visible = true
       crushBlocks.add(block)
-      const armed = sprite.appearanceKey.endsWith(':true')
       if (delay <= 0) {
         if (creationPending) revealCreatedSpecial(sprite)
         beginCrush(sprite, container, occupantId, impact, block)
@@ -547,14 +547,6 @@ export function PixiBoard(props: Props) {
       }
       const wait = gsap.timeline({ onUpdate: scheduleRender })
       const placeholder: CrushEntry = { container, block, timeline: wait }
-      if (armed) {
-        cancelSpawn(sprite)
-        gsap.killTweensOf(container)
-        gsap.killTweensOf(container.scale)
-        resetTransform(sprite.art)
-        wait.to(container.scale, { x: 1.16, y: 1.16, duration: delay * 0.45, ease: 'sine.inOut' }, 0)
-        wait.to(container.scale, { x: 1, y: 1, duration: delay * 0.55, ease: 'sine.inOut' }, delay * 0.45)
-      }
       wait.call(() => {
         crushEntries.delete(placeholder)
         beginCrush(sprite, container, occupantId, impact, block)
@@ -605,7 +597,7 @@ export function PixiBoard(props: Props) {
           const { x, y } = center(index)
           const existing = sprites.get(candy.id)
           const conversionPending = pendingConversions.has(candy.id) && existing !== undefined
-          const nextKey = conversionPending ? existing.appearanceKey : `${candy.color}:${candy.special ?? ''}:${candy.licorice ?? false}:${candy.armed ?? false}`
+          const nextKey = conversionPending ? existing.appearanceKey : `${candy.color}:${candy.special ?? ''}:${candy.licorice ?? false}`
           const creationDelay = pendingCreationDelays.get(candy.id)
           if (creationDelay !== undefined) pendingCreationDelays.delete(candy.id)
           let sprite = existing
@@ -620,10 +612,10 @@ export function PixiBoard(props: Props) {
             if (creationDelay !== undefined) {
               scheduleCreationReveal(sprite, creationDelay)
             } else if (holding) art.container.visible = false
-            else if (!initialLoad && !snapshot.moving.has(candy.id)) spawnPop(sprite, candy.special !== undefined || candy.armed === true)
+            else if (!initialLoad && !snapshot.moving.has(candy.id)) spawnPop(sprite, candy.special !== undefined)
           } else {
             const container = sprite.art.container
-            const upgraded = !conversionPending && !initialLoad && nextKey !== sprite.appearanceKey && (candy.special !== undefined || candy.armed === true) && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
+            const upgraded = !conversionPending && !initialLoad && nextKey !== sprite.appearanceKey && candy.special !== undefined && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
             if (!conversionPending) {
               sprite.art.sync(candy)
               sprite.appearanceKey = nextKey
@@ -831,7 +823,7 @@ export function PixiBoard(props: Props) {
     function referenceAt(index: number): OccupantReference | null {
       const { game, moving } = latestRef.current
       const candy = game.board[index]
-      if (game.status !== 'playing' || !candy || candy.armed || moving.has(candy.id) || game.overlay[index]) return null
+      if (game.status !== 'playing' || !candy || isTemporaryWrapped(candy) || moving.has(candy.id) || game.overlay[index]) return null
       return { index, id: candy.id }
     }
     const unsubscribeArt = subscribeArt(() => updateRef.current?.())

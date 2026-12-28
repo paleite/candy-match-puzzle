@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import { applyDamage } from '../../src/domain/damage'
-import { resolveWrappedEffect } from '../../src/domain/delayed-effects'
 import { effectTargets, stripeCells } from '../../src/domain/effects'
 import { executeEffects } from '../../src/domain/execute-effects'
+import { gameplayRules } from '../../src/domain/gameplay-rules'
 import { resolveMatches } from '../../src/domain/match-resolution'
 import { startWave, storeWave } from '../../src/domain/match-wave'
-import { createResolution } from '../../src/domain/resolution'
+import { advanceResolution, createResolution } from '../../src/domain/resolution'
 import { matchDamageEffect, specialCells } from '../../src/domain/special-effects'
 import { groups } from '../../src/domain/specials'
+import { ensureStabilityTick, insertTemporaryWrapped } from '../../src/domain/temporary-wrapped'
 import { planTransport } from '../../src/domain/transport'
 import { boardLayout, createFixture, digitGrid } from './fixtures'
 
@@ -102,13 +103,14 @@ describe('[characterization] P1 blocker layer damage interactions', () => {
       layout: boardLayout({ '3,3': 'P:w', '3,4': '.' }),
       level: { jelly: digitGrid(gridAt(3, 4, '2')) },
     })
-    const occupantId = fixture.idAt(3, 3)
     const started = startWave(fixture.resolution, 'command')
     const first = executeEffects(fixture.game, [{ cells: [fixture.index(3, 3)] }], started.wave)
     const jelly = fixture.index(3, 4)
     expect(first.game.jelly[jelly]).toBe(1)
-    const state = storeWave({ ...started.state, game: first.game }, first.wave)
-    const second = resolveWrappedEffect(state, occupantId, 1)
+    let state = storeWave({ ...started.state, game: first.game }, first.wave)
+    state = insertTemporaryWrapped(state, first.temporaryWrapped)
+    state = ensureStabilityTick(state, 0)
+    const second = advanceResolution(state, 10, gameplayRules)
     expect(second.game.jelly[jelly]).toBe(0)
   })
 })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { gameplayRules } from '../../src/domain/gameplay-rules'
 import { resolveMatches } from '../../src/domain/match-resolution'
-import { boardLayout, createFixture, flagGrid, withEvents, withPendingArrival } from './fixtures'
+import { boardLayout, createFixture, flagGrid, withPendingArrival } from './fixtures'
 
 function chocolateGrid(): boolean[] {
   return flagGrid(Array.from({ length: 8 }, (_rowIndex, row) =>
@@ -64,16 +64,19 @@ describe('[characterization] P2 chocolate causality', () => {
     expect(completed.game.chocolate.filter(Boolean)).toHaveLength(2)
   })
 
-  it('waits while a delayed effect carries the command cause', () => {
+  it('waits while a temporary wrapped occupant carries the command cause', () => {
     const fixture = createFixture({
       layout: boardLayout({ '3,3': '.', '3,4': '.' }),
       level: { chocolate: chocolateGrid() },
     })
-    const base = {
+    const board = [...fixture.game.board]
+    const source = board[1]!
+    board[1] = { id: source.id, color: source.color, temporary: { kind: 'wrapped', countdown: 5, radius: 1, sourceId: source.id, createdTick: 0, causes: [0] } }
+    const state = {
       ...fixture.resolution,
+      game: { ...fixture.game, board },
       chocolateCommands: [false],
     }
-    const state = withEvents(base, { tick: 1, phase: 'effect', payload: { kind: 'effect', occupantId: fixture.idAt(1, 1), radius: 1, causes: [0], waveId: 1 } })
     const completed = gameplayRules.complete(state)
     expect(completed.chocolateCommands).toEqual([false])
     expect(completed.game.chocolate.filter(Boolean)).toHaveLength(1)
