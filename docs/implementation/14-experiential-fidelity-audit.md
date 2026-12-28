@@ -571,3 +571,44 @@ Extracted 60 fps crops from `/private/tmp/ref-create.mp4` (Color Bomb creation ~
 - Burst, star, lightning, and ring art remain procedural Pixi sprites built from the existing effect atlas, so their shapes are still simpler than the reference's dense raster star/burst frames and screen-wide flash.
 - Exact per-client timings differ by recording and board cascade; the values above are calibration against the local clips, not a claim of King parity.
 - Combo popup/audio timing and giant wrapped+striped composite art remain unchanged generic approximations.
+
+## Follow-up pass 12: Reference visual-vocabulary correction (bubbles, stars, chunks — not rings)
+
+### What the high-resolution reference actually shows
+
+Re-inspected zoomed consecutive frames from the 60 fps ordinary-match crop (`/private/tmp/audit-ref/match-60`), Color Bomb creation (`/private/tmp/audit-ref/create-bomb-60`), Wrapped creation (`/private/tmp/audit-ref/create-wrapped-60`), and the combo sheets (`/private/tmp/audit-ref/cb-sheet.png`, `/private/tmp/wrapped-stripe-ref/sw-new-sheet.png`). The earlier passes had matched timings and roughly matched "bright burst" intensity, but used the wrong visual vocabulary:
+
+- **Ordinary clears:** matched candies show small white four-point glints, then split into colored candy chunks/halves that fly apart with white sparkle glints and short white wisps. There are **no expanding hollow shockwave rings** around cleared cells. Refill candies fall with acceleration and squash/bounce on landing.
+- **Creation anchors:** the matched cells clear into a **translucent white/cream glowing bubble/orb** at the special anchor. Candy bits swirl inside the orb, the new special materializes inside it, and the orb pops into a white star/beam flash plus colored candy chunks. The orb is at the anchor only — not around every cleared cell.
+- **Wrapped blasts, Color Bomb bursts, and combos:** these are large white/cream **star flares with radial/axis beams and dense colored chunks**, not concentric rings or soap-bubble outlines. Striped activations are bright white/color-glowing beams with star glints and chunks along the row/column; the wrapped+striped combo is a giant wrapped merge followed by horizontal then vertical white/pink light bands and debris.
+
+### Changes
+
+- `src/assets/pixi-effects.ts`:
+  - Removed every `effect-shockwave` ring use from the effects layer (damage, conversion, creation, stripes, wrapped, bomb, combo, fish impact).
+  - Added shared primitives: white star glints/flares (`effect-sparkle`), procedural translucent white/cream bubble orbs (filled center, white rim, specular highlights), tinted `effect-fragment` chunk bursts with gravity/spin/fade, and soft `effect-beam` flash/beam helpers.
+  - Creation now forms a filled bubble orb at the anchor, swirls candy bits inside it, inserts a central star/bubble pulse, then pops into star flares, horizontal/vertical beam flashes, and colored chunks.
+  - Wrapped blasts, Color Bomb bursts, stripe activations, wrapped+striped combo, and fish impacts use star flares, bright white-core beams, and chunk bursts; removed per-cell rings and removed blast bubbles after capture showed huge outlined soap bubbles in cascades.
+  - Damage now shows early match glints, then pop glints plus one tinted fragment per visible cell; PixiBoard supplies the larger colored candy chunks.
+- `src/PixiBoard.tsx`:
+  - `spawnCrushDebris` now emits `effect-sparkle` stars and tinted `effect-fragment` chunks (larger, 5–8 per cell) instead of white circles and tiny polygon dots.
+  - Crush windup is a short squeeze/preserve phase (`crushWindupSeconds = 0.10`), collapse/fade is `crushCollapseSeconds = 0.08`, and debris lingers `crushDebrisSeconds = 0.48`.
+  - Falling sprites use accelerating `power2.in` motion and a squash/bounce landing; the `colorAt` geometry lookup provides actual candy colors to effect chunks.
+- `src/presentation/timing.ts`: updated crush timing values to `0.10 / 0.08 / 0.48`; domain tick and special/combo timings remain from pass 11.
+
+### Verification
+
+- `pnpm typecheck`, `pnpm lint`, and focused sequencing/wrapped tests passed after the visual rewrite.
+- Chromium CDP screencast captures after the final edits:
+  - Color Bomb creation (`/tmp/audit-current/vis3-bomb-sheet.png`, `vis2-bomb-zoom.png`): white/cream anchor bubble with swirling colored bits at ~0.28–0.47 s, star/beam burst and multicolored chunks ~0.48–0.75 s, refill overlapping burst, board settled ~0.9 s.
+  - Normal match (`/tmp/audit-current/vis3-normal-sheet.png`, `vis3-normal-33.png`): matched cells show white glints and colored chunks (green/cream chunks visible), no rings; fish creation anchor shows the bubble orb; refill falls/lands through ~1.4 s.
+  - Pure Wrapped creation (`/tmp/audit-current/vis4-wrapped-sheet.png`): matched ghost/glints ~0.15–0.24 s, anchor bubble with wrapped materializing ~0.27–0.37 s, star/beam burst and chunks ~0.41–0.53 s, refill ~0.54–0.67 s, settled ~0.68 s.
+  - Color Bomb + Striped (`/tmp/audit-current/vis4-cb-stripe-sheet.png`): converted stripes, multi-bomb white star/ray bursts with chunks, sequential beam waves; no ring or soap-bubble artifacts.
+  - Wrapped + Striped (`/tmp/audit-current/vis4-ws-sheet.png`): giant wrapped merge, horizontal white/pink bands ~0.79–1.04 s, vertical bands ~1.16–1.35 s, stars/chunks/refill; no bubble outlines in the combo.
+- Final full checks after the last edit: `pnpm test` 13 files / 165 tests passed; `pnpm typecheck` passed; `pnpm lint` passed; `pnpm build` passed.
+
+### Remaining differences
+
+- Our clear chunks are tinted procedural/atlas fragments rather than exact candy halves sliced from the matching sprite art; ordinary matches therefore read as chunks + glints rather than literal split candy sprites.
+- Bubble orbs are procedural Graphics circles (filled translucent center, rim, highlights) rather than the reference's raster orb/burst animation.
+- Exact per-client burst shape, chunk scatter, and combo cascade order vary by recording and board; timings remain calibration against the local clips, not King parity.

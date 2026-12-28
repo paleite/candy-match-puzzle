@@ -1,8 +1,8 @@
 import { gsap } from 'gsap'
-import { Application, Container, Graphics, Rectangle } from 'pixi.js'
+import { Application, Container, Graphics, Rectangle, Sprite } from 'pixi.js'
 import { useEffect, useRef } from 'react'
 
-import { preloadArt, subscribeArt } from './assets/art-loader'
+import { getArtState, preloadArt, subscribeArt } from './assets/art-loader'
 import { BoardBackdrop, type BoardMarker, CellLayerArt, EMPTY_CELL_LAYERS, OccupantArt } from './assets/pixi-art'
 import { createBoardEffect, FISH_TRAVEL_DURATION } from './assets/pixi-effects'
 import { type Game, size } from './domain/core'
@@ -266,38 +266,80 @@ export function PixiBoard(props: Props) {
       if (lifecycle.disposed) return
       const container = new Container()
       container.position.set(x, y)
-      const flash = new Graphics()
-      flash.circle(0, 0, 26).fill({ color: 0xffffff, alpha: 1 })
-      flash.alpha = 0.62
-      flash.scale.set(0.5)
-      container.addChild(flash)
+      const textures = getArtState().textures
       const debrisDuration = PRESENTATION_TIMING.crushDebrisSeconds
       const timeline = gsap.timeline({ onUpdate: scheduleRender })
-      timeline.to(flash.scale, { x: 1.4, y: 1.4, duration: 0.14, ease: 'power2.out' }, 0)
-      timeline.to(flash, { alpha: 0, duration: 0.14, ease: 'power1.out' }, 0)
-      const shardCount = compactEffects ? 4 : impact >= 1.3 ? 8 : 6
-      for (let index = 0; index < shardCount; index++) {
-        const angle = ((occupantId * 73 + index * 137) % 360) / 180 * Math.PI
-        const distance = (16 + (occupantId * 31 + index * 53) % 16) * (impact >= 1.3 ? 1.3 : 1)
-        const radius = 4 + (occupantId + index * 7) % 3
-        const shard = new Graphics()
-        shard.poly([-radius, -radius * 0.5, radius * 0.7, -radius, radius, radius * 0.45, -radius * 0.25, radius * 0.9]).fill(color)
-        shard.poly([-radius * 0.45, -radius * 0.35, radius * 0.25, -radius * 0.55, radius * 0.15, radius * 0.05]).fill({ color: 0xffffff, alpha: 0.55 })
-        const startRadius = 5
-        shard.position.set(Math.cos(angle) * startRadius, Math.sin(angle) * startRadius)
-        shard.rotation = angle
-        shard.scale.set(1.35, 0.7)
-        container.addChild(shard)
-        timeline.to(shard, {
-          x: Math.cos(angle) * distance,
-          y: Math.sin(angle) * distance + 14,
-          rotation: angle + (index % 2 === 0 ? 1.8 : -1.8),
-          duration: debrisDuration,
-          ease: 'power2.out',
-        }, 0)
-        timeline.to(shard.scale, { x: 0.35, y: 0.35, duration: debrisDuration, ease: 'power1.in' }, 0)
-        timeline.to(shard, { alpha: 0, duration: debrisDuration * 0.55, ease: 'power1.in' }, debrisDuration * 0.45)
+      const starTexture = textures.get('effect-sparkle')
+      const addStar = (starSize: number, delay: number, rotation: number): void => {
+        if (starTexture) {
+          const star = new Sprite(starTexture)
+          star.anchor.set(0.5)
+          const base = starSize / starTexture.width
+          star.rotation = rotation
+          star.scale.set(base * 0.3, base * 0.3)
+          star.alpha = 0
+          container.addChild(star)
+          timeline.to(star, { alpha: 1, duration: 0.03, ease: 'power1.out' }, delay)
+          timeline.to(star, { alpha: 0, duration: 0.25, ease: 'power1.in' }, delay + 0.04)
+          timeline.to(star.scale, { x: base * 1.2, y: base * 1.2, duration: 0.11, ease: 'power2.out' }, delay)
+          timeline.to(star.scale, { x: base * 0.45, y: base * 0.45, duration: 0.17, ease: 'power1.in' }, delay + 0.11)
+        } else {
+          const flash = new Graphics()
+          flash.circle(0, 0, starSize * 0.28).fill({ color: 0xffffff, alpha: 1 })
+          flash.alpha = 0.75
+          container.addChild(flash)
+          timeline.to(flash, { alpha: 0, duration: 0.18, ease: 'power1.out' }, delay)
+        }
       }
+      addStar(impact >= 1.3 ? 76 : 42, 0, 0)
+      addStar(impact >= 1.3 ? 44 : 24, 0.015, Math.PI / 4)
+      const fragmentTexture = textures.get('effect-fragment')
+      const shardCount = compactEffects ? 4 : impact >= 1.3 ? 8 : 5
+      for (let index = 0; index < shardCount; index++) {
+        const angle = (((occupantId * 73 + index * 137) % 360) / 180 + 0.35) * Math.PI
+        const distance = (24 + (occupantId * 31 + index * 53) % 26) * (impact >= 1.3 ? 1.25 : 1)
+        const shardSize = (impact >= 1.3 ? 26 : 21) + (occupantId + index * 7) % 12
+        const spin = (index % 2 === 0 ? 1 : -1) * (1.6 + (occupantId + index) % 5 * 0.35)
+        const startRadius = 6
+        const startX = Math.cos(angle) * startRadius
+        const startY = Math.sin(angle) * startRadius
+        const endX = Math.cos(angle) * distance
+        const endY = Math.sin(angle) * distance + 20
+        const delay = index * 0.005
+        if (fragmentTexture) {
+          const shard = new Sprite(fragmentTexture)
+          shard.anchor.set(0.5)
+          const base = shardSize / fragmentTexture.width
+          shard.tint = color
+          shard.position.set(startX, startY)
+          shard.rotation = angle
+          shard.scale.set(base * 1.35, base * 0.75)
+          container.addChild(shard)
+          timeline.to(shard, {
+            x: endX,
+            y: endY,
+            rotation: angle + spin,
+            duration: debrisDuration,
+            ease: 'power2.out',
+          }, delay)
+          timeline.to(shard.scale, { x: base * 0.45, y: base * 0.35, duration: debrisDuration, ease: 'power1.in' }, delay)
+          timeline.to(shard, { alpha: 0, duration: debrisDuration * 0.55, ease: 'power1.in' }, delay + debrisDuration * 0.45)
+        } else {
+          const radius = 5 + (occupantId + index * 7) % 4
+          const shard = new Graphics()
+          shard.poly([-radius, -radius * 0.5, radius * 0.7, -radius, radius, radius * 0.45, -radius * 0.25, radius * 0.9]).fill(color)
+          shard.poly([-radius * 0.45, -radius * 0.35, radius * 0.25, -radius * 0.55, radius * 0.15, radius * 0.05]).fill({ color: 0xffffff, alpha: 0.55 })
+          shard.position.set(startX, startY)
+          shard.rotation = angle
+          shard.scale.set(1.35, 0.7)
+          container.addChild(shard)
+          timeline.to(shard, { x: endX, y: endY, rotation: angle + spin, duration: debrisDuration, ease: 'power2.out' }, delay)
+          timeline.to(shard.scale, { x: 0.35, y: 0.35, duration: debrisDuration, ease: 'power1.in' }, delay)
+          timeline.to(shard, { alpha: 0, duration: debrisDuration * 0.55, ease: 'power1.in' }, delay + debrisDuration * 0.45)
+        }
+      }
+      addStar(20, 0.06, Math.PI / 3)
+      addStar(16, 0.12, -Math.PI / 5)
       const entry: CrushEntry = { container, timeline }
       timeline.eventCallback('onComplete', () => { crushEntries.delete(entry); container.destroy({ children: true }); scheduleRender() })
       crushEntries.add(entry)
@@ -316,10 +358,10 @@ export function PixiBoard(props: Props) {
       container.visible = true
       resetTransform(sprite.art)
       const color = crushColors[sprite.appearanceKey.split(':')[0] ?? ''] ?? 0xffffff
-      const spin = ((occupantId * 37) % 100 / 100 - 0.5) * 1.1 * impact
+      const spin = ((occupantId * 37) % 100 / 100 - 0.5) * 0.35 * impact
       const windup = PRESENTATION_TIMING.crushWindupSeconds
       const collapse = PRESENTATION_TIMING.crushCollapseSeconds
-      const peak = 1.2 * impact
+      const peak = 1.05 * Math.min(1.15, impact)
       const origin = { x: container.x, y: container.y }
       const entry: CrushEntry = {
         container,
@@ -346,11 +388,11 @@ export function PixiBoard(props: Props) {
           },
         }),
       }
-      entry.timeline.to(container.scale, { x: peak, y: peak, duration: windup, ease: 'back.out(2)' }, 0)
-      entry.timeline.to(container.scale, { x: 0.04, y: 0.04, duration: collapse, ease: 'power1.in' }, windup)
-      entry.timeline.to(container, { alpha: 0, duration: collapse * 0.6, ease: 'power1.in' }, windup + collapse * 0.4)
+      entry.timeline.to(container.scale, { x: peak, y: peak, duration: windup, ease: 'sine.out' }, 0)
+      entry.timeline.to(container.scale, { x: 0.55, y: 0.55, duration: collapse, ease: 'power2.in' }, windup)
+      entry.timeline.to(container, { alpha: 0, duration: collapse * 0.9, ease: 'power1.in' }, windup)
       entry.timeline.to(container, { rotation: spin, duration: windup + collapse, ease: 'power1.in' }, 0)
-      entry.timeline.call(() => spawnCrushDebris(origin.x, origin.y, color, impact, occupantId), undefined, windup + collapse * 0.3)
+      entry.timeline.call(() => spawnCrushDebris(origin.x, origin.y, color, impact, occupantId), undefined, windup + collapse * 0.2)
       crushEntries.add(entry)
     }
     const crushOccupant = (occupantId: number, delay = 0, impact = 1): void => {
@@ -504,10 +546,10 @@ export function PixiBoard(props: Props) {
         resetTransform(sprite.art)
         const held = crushBlocks.size > 0
         const timeline = gsap.timeline({ paused: held, onUpdate: scheduleRender })
-        timeline.to(container, { x, y, duration, ease: 'power2.out' }, 0)
+        timeline.to(container, { x, y, duration, ease: 'power2.in' }, 0)
         if (distance >= cellSize * 0.75) {
-          timeline.to(container.scale, { x: 1.05, y: 0.94, duration: 0.06, ease: 'power1.out' }, Math.max(0, duration - 0.04))
-          timeline.to(container.scale, { x: 1, y: 1, duration: 0.13, ease: 'back.out(2.4)' }, duration + 0.02)
+          timeline.to(container.scale, { x: 1.08, y: 0.9, duration: 0.045, ease: 'power1.out' }, Math.max(0, duration - 0.015))
+          timeline.to(container.scale, { x: 1, y: 1, duration: 0.14, ease: 'back.out(2.8)' }, duration + 0.03)
         }
         if (held) {
           heldAnimations.add(timeline)
@@ -613,7 +655,14 @@ export function PixiBoard(props: Props) {
           spawnPop(sprite, true)
           scheduleRender()
         }
-        const playback = createBoardEffect(event, { extent, gridSize: size, center }, scheduleRender, () => { cleanup(); onComplete() }, effectDelay, convertOccupant)
+        const cellColor = new Map<number, number>()
+        for (const [id, cell] of spriteCells) {
+          const sprite = sprites.get(id) ?? crushSprites.get(id)
+          if (!sprite) continue
+          const hex = crushColors[sprite.appearanceKey.split(':')[0] ?? '']
+          if (hex !== undefined) cellColor.set(cell, hex)
+        }
+        const playback = createBoardEffect(event, { extent, gridSize: size, center, colorAt: cell => cellColor.get(cell) }, scheduleRender, () => { cleanup(); onComplete() }, effectDelay, convertOccupant)
         cleanup = () => {
           if (event.kind === 'creation') pendingCreationDelays.delete(event.occupantId)
           if (event.kind === 'conversion') pendingConversions.delete(event.occupantId)
