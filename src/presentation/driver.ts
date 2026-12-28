@@ -1,7 +1,15 @@
+import type { EffectId } from '../assets/manifest'
+import { effectSound, swapSound } from '../audio/sound-events'
 import { type Game, size } from '../domain/core'
 import type { OccupantReference } from '../domain/interaction'
-import type { PresentationEffectEvent, PresentationEvent, PresentationLog, PresentationSwapEvent } from '../domain/presentation'
-import { PRESENTATION_TIMING, type PresentationTiming,stripeImpactSeconds } from './timing'
+import type {
+  PresentationBoosterEvent,
+  PresentationEffectEvent,
+  PresentationEvent,
+  PresentationLog,
+  PresentationSwapEvent,
+} from '../domain/presentation'
+import { PRESENTATION_TIMING, type PresentationTiming, stripeImpactSeconds } from './timing'
 
 export type PresentationSnapshot = Readonly<{
   game: Game
@@ -26,7 +34,8 @@ export type PresentationHost = Readonly<{
   snapOccupant: (occupantId: number, cell: number) => void
   animateOccupant: (occupantId: number, cell: number, duration: number, onComplete: () => void) => AnimationHandle | null
   animateSwap: (event: PresentationSwapEvent, onComplete: () => void) => AnimationHandle | null
-  showEffect: (event: PresentationEffectEvent, onComplete: () => void, causalDelay?: number) => AnimationHandle | null
+  showEffect: (event: PresentationEffectEvent, onComplete: () => void, causalDelay?: number, appearanceDelay?: number) => AnimationHandle | null
+  cueSound?: (sound: EffectId, delay: number, onComplete: () => void) => AnimationHandle | null
   terminalPresented: (generation: number, status: Game['status']) => void
 }>
 
@@ -35,6 +44,23 @@ type OwnedOperation = {
   destinations: ReadonlyMap<number, number>
   allowRemoved: boolean
   active: boolean
+}
+
+type BombConversionSchedule = Readonly<{
+  anchor: number
+  conversions: readonly number[]
+  swapCompleteAt: number
+  bombStartAt: number
+  conversionFeedbackAt: number
+  activationBaseAt: number
+}>
+
+type HammerTarget = {
+  anchor: number
+  occupantId: number
+  impactAt: number
+  completeAt: number
+  damageApplied: boolean
 }
 
 const defaultNow = (): number => typeof performance !== 'undefined' ? performance.now() / 1000 : Date.now() / 1000
@@ -55,18 +81,15 @@ export class PresentationDriver {
   private operations = new Map<number, OwnedOperation>()
   private effects = new Set<AnimationHandle>()
   private terminal: Readonly<{ generation: number; status: Game['status'] }> | null = null
-  private pendingWrappedDelay: Readonly<{ occupantId: number; anchor: number; delay: number }> | null = null
-  private pendingFishImpacts = new Map<number, number>()
+  private pendingWrapped: Readonly<{ occupantId: number; anchor: number; readyAt: number }> | null = null
+  private pendingFishImpactAt = new Map<number, number>()
   private wrappedSecondReadyAt = new Map<number, number>()
-  private updateHasBombConversion = false
-  private updateConversionBombAnchor: number | null = null
-  private updateConversionAnchors: number[] = []
-  private updateBaseDelay = 0
-  private visualCursorAt = 0
-  private updateVisualEnd = 0
-  private updateSpecialDelays = new Map<number, number>()
-  private comboPhaseDelays: Map<string, number> | null = null
+  private specialReadyAt = new Map<number, number>()
   private creationReadyAt = new Map<number, number>()
+  private comboPhaseAt: Map<string, number> | null = null
+  private bombSchedule: BombConversionSchedule | null = null
+  private hammerTarget: HammerTarget | null = null
+  private updateBaseDelay = 0
   private reducedMotion: boolean
 
   constructor(host: PresentationHost, timing: PresentationTiming = PRESENTATION_TIMING, now: () => number = defaultNow) {
@@ -87,11 +110,6 @@ export class PresentationDriver {
       this.consumedSequence = -1
       this.terminal = null
       this.pending = null
-      this.pendingFishImpacts.clear()
-      this.wrappedSecondReadyAt.clear()
-      this.updateSpecialDelays.clear()
-      this.comboPhaseDelays = null
-      this.creationReadyAt.clear()
     } else if (update.log.nextSequence < this.log.nextSequence) {
       throw new Error('Presentation log regressed within attempt')
     }
@@ -139,47 +157,57 @@ export class PresentationDriver {
     if (events.length !== this.log.nextSequence) throw new Error('Presentation log length does not match nextSequence')
     const start = this.consumedSequence + 1
     const incoming = events.slice(start)
-    const conversionEvent = incoming.find(event => event.kind === 'conversion' && event.cause?.special === 'bomb')
-    const conversionSource = conversionEvent?.kind === 'conversion' ? conversionEvent.cause : undefined
-    this.updateHasBombConversion = conversionSource !== undefined
-    this.updateConversionBombAnchor = conversionSource?.anchor ?? null
-    this.updateConversionAnchors = this.updateHasBombConversion
-      ? incoming.flatMap(event => event.kind === 'conversion' ? [event.anchor] : [])
-      : []
     const now = this.now()
     const acceptedSwap = incoming.some(event => event.kind === 'swap' && event.accepted)
-    // Domain ticks continue while earlier effects are still playing. Queue a later
-    // presentation update behind the previous visual timeline so refill cascades do
-    // not crash into a delayed Color Bomb conversion/activation stage.
-    this.updateBaseDelay = acceptedSwap
-      ? this.timing.swapSeconds
-      : Math.max(0, this.visualCursorAt - now)
-    this.updateVisualEnd = this.updateBaseDelay
-    this.updateSpecialDelays.clear()
-    for (const [occupantId, readyAt] of this.creationReadyAt) if (readyAt <= now) this.creationReadyAt.delete(occupantId)
+    this.updateBaseDelay = acceptedSwap ? this.timing.swapSeconds : 0
+    if (acceptedSwap) this.bombSchedule = null
+
+    const bombConversions = incoming.filter(event => event.kind === 'conversion' && event.cause?.special === 'bomb')
+    if (bombConversions.length > 0) {
+      const first = bombConversions[0]
+      const cause = first?.kind === 'conversion' ? first.cause : undefined
+      if (cause) {
+        const swapCompleteAt = now + this.updateBaseDelay
+        const bombStartAt = swapCompleteAt + this.timing.bombConversionHoldSeconds
+        const beamStartAt = bombStartAt + this.timing.bombAnticipationSeconds
+        this.bombSchedule = {
+          anchor: cause.anchor,
+          conversions: bombConversions.flatMap(event => event.kind === 'conversion' ? [event.anchor] : []),
+          swapCompleteAt,
+          bombStartAt,
+          conversionFeedbackAt: beamStartAt + this.timing.bombConversionFeedbackDelaySeconds,
+          activationBaseAt: beamStartAt + this.timing.bombBeamSeconds + this.timing.bombActivationHoldSeconds,
+        }
+      }
+    }
+
     for (let index = start; index < events.length; index++) {
       const event = events[index]
       if (!event || event.sequence !== index) throw new Error('Presentation sequence gap')
       this.consumedSequence = event.sequence
-      if (!this.reducedMotion) this.present(event)
+      if (this.reducedMotion) this.presentReduced(event, now)
+      else this.present(event, now)
     }
-    if (incoming.length > 0) this.visualCursorAt = Math.max(this.visualCursorAt, now + this.updateVisualEnd)
-    this.updateHasBombConversion = false
-    this.updateConversionBombAnchor = null
-    this.updateConversionAnchors = []
     this.updateBaseDelay = 0
-    this.updateSpecialDelays.clear()
-    this.comboPhaseDelays = null
     this.reconcile(this.reducedMotion ? 'snap' : 'animate')
     this.maybePresentTerminal()
   }
 
-  private present(event: PresentationEvent): void {
+  private present(event: PresentationEvent, now: number): void {
     if (event.kind === 'swap') {
       this.presentSwap(event)
       return
     }
-    this.presentEffect(event)
+    this.presentEffect(event, now)
+  }
+
+  private presentReduced(event: PresentationEvent, _now: number): void {
+    if (event.kind === 'swap') {
+      this.scheduleSound(swapSound(event.accepted), 0)
+      return
+    }
+    const sound = effectSound(event)
+    if (sound) this.scheduleSound(sound, 0)
   }
 
   private presentSwap(event: PresentationSwapEvent): void {
@@ -192,82 +220,80 @@ export class PresentationDriver {
       [second.id, event.accepted ? first.index : second.index],
     ])
     this.startOperation(destinations, onComplete => this.host.animateSwap(event, onComplete), true)
+    this.scheduleSound(swapSound(event.accepted), 0)
   }
 
-  private presentEffect(event: PresentationEffectEvent): void {
+  private presentEffect(event: PresentationEffectEvent, now: number): void {
+    if (event.kind === 'booster') {
+      this.presentBooster(event, now)
+      return
+    }
     let causalDelay = this.updateBaseDelay
+    let appearanceDelay: number | undefined
+    let suppressSound = false
     const cause = event.kind === 'damage' || event.kind === 'conversion' || event.kind === 'special' ? event.cause : undefined
+
     if (event.kind === 'combo') {
-      const mergeEnd = this.updateBaseDelay + this.timing.wrappedStripeMergeSeconds
+      const mergeEnd = now + this.updateBaseDelay + this.timing.wrappedStripeMergeSeconds
       const rowStart = mergeEnd + (event.stripe === 'horizontal' ? 0 : this.timing.wrappedStripePhaseStaggerSeconds)
       const columnStart = mergeEnd + (event.stripe === 'vertical' ? 0 : this.timing.wrappedStripePhaseStaggerSeconds)
       const anchorRow = Math.floor(event.anchor / size), anchorColumn = event.anchor % size
-      this.comboPhaseDelays = new Map()
-      for (const row of event.rows) this.comboPhaseDelays.set(`horizontal:${row * size + anchorColumn}`, rowStart)
-      for (const column of event.columns) this.comboPhaseDelays.set(`vertical:${anchorRow * size + column}`, columnStart)
+      this.comboPhaseAt = new Map()
+      for (const row of event.rows) this.comboPhaseAt.set(`horizontal:${row * size + anchorColumn}`, rowStart)
+      for (const column of event.columns) this.comboPhaseAt.set(`vertical:${anchorRow * size + column}`, columnStart)
     } else if (event.kind === 'creation') {
       // Reference 60 fps creation frames show the new special appearing just as the swap/match clear starts,
       // with its creation burst overlapping the clear rather than waiting for the crush to finish.
       causalDelay = this.updateBaseDelay
       const creationDuration = event.special === 'bomb' ? this.timing.bombCreationSeconds : this.timing.specialCreationSeconds
-      this.creationReadyAt.set(event.occupantId, this.now() + causalDelay + creationDuration)
+      this.creationReadyAt.set(event.occupantId, now + causalDelay + creationDuration)
     } else if (event.kind === 'special' && event.special === 'wrapped' && event.phase === 'second') {
       const readyAt = this.wrappedSecondReadyAt.get(event.occupantId)
       if (readyAt !== undefined) {
-        causalDelay = Math.max(causalDelay, this.timing.wrappedInterBlastAnticipationSeconds, readyAt - this.now())
+        causalDelay = Math.max(causalDelay, this.timing.wrappedInterBlastAnticipationSeconds, readyAt - now)
         this.wrappedSecondReadyAt.delete(event.occupantId)
       } else {
         causalDelay = Math.max(causalDelay, this.timing.wrappedInterBlastAnticipationSeconds)
       }
-      this.pendingWrappedDelay = {
+      this.pendingWrapped = {
         occupantId: event.occupantId,
         anchor: event.anchor,
-        delay: causalDelay + this.timing.wrappedSecondBlastSeconds * 0.35,
+        readyAt: now + causalDelay + this.timing.wrappedSecondBlastSeconds * 0.35,
       }
-    } else if (event.kind === 'damage' && this.pendingWrappedDelay) {
-      const pending = this.pendingWrappedDelay
+    } else if (event.kind === 'damage' && this.pendingWrapped) {
+      const pending = this.pendingWrapped
       if (event.removedIds.includes(pending.occupantId) || event.cells.includes(pending.anchor)) {
-        causalDelay = Math.max(causalDelay, pending.delay)
-        this.pendingWrappedDelay = null
+        causalDelay = Math.max(causalDelay, pending.readyAt - now)
+        this.pendingWrapped = null
       }
     }
+
     if (event.kind === 'conversion' || (event.kind === 'special' && event.special === 'wrapped' && event.phase === 'first')) {
-      const fishImpact = this.pendingFishImpacts.get(event.anchor)
-      if (fishImpact !== undefined) {
-        causalDelay = Math.max(causalDelay, fishImpact)
-        if (event.kind === 'special') {
-          this.wrappedSecondReadyAt.set(event.occupantId, this.now() + causalDelay + this.timing.wrappedInterBlastAnticipationSeconds)
-        }
-      }
+      const fishImpactAt = this.pendingFishImpactAt.get(event.anchor)
+      if (fishImpactAt !== undefined) causalDelay = Math.max(causalDelay, fishImpactAt - now)
     }
     if (cause?.special === 'fish') {
-      const fishImpact = this.pendingFishImpacts.get(cause.anchor)
-      if (fishImpact !== undefined) {
-        causalDelay = Math.max(causalDelay, fishImpact)
-        if (event.kind === 'special' && event.special === 'wrapped' && event.phase === 'first') {
-          this.wrappedSecondReadyAt.set(event.occupantId, this.now() + causalDelay + this.timing.wrappedInterBlastAnticipationSeconds)
-        }
-      }
+      const fishImpactAt = this.pendingFishImpactAt.get(cause.anchor)
+      if (fishImpactAt !== undefined) causalDelay = Math.max(causalDelay, fishImpactAt - now)
     }
-    if (event.kind === 'damage' && cause && this.updateSpecialDelays.has(cause.anchor)) {
-      const activationDelay = this.updateSpecialDelays.get(cause.anchor) ?? 0
-      causalDelay = Math.max(causalDelay, activationDelay)
+    if (event.kind === 'damage' && cause && this.specialReadyAt.has(cause.anchor)) {
+      const sourceReady = this.specialReadyAt.get(cause.anchor) ?? now
+      causalDelay = Math.max(causalDelay, sourceReady - now)
       if (cause.special === 'wrapped') {
-        causalDelay = Math.max(causalDelay, activationDelay + this.timing.wrappedFirstBlastSeconds * 0.4)
+        causalDelay = Math.max(causalDelay, sourceReady + this.timing.wrappedFirstBlastSeconds * 0.4 - now)
       }
     }
-    if (event.kind === 'special' && cause && this.updateSpecialDelays.has(cause.anchor)) {
-      const activationDelay = this.updateSpecialDelays.get(cause.anchor) ?? 0
-      if (cause.special === 'wrapped') {
-        causalDelay = Math.max(causalDelay, activationDelay + this.timing.wrappedFirstBlastSeconds * 0.4)
-      }
+    if (event.kind === 'special' && cause && cause.special === 'wrapped' && this.specialReadyAt.has(cause.anchor)) {
+      const sourceReady = this.specialReadyAt.get(cause.anchor) ?? now
+      causalDelay = Math.max(causalDelay, sourceReady + this.timing.wrappedFirstBlastSeconds * 0.4 - now)
     }
+
     const comboCause = cause?.special === 'horizontal' || cause?.special === 'vertical'
       ? { orientation: cause.special, anchor: cause.anchor }
       : null
-    const comboPhase = comboCause ? this.comboPhaseDelays?.get(`${comboCause.orientation}:${comboCause.anchor}`) : undefined
+    const comboPhase = comboCause ? this.comboPhaseAt?.get(`${comboCause.orientation}:${comboCause.anchor}`) : undefined
     if (comboCause && comboPhase !== undefined) {
-      let phaseDelay = comboPhase
+      let phaseDelay = comboPhase - now
       if (event.kind === 'special') {
         const target = event.special === 'fish' ? event.target ?? event.anchor : event.anchor
         phaseDelay += stripeImpactSeconds(comboCause.anchor, target, comboCause.orientation, size, this.timing)
@@ -277,70 +303,124 @@ export class PresentationDriver {
     if (event.kind !== 'creation' && cause && (cause.special === 'horizontal' || cause.special === 'vertical') && event.kind === 'special') {
       // A stripe hits the special at its own cell. For a Fish this is the fish cell
       // where the beam landed, not the later fish target.
-      const sourceDelay = this.updateSpecialDelays.get(cause.anchor) ?? 0
-      causalDelay = Math.max(causalDelay, sourceDelay + stripeImpactSeconds(cause.anchor, event.anchor, cause.special, size, this.timing))
+      const sourceReady = this.specialReadyAt.get(cause.anchor) ?? now + this.updateBaseDelay
+      causalDelay = Math.max(causalDelay, sourceReady + stripeImpactSeconds(cause.anchor, event.anchor, cause.special, size, this.timing) - now)
     }
-    const isConversionBomb = this.updateHasBombConversion && event.kind === 'special' && event.special === 'bomb' && event.anchor === this.updateConversionBombAnchor
-    if (event.kind !== 'creation' && isConversionBomb) {
-      // Hold the freshly repainted target stripes before the bomb beam/conversion stage starts.
-      causalDelay = Math.max(causalDelay, this.updateBaseDelay + this.timing.bombConversionHoldSeconds)
+
+    if (event.kind === 'special' && event.special === 'bomb' && this.bombSchedule && event.anchor === this.bombSchedule.anchor) {
+      causalDelay = Math.max(causalDelay, this.bombSchedule.bombStartAt - now)
     }
-    if (event.kind !== 'creation' && cause?.special === 'bomb') {
-      const beamDelay = this.timing.bombAnticipationSeconds + this.timing.bombBeamSeconds
-      const sourceBombIsConversion = this.updateHasBombConversion && cause.anchor === this.updateConversionBombAnchor
-      const conversionHold = sourceBombIsConversion ? this.timing.bombConversionHoldSeconds : 0
-      const sourceDelay = this.updateSpecialDelays.get(cause.anchor) ?? this.updateBaseDelay + conversionHold
-      const order = this.updateConversionAnchors.indexOf(event.kind === 'special' ? event.anchor : event.kind === 'conversion' ? event.anchor : -1)
-      const damageOrder = event.kind === 'damage'
-        ? event.cells.reduce((best, cell) => {
-          const index = this.updateConversionAnchors.indexOf(cell)
-          return index >= 0 && (best < 0 || index < best) ? index : best
-        }, -1)
-        : order
-      if (event.kind === 'conversion') {
-        // Resident target sprites are repainted at presentation time; the conversion flash/bubble
-        // stage waits until the striped target hold has been visible for a beat.
-        causalDelay = Math.max(causalDelay, sourceDelay)
+    if (cause?.special === 'bomb') {
+      const schedule = this.bombSchedule
+      if (schedule) {
+        if (event.kind === 'conversion') {
+          // Resident converted sprites are repainted as their own milestone at swap completion;
+          // conversion bubble/star feedback overlaps the beam stage at its Flash tick onset.
+          appearanceDelay = Math.max(0, schedule.swapCompleteAt - now)
+          causalDelay = Math.max(causalDelay, schedule.conversionFeedbackAt - now)
+        } else {
+          const order = this.conversionOrder(event, schedule.conversions)
+          const targetAt = order >= 0
+            ? schedule.activationBaseAt + order * this.timing.convertedActivationStaggerSeconds
+            : schedule.swapCompleteAt + this.timing.bombConversionHoldSeconds + this.timing.bombAnticipationSeconds + this.timing.bombBeamSeconds
+          causalDelay = Math.max(causalDelay, targetAt - now)
+        }
       } else {
-        // Flash converted targets begin activating at 27 ticks (0.9 s at 30 fps) and stagger by
-        // 8 ticks (~0.27 s). Keep the beam stage readable before the first converted activation.
-        const conversionOrder = event.kind === 'damage' ? damageOrder : order
-        const activationStagger = sourceBombIsConversion
-          ? Math.max(0, conversionOrder) * this.timing.convertedActivationStaggerSeconds
-          : 0
-        const activationHold = sourceBombIsConversion && conversionOrder >= 0
-          ? this.timing.bombActivationHoldSeconds
-          : 0
-        causalDelay = Math.max(causalDelay, sourceDelay + beamDelay + activationHold + activationStagger)
+        const sourceReady = this.specialReadyAt.get(cause.anchor) ?? now + this.updateBaseDelay
+        causalDelay = Math.max(causalDelay, sourceReady + this.timing.bombAnticipationSeconds + this.timing.bombBeamSeconds - now)
+      }
+    }
+
+    if (event.kind === 'damage' && this.hammerTarget && !this.hammerTarget.damageApplied && event.cells.includes(this.hammerTarget.anchor)) {
+      causalDelay = Math.max(causalDelay, this.hammerTarget.impactAt - now)
+      this.hammerTarget.damageApplied = true
+      // The hammer impact event owns the sound at the same instant.
+      suppressSound = true
+    }
+
+    if (event.kind === 'damage') {
+      for (const cell of event.cells) {
+        const impactAt = this.pendingFishImpactAt.get(cell)
+        if (impactAt !== undefined) causalDelay = Math.max(causalDelay, impactAt - now)
+        this.pendingFishImpactAt.delete(cell)
       }
     }
     if (event.kind !== 'creation') {
-      const remainingCreation = this.creationRemaining(event)
+      const remainingCreation = this.creationRemaining(event, now)
       if (remainingCreation > 0) causalDelay = Math.max(causalDelay, remainingCreation)
     }
-    this.updateVisualEnd = Math.max(this.updateVisualEnd, causalDelay + this.eventTailSeconds(event))
-    if (event.kind === 'special') this.updateSpecialDelays.set(event.anchor, causalDelay)
-    if (event.kind === 'special' && event.special === 'fish' && event.target !== undefined) {
-      this.pendingFishImpacts.set(event.target, causalDelay + this.timing.fishTravelSeconds)
-    } else if (event.kind === 'damage') {
-      for (const cell of event.cells) {
-        const impactDelay = this.pendingFishImpacts.get(cell)
-        if (impactDelay !== undefined) causalDelay = Math.max(causalDelay, impactDelay)
-        this.pendingFishImpacts.delete(cell)
+    if (event.kind === 'conversion') appearanceDelay ??= causalDelay
+
+    if (event.kind === 'special') {
+      this.specialReadyAt.set(event.anchor, now + causalDelay)
+      if (event.special === 'wrapped' && event.phase === 'first') {
+        this.wrappedSecondReadyAt.set(event.occupantId, now + causalDelay + this.timing.wrappedInterBlastAnticipationSeconds)
+      }
+      if (event.special === 'fish' && event.target !== undefined) {
+        this.pendingFishImpactAt.set(event.target, now + causalDelay + this.timing.fishTravelSeconds)
       }
     }
-    let handle: AnimationHandle | null = null
-    handle = this.host.showEffect(event, () => {
-      if (handle) this.effects.delete(handle)
-      if (this.disposed || this.suspended) return
-      this.maybePresentTerminal()
-    }, causalDelay)
-    if (handle) this.effects.add(handle)
+
+    const sound = effectSound(event)
+    if (sound && !suppressSound) {
+      let cueDelay = causalDelay
+      if (event.kind === 'conversion') cueDelay = appearanceDelay ?? causalDelay
+      else if (event.kind === 'special' && event.special === 'fish' && event.target !== undefined) cueDelay = causalDelay + this.timing.fishTravelSeconds
+      this.scheduleSound(sound, cueDelay)
+    }
+    this.showScheduled(event, causalDelay, appearanceDelay)
   }
 
-  private creationRemaining(event: PresentationEffectEvent): number {
+  private presentBooster(event: PresentationBoosterEvent, now: number): void {
+    let causalDelay = this.updateBaseDelay
+    if (event.booster === 'hammer') {
+      if (event.phase === 'activate') {
+        const impactAt = now + causalDelay + this.timing.hammerAnticipationSeconds
+        this.hammerTarget = {
+          anchor: event.anchor,
+          occupantId: event.occupantId,
+          impactAt,
+          completeAt: impactAt + this.timing.hammerRecoverySeconds,
+          damageApplied: false,
+        }
+      } else if (event.phase === 'impact') {
+        if (this.hammerTarget) causalDelay = Math.max(causalDelay, this.hammerTarget.impactAt - now)
+      } else {
+        if (this.hammerTarget) {
+          causalDelay = Math.max(causalDelay, this.hammerTarget.completeAt - now)
+          this.hammerTarget = null
+        }
+      }
+    } else if (event.booster === 'shuffle') {
+      if (event.phase === 'move') {
+        for (const move of event.moves) {
+          this.startOperation(
+            new Map([[move.occupantId, move.to]]),
+            onComplete => this.host.animateOccupant(move.occupantId, move.to, this.timing.reshuffleSeconds, onComplete),
+          )
+        }
+      } else if (event.phase === 'complete') {
+        causalDelay = this.updateBaseDelay + this.timing.reshuffleSeconds
+      }
+    }
+    const sound = effectSound(event)
+    if (sound) this.scheduleSound(sound, causalDelay)
+    this.showScheduled(event, causalDelay)
+  }
+
+  private conversionOrder(event: Exclude<PresentationEffectEvent, PresentationBoosterEvent>, conversions: readonly number[]): number {
+    if (event.kind === 'damage') {
+      return event.cells.reduce((best, cell) => {
+        const index = conversions.indexOf(cell)
+        return index >= 0 && (best < 0 || index < best) ? index : best
+      }, -1)
+    }
+    if (event.kind === 'special' || event.kind === 'conversion') return conversions.indexOf(event.anchor)
+    return -1
+  }
+
+  private creationRemaining(event: Exclude<PresentationEffectEvent, PresentationBoosterEvent>, now: number): number {
     let remaining = 0
-    const now = this.now()
     const check = (occupantId: number | undefined): void => {
       if (occupantId === undefined) return
       const readyAt = this.creationReadyAt.get(occupantId)
@@ -354,6 +434,29 @@ export class PresentationDriver {
       if (anchorOccupant) check(anchorOccupant.id)
     }
     return remaining
+  }
+
+  private showScheduled(event: PresentationEffectEvent, delay: number, appearanceDelay?: number): void {
+    let handle: AnimationHandle | null = null
+    handle = this.host.showEffect(event, () => {
+      if (handle) this.effects.delete(handle)
+      if (this.disposed || this.suspended) return
+      this.maybePresentTerminal()
+    }, delay, appearanceDelay)
+    if (handle) this.effects.add(handle)
+  }
+
+  private scheduleSound(sound: EffectId, delay: number): void {
+    const cue = this.host.cueSound
+    if (!cue) return
+    const relative = Math.max(0, delay)
+    let handle: AnimationHandle | null = null
+    handle = cue(sound, relative, () => {
+      if (handle) this.effects.delete(handle)
+      if (this.disposed || this.suspended) return
+      this.maybePresentTerminal()
+    })
+    if (handle) this.effects.add(handle)
   }
 
   private startOperation(destinations: ReadonlyMap<number, number>, animate: (onComplete: () => void) => AnimationHandle | null, allowRemoved = false): void {
@@ -401,29 +504,6 @@ export class PresentationDriver {
     }
   }
 
-  private eventTailSeconds(event: PresentationEffectEvent): number {
-    const timing = this.timing
-    if (event.kind === 'damage') {
-      const stripeTravel = event.cause?.special === 'horizontal' || event.cause?.special === 'vertical'
-        ? timing.stripeTravelSeconds
-        : 0
-      return stripeTravel + timing.crushWindupSeconds + timing.crushCollapseSeconds
-    }
-    if (event.kind === 'conversion') return timing.bombConversionSeconds * 1.3
-    if (event.kind === 'creation') {
-      return event.special === 'bomb' ? timing.bombCreationSeconds : timing.specialCreationSeconds
-    }
-    if (event.kind === 'combo') {
-      return timing.wrappedStripeMergeSeconds + timing.wrappedStripePhaseStaggerSeconds + timing.stripeTravelSeconds
-    }
-    if (event.special === 'bomb') return timing.bombAnticipationSeconds + timing.bombBeamSeconds + 0.12
-    if (event.special === 'fish') return timing.fishTravelSeconds
-    if (event.special === 'wrapped') {
-      return event.phase === 'first' ? timing.wrappedFirstBlastSeconds : timing.wrappedSecondBlastSeconds
-    }
-    return timing.stripeAnticipationSeconds + timing.stripeTravelSeconds
-  }
-
   private maybePresentTerminal(): void {
     const snapshot = this.snapshot
     if (!snapshot || snapshot.game.status === 'playing') return
@@ -452,10 +532,15 @@ export class PresentationDriver {
     for (const operation of new Set(this.operations.values())) this.cancelOperation(operation)
     for (const handle of this.effects) handle.cancel()
     this.effects.clear()
-    this.pendingWrappedDelay = null
+    this.pendingWrapped = null
+    this.pendingFishImpactAt.clear()
+    this.wrappedSecondReadyAt.clear()
+    this.specialReadyAt.clear()
     this.creationReadyAt.clear()
-    this.visualCursorAt = 0
-    this.updateVisualEnd = 0
+    this.comboPhaseAt = null
+    this.bombSchedule = null
+    this.hammerTarget = null
+    this.updateBaseDelay = 0
   }
 
   private setReducedMotion(reduced: boolean): void {

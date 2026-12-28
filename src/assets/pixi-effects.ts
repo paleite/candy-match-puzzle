@@ -142,7 +142,108 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
     addStar(x, y, size * 0.65, delay + 0.01, Math.PI / 4, lifetime * 0.9, tint)
   }
 
-  if (event.kind === 'damage') {
+  if (event.kind === 'booster') {
+    if (event.booster === 'hammer') {
+      const { x, y } = center(event.anchor)
+      if (event.phase === 'activate') {
+        const anticipation = timing.hammerAnticipationSeconds
+        const ring = new Graphics()
+        ring.circle(0, 0, 31).stroke({ color: 0xffdf8a, width: 3.4, alpha: 0.95 })
+        ring.circle(0, 0, 25).stroke({ color: 0xffffff, width: 1.6, alpha: 0.55 })
+        ring.position.set(x, y)
+        ring.scale.set(1.32, 1.32)
+        ring.alpha = 0
+        container.addChild(ring)
+        timeline.to(ring, { alpha: 0.95, duration: 0.07, ease: 'power1.out' }, 0)
+        timeline.to(ring.scale, { x: 1, y: 1, duration: anticipation * 0.45, ease: 'back.out(2)' }, 0)
+        timeline.to(ring, { alpha: 0, duration: anticipation * 0.35, ease: 'power1.in' }, anticipation * 0.65)
+
+        const hammer = new Container()
+        const head = new Graphics()
+        head.roundRect(-24, -12, 48, 22, 6).fill(0x6b4a35).stroke({ color: 0x2f2119, width: 3 })
+        head.roundRect(-24, -12, 12, 22, 4).fill(0x8f6a4d)
+        const handle = new Graphics()
+        handle.roundRect(-4, 6, 8, 46, 4).fill(0xd2a46e).stroke({ color: 0x5a3f2a, width: 2 })
+        hammer.addChild(handle, head)
+        hammer.position.set(x + 18, y - 128)
+        hammer.rotation = -0.42
+        hammer.alpha = 0
+        container.addChild(hammer)
+        timeline.to(hammer, { alpha: 1, duration: 0.06, ease: 'power1.out' }, 0)
+        timeline.to(hammer, { x, y: y - 14, rotation: 0, duration: anticipation * 0.72, ease: 'power2.in' }, 0)
+        timeline.to(hammer, { rotation: 0.12, duration: anticipation * 0.14, ease: 'power2.out' }, anticipation * 0.72)
+        timeline.to(hammer, { alpha: 0, duration: anticipation * 0.14, ease: 'power1.in' }, anticipation * 0.86)
+        addStar(x, y, 44, anticipation * 0.82, Math.PI / 4, 0.16, 0xfff0c0, 0.8)
+      } else if (event.phase === 'impact') {
+        const tint = 0xffe27a
+        addStar(x, y, 190, 0, 0, 0.36, 0xfff7e6, 1.3)
+        addStar(x, y, 118, 0.01, Math.PI / 4, 0.32, tint, 1.2)
+        addCellFlash(x, y, 58, 0, 0xffffff, 0.28)
+        const shockwave = addSprite('effect-shockwave', x, y, 150, 150, 0)
+        if (shockwave) {
+          shockwave.sprite.scale.set(shockwave.baseScaleX * 0.25, shockwave.baseScaleY * 0.25)
+          timeline.to(shockwave.sprite, { alpha: 0.8, duration: 0.05, ease: 'power1.out' }, 0)
+          timeline.to(shockwave.sprite.scale, { x: shockwave.baseScaleX, y: shockwave.baseScaleY, duration: 0.26, ease: 'power2.out' }, 0)
+          timeline.to(shockwave.sprite, { alpha: 0, duration: 0.18, ease: 'power1.in' }, 0.08)
+        }
+        addFragmentBurst(x, y, [tint, 0xffffff, 0x8f6a4d], compact ? 6 : 12, 0.01, 78, 23, 0.42, event.sequence + event.anchor)
+        for (let index = 0; index < 6; index++) {
+          const angle = index * Math.PI / 3 + 0.2
+          addSparkle(x + Math.cos(angle) * (28 + (index % 2) * 12), y + Math.sin(angle) * (28 + (index % 2) * 12), 32, index * 0.012, angle)
+        }
+      } else {
+        timeline.to({}, { duration: 0.001 }, 0)
+      }
+    } else if (event.booster === 'shuffle') {
+      if (event.phase === 'move') {
+        const duration = timing.reshuffleSeconds
+        const cx = extent / 2, cy = extent / 2
+        const wave = addSprite('effect-shockwave', cx, cy, extent * 0.96, extent * 0.96, 0)
+        if (wave) {
+          wave.sprite.scale.set(wave.baseScaleX * 0.22, wave.baseScaleY * 0.22)
+          wave.sprite.rotation = Math.PI / 4
+          timeline.to(wave.sprite, { alpha: 0.42, duration: 0.12, ease: 'power1.out' }, 0)
+          timeline.to(wave.sprite.scale, { x: wave.baseScaleX, y: wave.baseScaleY, duration, ease: 'power2.out' }, 0)
+          timeline.to(wave.sprite, { rotation: Math.PI / 4 + 0.5, duration, ease: 'power1.out' }, 0)
+          timeline.to(wave.sprite, { alpha: 0, duration: duration * 0.45, ease: 'power1.in' }, duration * 0.55)
+        }
+        const moves = event.moves.slice(0, compact ? 14 : 24)
+        for (const [index, move] of moves.entries()) {
+          const from = center(move.from), to = center(move.to)
+          const delay = 0.02 + Math.min(0.24, index * 0.012)
+          addSparkle(from.x, from.y, 28, delay, index % 2 === 0 ? 0 : Math.PI / 4)
+          addStar(to.x, to.y, 38, delay + duration * 0.45, index % 3 === 0 ? Math.PI / 4 : 0, 0.24, 0xfff4d0, 1.05)
+        }
+        addStar(cx, cy, 210, 0.03, 0, duration * 0.8, 0xfff0c0, 1.15)
+        timeline.to({}, { duration }, 0)
+      } else {
+        timeline.to({}, { duration: 0.001 }, 0)
+      }
+    } else {
+      const cx = extent / 2, cy = extent * 0.34
+      addStar(cx, cy, 180, 0, 0, 0.34, 0xb7ff8a, 1.25)
+      addStar(cx, cy, 110, 0.015, Math.PI / 4, 0.3, 0xffffff, 1.15)
+      for (let index = 0; index < event.amount; index++) {
+        const plus = new Graphics()
+        const size = 22
+        plus.roundRect(-size, -7, size * 2, 14, 5).fill(0x63d65a).stroke({ color: 0x1d6b2a, width: 2.5 })
+        plus.roundRect(-7, -size, 14, size * 2, 5).fill(0x63d65a).stroke({ color: 0x1d6b2a, width: 2.5 })
+        plus.position.set(cx + (index - (event.amount - 1) / 2) * 46, cy)
+        plus.scale.set(0.3, 0.3)
+        plus.alpha = 0
+        container.addChild(plus)
+        const delay = index * 0.055
+        timeline.to(plus, { alpha: 1, duration: 0.06, ease: 'power1.out' }, delay)
+        timeline.to(plus.scale, { x: 1, y: 1, duration: 0.16, ease: 'back.out(2.4)' }, delay)
+        timeline.to(plus, { alpha: 0, y: cy - 24, duration: 0.28, ease: 'power1.in' }, delay + 0.2)
+      }
+      for (let index = 0; index < (compact ? 6 : 10); index++) {
+        const angle = index * Math.PI * 2 / (compact ? 6 : 10)
+        addSparkle(cx + Math.cos(angle) * (70 + (index % 3) * 18), cy + Math.sin(angle) * (34 + (index % 2) * 12), 30, 0.02 + index * 0.014, angle)
+      }
+      timeline.to({}, { duration: 0.5 }, 0)
+    }
+  } else if (event.kind === 'damage') {
     const cause: Readonly<{ anchor: number; special: 'horizontal' | 'vertical' }> | null = event.cause && (event.cause.special === 'horizontal' || event.cause.special === 'vertical')
       ? { anchor: event.cause.anchor, special: event.cause.special }
       : null
@@ -171,8 +272,8 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
   } else if (event.kind === 'conversion') {
     const { x, y } = center(event.anchor)
     const conversionDuration = timing.bombConversionSeconds
-    // PixiBoard repaints the resident candy sprite as soon as the conversion event is
-    // presented; this effect only supplies the conversion bubble/star flash around it.
+    // PixiBoard applies the appearance at the driver's explicit appearance milestone;
+    // this effect supplies the conversion bubble/star flash around that transformation.
     addBubble(x, y, cellExtent * 0.92, 0xfff0b0, 0, conversionDuration * 0.55, 0.02, conversionDuration * 0.6, 0.85)
     addStar(x, y, 74, 0, 0, conversionDuration * 1.3, 0xffe27a)
     addStar(x, y, 44, 0.01, Math.PI / 4, conversionDuration * 1.1, 0xffffff)

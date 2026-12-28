@@ -122,27 +122,31 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
       { kind: 'special', special: 'vertical', anchor: second, targetCells: [second], cause },
     ])
     const delays: number[] = []
+    const appearances: (number | undefined)[] = []
     const host: PresentationHost = {
       reconcile: () => undefined,
       snapOccupant: () => undefined,
       animateOccupant: () => null,
       animateSwap: () => null,
-      showEffect: (_event, _onComplete, delay = 0) => {
+      showEffect: (_event, _onComplete, delay = 0, appearanceDelay) => {
         delays.push(delay)
+        appearances.push(appearanceDelay)
         return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
       },
       terminalPresented: () => undefined,
     }
     const driver = new PresentationDriver(host)
     driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
-    const beamDelay = PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds
     const hold = PRESENTATION_TIMING.bombConversionHoldSeconds
-    const activation = hold + beamDelay + PRESENTATION_TIMING.bombActivationHoldSeconds
+    const feedback = hold + PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombConversionFeedbackDelaySeconds
+    const activation = hold + PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds + PRESENTATION_TIMING.bombActivationHoldSeconds
+    expect(activation).toBeCloseTo(0.9)
     expect(delays[0]).toBeCloseTo(hold)
-    expect(delays[1]).toBeCloseTo(hold)
-    expect(delays[2]).toBeCloseTo(hold)
+    expect(delays[1]).toBeCloseTo(feedback)
+    expect(delays[2]).toBeCloseTo(feedback)
     expect(delays[3]).toBeCloseTo(activation)
     expect(delays[4]).toBeCloseTo(activation + PRESENTATION_TIMING.convertedActivationStaggerSeconds)
+    expect(appearances.slice(1, 3)).toEqual([0, 0])
     driver.dispose()
   })
 
@@ -171,13 +175,13 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
     const beamDelay = PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds
     const hold = PRESENTATION_TIMING.bombConversionHoldSeconds
+    const feedback = hold + PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombConversionFeedbackDelaySeconds
     const activation = hold + beamDelay + PRESENTATION_TIMING.bombActivationHoldSeconds
-    expect(shown).toEqual([
-      hold,
-      hold,
-      activation,
-      activation,
-    ])
+    expect(shown).toHaveLength(4)
+    expect(shown[0]).toBeCloseTo(hold)
+    expect(shown[1]).toBeCloseTo(feedback)
+    expect(shown[2]).toBeCloseTo(activation)
+    expect(shown[3]).toBeCloseTo(activation)
     driver.dispose()
   })
 
@@ -273,13 +277,15 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     log = appendPresentation(log, 2, [second, secondDamage, unrelated])
     driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
 
-    expect(shown.map(entry => entry.delay)).toEqual([
+    const expectedWrappedDelays = [
       0,
       0,
       PRESENTATION_TIMING.wrappedInterBlastAnticipationSeconds,
       PRESENTATION_TIMING.wrappedInterBlastAnticipationSeconds + PRESENTATION_TIMING.wrappedSecondBlastSeconds * 0.35,
       0,
-    ])
+    ]
+    expect(shown).toHaveLength(expectedWrappedDelays.length)
+    expectedWrappedDelays.forEach((delay, index) => expect(shown[index]?.delay).toBeCloseTo(delay))
     expect(shown[0]?.event).toMatchObject(first)
     expect(shown[2]?.event).toMatchObject(second)
     expect(PRESENTATION_TIMING.wrappedInterBlastAnticipationSeconds).toBeGreaterThanOrEqual(PRESENTATION_TIMING.wrappedFirstBlastSeconds)
@@ -338,12 +344,11 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     }
     const driver = new PresentationDriver(host)
     driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
-    expect(delays).toEqual([
-      0,
-      PRESENTATION_TIMING.wrappedFirstBlastSeconds * 0.4,
-      0,
-      PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds,
-    ])
+    expect(delays).toHaveLength(4)
+    expect(delays[0]).toBeCloseTo(0)
+    expect(delays[1]).toBeCloseTo(PRESENTATION_TIMING.wrappedFirstBlastSeconds * 0.4)
+    expect(delays[2]).toBeCloseTo(0)
+    expect(delays[3]).toBeCloseTo(PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds)
     driver.dispose()
   })
 
@@ -507,9 +512,10 @@ describe('[reference-conformance] Fish combination presentation order', () => {
     const shown = captureDelays(accepted)
     const conversionAnchors: number[] = []
     const hold = PRESENTATION_TIMING.bombConversionHoldSeconds
+    const feedback = hold + PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombConversionFeedbackDelaySeconds
     for (const entry of shown) {
       if (entry.event.kind === 'conversion') {
-        expect(entry.delay).toBeCloseTo(hold)
+        expect(entry.delay).toBeCloseTo(feedback)
         conversionAnchors.push(entry.event.anchor)
       }
     }
@@ -519,6 +525,7 @@ describe('[reference-conformance] Fish combination presentation order', () => {
       : [])
     expect(fishEntries).toHaveLength(6)
     const beamBase = hold + PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds + PRESENTATION_TIMING.bombActivationHoldSeconds
+    expect(beamBase).toBeCloseTo(0.9)
     for (const fish of fishEntries) {
       const order = conversionAnchors.indexOf(fish.anchor)
       expect(order).toBeGreaterThanOrEqual(0)
@@ -532,5 +539,177 @@ describe('[reference-conformance] Fish combination presentation order', () => {
       expect(shown.indexOf(fish.entry)).toBeGreaterThan(conversionAnchors.length - 1)
     }
     expect(new Set(fishEntries.map(fish => fish.target)).size).toBe(6)
+  })
+})
+
+describe('[architectural-invariant] Presentation dependency and sound scheduling', () => {
+  it('does not block an unrelated later update behind a delayed Color Bomb stage', () => {
+    const fixture = createFixture({ layout: boardLayout({ '0,0': 'P', '0,1': 'P', '6,6': 'P' }) })
+    const bombAnchor = fixture.index(6, 6)
+    const cause = { special: 'bomb' as const, anchor: bombAnchor }
+    const firstLog = appendPresentation(emptyPresentationLog(), 0, [
+      { kind: 'special', special: 'bomb', anchor: bombAnchor, targetColor: 'purple', targetCells: [fixture.index(0, 0), fixture.index(0, 1)] },
+      { kind: 'conversion', anchor: fixture.index(0, 0), occupantId: fixture.idAt(0, 0), color: 'purple', special: 'horizontal', cause },
+    ])
+    const shown: number[] = []
+    const host: PresentationHost = {
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: () => null,
+      showEffect: (_event, _onComplete, delay = 0) => {
+        shown.push(delay)
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      terminalPresented: () => undefined,
+    }
+    let now = 0
+    const driver = new PresentationDriver(host, PRESENTATION_TIMING, () => now)
+    driver.update({ generation: 1, log: firstLog, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    expect(shown).toHaveLength(2)
+    expect(shown[0]).toBeGreaterThan(0)
+
+    now = 0.05
+    const secondLog = appendPresentation(firstLog, 1, [
+      { kind: 'damage', cells: [fixture.index(5, 5)], removedIds: [] },
+    ])
+    driver.update({ generation: 1, log: secondLog, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    expect(shown).toHaveLength(3)
+    expect(shown[2]).toBeCloseTo(0)
+    driver.dispose()
+  })
+
+  it('keeps a downstream stripe special tied to its original source activation across updates', () => {
+    const fixture = createFixture({ layout: boardLayout({ '0,0': 'P:h', '0,3': 'P:v' }) })
+    const source = fixture.index(0, 0)
+    const target = fixture.index(0, 3)
+    const firstLog = appendPresentation(emptyPresentationLog(), 0, [
+      { kind: 'special', special: 'horizontal', anchor: source, targetCells: [source, target] },
+    ])
+    const shown: { event: PresentationEffectEvent; delay: number }[] = []
+    const host: PresentationHost = {
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: () => null,
+      showEffect: (event, _onComplete, delay = 0) => {
+        shown.push({ event, delay })
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      terminalPresented: () => undefined,
+    }
+    let now = 0
+    const driver = new PresentationDriver(host, PRESENTATION_TIMING, () => now)
+    driver.update({ generation: 1, log: firstLog, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    now = 0.05
+    const secondLog = appendPresentation(firstLog, 1, [
+      { kind: 'special', special: 'vertical', anchor: target, targetCells: [target], cause: { special: 'horizontal', anchor: source } },
+    ])
+    driver.update({ generation: 1, log: secondLog, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    expect(shown[1]?.event).toMatchObject({ kind: 'special', special: 'vertical', anchor: target })
+    expect(shown[1]?.delay).toBeCloseTo(stripeImpactSeconds(source, target, 'horizontal', 8) - 0.05)
+    expect(shown[1]?.delay).toBeGreaterThan(0)
+    driver.dispose()
+  })
+
+  it('schedules converted appearance at swap completion and conversion feedback later', () => {
+    const fixture = createFixture({ layout: boardLayout({ '0,0': 'P', '0,1': 'P', '6,6': 'P' }) })
+    const first = { index: fixture.index(0, 0), id: fixture.idAt(0, 0) }
+    const second = { index: fixture.index(0, 1), id: fixture.idAt(0, 1) }
+    const bombAnchor = fixture.index(6, 6)
+    const cause = { special: 'bomb' as const, anchor: bombAnchor }
+    const log = appendPresentation(emptyPresentationLog(), 0, [
+      { kind: 'swap', command: { first, second }, accepted: true },
+      { kind: 'special', special: 'bomb', anchor: bombAnchor, targetColor: 'purple', targetCells: [first.index, second.index] },
+      { kind: 'conversion', anchor: first.index, occupantId: first.id, color: 'purple', special: 'horizontal', cause },
+      { kind: 'special', special: 'horizontal', anchor: first.index, targetCells: [first.index], cause },
+    ])
+    const shown: { event: PresentationEffectEvent; delay: number; appearanceDelay: number | undefined }[] = []
+    const host: PresentationHost = {
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: () => null,
+      showEffect: (event, _onComplete, delay = 0, appearanceDelay) => {
+        shown.push({ event, delay, appearanceDelay })
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      terminalPresented: () => undefined,
+    }
+    const driver = new PresentationDriver(host, PRESENTATION_TIMING, () => 0)
+    driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    const swap = PRESENTATION_TIMING.swapSeconds
+    const hold = PRESENTATION_TIMING.bombConversionHoldSeconds
+    const anticipation = PRESENTATION_TIMING.bombAnticipationSeconds
+    const feedback = hold + anticipation + PRESENTATION_TIMING.bombConversionFeedbackDelaySeconds
+    const activation = swap + hold + anticipation + PRESENTATION_TIMING.bombBeamSeconds + PRESENTATION_TIMING.bombActivationHoldSeconds
+    expect(shown[0]?.delay).toBeCloseTo(swap + hold)
+    expect(shown[0]?.appearanceDelay).toBeUndefined()
+    expect(shown[1]?.delay).toBeCloseTo(swap + feedback)
+    expect(shown[1]?.appearanceDelay).toBeCloseTo(swap)
+    expect(shown[1]?.delay).toBeGreaterThan(shown[1]?.appearanceDelay ?? 0)
+    expect(shown[2]?.delay).toBeCloseTo(activation)
+    driver.dispose()
+  })
+
+  it('schedules conversion and fish sounds at the visible transformation and impact milestones', () => {
+    const fixture = createFixture({ layout: boardLayout({ '0,0': 'P', '0,1': 'P', '6,6': 'P' }) })
+    const first = { index: fixture.index(0, 0), id: fixture.idAt(0, 0) }
+    const second = { index: fixture.index(0, 1), id: fixture.idAt(0, 1) }
+    const bombAnchor = fixture.index(6, 6)
+    const cause = { special: 'bomb' as const, anchor: bombAnchor }
+    const conversionLog = appendPresentation(emptyPresentationLog(), 0, [
+      { kind: 'swap', command: { first, second }, accepted: true },
+      { kind: 'special', special: 'bomb', anchor: bombAnchor, targetColor: 'purple', targetCells: [first.index, second.index] },
+      { kind: 'conversion', anchor: first.index, occupantId: first.id, color: 'purple', special: 'horizontal', cause },
+    ])
+    const cues: { sound: string; delay: number }[] = []
+    const shown: { event: PresentationEffectEvent; delay: number; appearanceDelay: number | undefined }[] = []
+    const host: PresentationHost = {
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: () => null,
+      showEffect: (event, _onComplete, delay = 0, appearanceDelay) => {
+        shown.push({ event, delay, appearanceDelay })
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      cueSound: (sound, delay, _onComplete) => {
+        cues.push({ sound, delay })
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      terminalPresented: () => undefined,
+    }
+    const driver = new PresentationDriver(host, PRESENTATION_TIMING, () => 0)
+    driver.update({ generation: 1, log: conversionLog, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    const conversionShown = shown.find(entry => entry.event.kind === 'conversion')
+    const conversionCue = cues.find(entry => entry.sound === 'sfx-special-stripe')
+    expect(conversionShown?.appearanceDelay).toBeCloseTo(PRESENTATION_TIMING.swapSeconds)
+    expect(conversionCue?.delay).toBeCloseTo(PRESENTATION_TIMING.swapSeconds)
+    expect(conversionShown?.delay ?? 0).toBeGreaterThan(conversionCue?.delay ?? 0)
+    expect(cues.find(entry => entry.sound === 'sfx-special-bomb')?.delay).toBeCloseTo(PRESENTATION_TIMING.swapSeconds + PRESENTATION_TIMING.bombConversionHoldSeconds)
+    driver.dispose()
+
+    const fishCues: { sound: string; delay: number }[] = []
+    const fishHost: PresentationHost = {
+      ...host,
+      showEffect: (event, _onComplete, delay = 0) => {
+        shown.push({ event, delay, appearanceDelay: undefined })
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+      cueSound: (sound, delay, _onComplete) => {
+        fishCues.push({ sound, delay })
+        return { pause: () => undefined, resume: () => undefined, cancel: () => undefined }
+      },
+    }
+    const target = fixture.index(2, 2)
+    const fishLog = appendPresentation(emptyPresentationLog(), 0, [
+      { kind: 'special', special: 'fish', anchor: first.index, target },
+      { kind: 'damage', cells: [target], removedIds: [], cause: { special: 'fish', anchor: target } },
+    ])
+    const fishDriver = new PresentationDriver(fishHost, PRESENTATION_TIMING, () => 0)
+    fishDriver.update({ generation: 1, log: fishLog, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    expect(fishCues.find(entry => entry.sound === 'sfx-special-fish')?.delay).toBeCloseTo(PRESENTATION_TIMING.fishTravelSeconds)
+    fishDriver.dispose()
   })
 })

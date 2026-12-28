@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from 'react'
 import { type ImageId, imageUrl } from './assets/manifest'
 import { SpriteIcon } from './assets/SpriteIcon'
 import { audioManager } from './audio/audio-manager'
-import { playPresentationSounds } from './audio/sound-events'
 import { clearAttempt, saveAttempt } from './campaign/progress'
 import {
   BOOSTER_IDS,
@@ -30,7 +29,17 @@ import { JellyButton } from './ui/JellyButton'
 import { StarRating } from './ui/StarRating'
 
 const boosterLabels: Record<BoosterId, string> = { hammer: 'Hammer', shuffle: 'Shuffle', extraMoves: '+3 Moves' }
-const boosterIcons: Record<BoosterId, ImageId> = { hammer: 'booster-hammer', shuffle: 'booster-free-switch', extraMoves: 'booster-extra-moves' }
+const boosterIcons: Record<Exclude<BoosterId, 'shuffle'>, ImageId> = { hammer: 'booster-hammer', extraMoves: 'booster-extra-moves' }
+
+function ShuffleIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M3 7h3.2c2.1 0 3.7 1 4.8 2.8l2 3.4c1.1 1.8 2.7 2.8 4.8 2.8H21" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M3 17h3.2c1.6 0 2.9-.6 3.9-1.7M21 7h-3.2c-1.6 0-2.9.6-3.9 1.7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M18.4 4.4 21 7l-2.6 2.6M18.4 13.4 21 16l-2.6 2.6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
 const rejectionMessages: Record<BoosterRejection, string> = {
   'no-inventory': 'No booster remaining.',
   'not-playing': 'Boosters are unavailable after the level ends.',
@@ -121,8 +130,6 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const syncedBoostersRef = useRef(boosters)
   const reportedRef = useRef<number | null>(null)
   const lastTerminalRef = useRef('')
-  const soundSequenceRef = useRef(-1)
-  const soundAttemptRef = useRef(-1)
 
   useEffect(() => {
     document.documentElement.classList.add('game-active')
@@ -159,14 +166,6 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     const timer = window.setInterval(() => { if (!document.hidden && !isPageSuspended()) send({ type: 'TICK' }) }, PRESENTATION_TIMING.domainTickMilliseconds)
     return () => window.clearInterval(timer)
   }, [busy, game.status, send, generation])
-
-  useEffect(() => {
-    if (soundAttemptRef.current !== generation) {
-      soundAttemptRef.current = generation
-      soundSequenceRef.current = -1
-    }
-    soundSequenceRef.current = playPresentationSounds(resolution.presentation, soundSequenceRef.current)
-  }, [generation, resolution.presentation])
 
   useEffect(() => {
     if (!terminalPresented || game.status === 'playing') return
@@ -292,7 +291,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
           title={label}
           onClick={() => booster === 'hammer' ? toggleHammer() : activateBooster(booster)}
         >
-          <SpriteIcon id={boosterIcons[booster]} className="booster-icon" />
+          {booster === 'shuffle' ? <ShuffleIcon className="booster-icon" /> : <SpriteIcon id={boosterIcons[booster]} className="booster-icon" />}
           <span className="booster-count" aria-hidden="true">{count}</span>
         </JellyButton>
       })}
@@ -321,6 +320,13 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
             }
           }}
           onTerminalPresented={(attempt, presentedStatus) => setPresented({ attempt, status: presentedStatus })}
+          onPresentationSound={sound => {
+            try {
+              audioManager.playEffect(sound)
+            } catch {
+              /* Audio is presentation-only and must not block gameplay. */
+            }
+          }}
         />
         {terminalPresented && game.status === 'won' && <section className="victory victory-won" role="status" aria-label="Level complete" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
           <SpriteIcon id="ui-victory" className="victory-art" />

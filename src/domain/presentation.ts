@@ -2,11 +2,18 @@ import type { DamagePresentationEvent } from './execute-effects'
 import type { SwapCommand } from './interaction'
 
 export type SwapPresentationEvent = Readonly<{ kind: 'swap'; command: SwapCommand; accepted: boolean }>
-export type PresentationPayload = SwapPresentationEvent | DamagePresentationEvent
+export type ShuffleMove = Readonly<{ occupantId: number; from: number; to: number }>
+export type BoosterPresentationEvent =
+  | Readonly<{ kind: 'booster'; booster: 'hammer'; phase: 'activate' | 'impact' | 'complete'; anchor: number; occupantId: number }>
+  | Readonly<{ kind: 'booster'; booster: 'shuffle'; phase: 'activate' | 'complete' }>
+  | Readonly<{ kind: 'booster'; booster: 'shuffle'; phase: 'move'; moves: readonly ShuffleMove[] }>
+  | Readonly<{ kind: 'booster'; booster: 'extraMoves'; phase: 'complete'; amount: number; movesBefore: number; movesAfter: number }>
+export type PresentationPayload = SwapPresentationEvent | DamagePresentationEvent | BoosterPresentationEvent
 type Sequenced<Event> = Event & Readonly<{ sequence: number; tick: number }>
-export type PresentationEvent = Sequenced<SwapPresentationEvent> | Sequenced<DamagePresentationEvent>
+export type PresentationEvent = Sequenced<SwapPresentationEvent> | Sequenced<DamagePresentationEvent> | Sequenced<BoosterPresentationEvent>
 export type PresentationSwapEvent = Extract<PresentationEvent, { kind: 'swap' }>
 export type PresentationEffectEvent = Exclude<PresentationEvent, { kind: 'swap' }>
+export type PresentationBoosterEvent = Extract<PresentationEffectEvent, { kind: 'booster' }>
 export type PresentationLog = Readonly<{ nextSequence: number; events: readonly PresentationEvent[] }>
 
 export function emptyPresentationLog(): PresentationLog {
@@ -21,6 +28,7 @@ function sequencePayload(payload: PresentationPayload, sequence: number, tick: n
     case 'combo': return { ...payload, sequence, tick }
     case 'creation': return { ...payload, sequence, tick }
     case 'special': return { ...payload, sequence, tick }
+    case 'booster': return { ...payload, sequence, tick }
   }
 }
 

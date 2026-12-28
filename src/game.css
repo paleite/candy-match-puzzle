@@ -124,6 +124,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
 .booster-button:disabled { opacity: 0.45; filter: saturate(0.6); }
 .booster-button.is-busy:disabled:not(.is-exhausted) { opacity: 1; filter: none; }
 .booster-icon { display: block; width: 22px; height: 22px; flex: none; }
+.booster-button svg.booster-icon { color: #6d3b7d; }
 .booster-button .booster-icon { width: 72%; height: 72%; }
 .booster-count { position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; min-width: 21px; height: 21px; padding: 0 4px; border-radius: 999px; border: 2px solid #fff; background: #5a2a66; color: #fff; font-size: 0.66rem; font-weight: 800; line-height: 1; box-shadow: 0 2px 4px #48234440; }
 

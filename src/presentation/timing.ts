@@ -17,9 +17,13 @@
   * burst, and Fish travel takes about half a second.
   * Flash Tick data (`Ticks.TicksPerSecond = 30`; `ItemFactory` Color Bomb +
   * line/column removal ticks start at 27 and advance by 8) motivates readable
-  * stage holds: ~0.9 s before converted targets begin activating and ~0.27 s
-  * between subsequent converted activations, rather than overlapping every
-  * stage into one fast burst.
+  * stage holds. The 27 ticks are relative to swap completion: Flash swaps run
+  * 8 ticks, then `updateSwapCheck` builds the temporary striped targets, and
+  * `Fx_Mix_ColorLine` begins around +5 ticks with target flashes around
+  * +10..24 ticks. The project keeps a shorter 0.1 s swap but places converted
+  * target appearance at swap completion and the first converted activation
+  * 0.9 s later, with subsequent converted activations ~0.27 s apart. Stages
+  * overlap where Flash overlaps them; holds are not stacked on top.
   */
 export type PresentationTiming = Readonly<{
   domainTickMilliseconds: number
@@ -45,9 +49,12 @@ export type PresentationTiming = Readonly<{
   bombAnticipationSeconds: number
   bombBeamSeconds: number
   bombConversionHoldSeconds: number
+  bombConversionFeedbackDelaySeconds: number
   bombConversionSeconds: number
   bombActivationHoldSeconds: number
   convertedActivationStaggerSeconds: number
+  hammerAnticipationSeconds: number
+  hammerRecoverySeconds: number
   fishTravelSeconds: number
   blockerDamageSeconds: number
   objectiveCollectionSeconds: number
@@ -76,12 +83,18 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   wrappedSecondBlastSeconds: 0.32,
   wrappedStripeMergeSeconds: 0.5,
   wrappedStripePhaseStaggerSeconds: 0.42,
-  bombAnticipationSeconds: 0.06,
-  bombBeamSeconds: 0.26,
-  bombConversionHoldSeconds: 0.28,
-  bombConversionSeconds: 0.22,
-  bombActivationHoldSeconds: 0.2,
+  // Flash tick mapping from swap completion: hold 5 ticks, bolt 2 ticks,
+  // beam stage ~13 ticks, target flashes at +10 ticks, first removal at +27
+  // ticks. Sum after swap completion: 27 ticks = 0.9 s.
+  bombAnticipationSeconds: 0.0667,
+  bombBeamSeconds: 0.44,
+  bombConversionHoldSeconds: 0.1667,
+  bombConversionFeedbackDelaySeconds: 0.1,
+  bombConversionSeconds: 0.3,
+  bombActivationHoldSeconds: 0.2266,
   convertedActivationStaggerSeconds: 0.27,
+  hammerAnticipationSeconds: 0.26,
+  hammerRecoverySeconds: 0.2,
   fishTravelSeconds: 0.5,
   blockerDamageSeconds: 0.28,
   objectiveCollectionSeconds: 0.32,

@@ -1,7 +1,6 @@
 import type { EffectId } from '../assets/manifest'
-import type { PresentationLog } from '../domain/presentation'
+import type { PresentationEffectEvent } from '../domain/presentation'
 import type { Special } from '../domain/specials'
-import { audioManager } from './audio-manager'
 
 const SPECIAL_SOUND: Record<Special, EffectId> = {
   horizontal: 'sfx-special-stripe',
@@ -11,25 +10,17 @@ const SPECIAL_SOUND: Record<Special, EffectId> = {
   fish: 'sfx-special-fish',
 }
 
-export function playPresentationSounds(log: PresentationLog, consumedSequence: number): number {
-  if (log.events.length !== log.nextSequence) return consumedSequence
-  if (consumedSequence >= log.events.length - 1) return consumedSequence
-  const played = new Set<EffectId>()
-  const play = (id: EffectId) => {
-    if (played.has(id)) return
-    played.add(id)
-    audioManager.playEffect(id)
-  }
-  let last = consumedSequence
-  for (let index = consumedSequence + 1; index < log.events.length; index++) {
-    const event = log.events[index]
-    if (!event || event.sequence !== index) break
-    last = index
-    if (event.kind === 'swap') play(event.accepted ? 'sfx-swap' : 'sfx-invalid-swap')
-    else if (event.kind === 'damage') play('sfx-match')
-    else if (event.kind === 'conversion') continue
-    else if (event.kind === 'combo') play('sfx-special-wrapped')
-    else play(SPECIAL_SOUND[event.special])
-  }
-  return last
+export function swapSound(accepted: boolean): EffectId {
+  return accepted ? 'sfx-swap' : 'sfx-invalid-swap'
+}
+
+/** Pure sound mapping. PresentationDriver schedules these at the matching visual milestone. */
+export function effectSound(event: PresentationEffectEvent): EffectId | null {
+  if (event.kind === 'damage') return 'sfx-match'
+  if (event.kind === 'conversion') return SPECIAL_SOUND[event.special]
+  if (event.kind === 'combo') return 'sfx-special-wrapped'
+  if (event.kind === 'creation' || event.kind === 'special') return SPECIAL_SOUND[event.special]
+  if (event.booster === 'hammer') return event.phase === 'impact' ? 'sfx-match' : event.phase === 'activate' ? 'sfx-ui-click' : null
+  if (event.booster === 'shuffle') return event.phase === 'move' ? 'sfx-swap' : event.phase === 'activate' ? 'sfx-ui-click' : null
+  return 'sfx-ui-click'
 }

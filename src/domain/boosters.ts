@@ -3,6 +3,7 @@ import { applyDamage } from './damage'
 import { isTemporaryWrapped } from './eligibility'
 import { schedule } from './event-queue'
 import type { OccupantReference } from './interaction'
+import type { ShuffleMove } from './presentation'
 import { advanceResolution, emitPresentation, type Resolution, type ResolutionRules } from './resolution'
 import { scoreDamage } from './scoring'
 import { shuffleEligible } from './shuffle'
@@ -49,15 +50,42 @@ export function submitBooster(resolution: Resolution, command: BoosterCommand, i
   if (rejection) return { accepted: false, resolution, reason: rejection }
   if (inventory[command.booster] <= 0) return { accepted: false, resolution, reason: 'no-inventory' }
   switch (command.booster) {
-    case 'extraMoves':
-      return { accepted: true, resolution: { ...resolution, game: { ...resolution.game, moves: resolution.game.moves + EXTRA_MOVES } }, reason: null }
+    case 'extraMoves': {
+      const movesBefore = resolution.game.moves
+      const movesAfter = movesBefore + EXTRA_MOVES
+      const next = { ...resolution, game: { ...resolution.game, moves: movesAfter } }
+      return {
+        accepted: true,
+        resolution: emitPresentation(next, { kind: 'booster', booster: 'extraMoves', phase: 'complete', amount: EXTRA_MOVES, movesBefore, movesAfter }),
+        reason: null,
+      }
+    }
     case 'shuffle': {
       const shuffled = shuffleEligible(resolution.game)
       if (!shuffled.game) return { accepted: false, resolution, reason: 'unsafe-shuffle' }
-      return { accepted: true, resolution: { ...resolution, game: shuffled.game }, reason: null }
+      const previousCells = new Map<number, number>()
+      resolution.game.board.forEach((occupant, index) => { if (occupant) previousCells.set(occupant.id, index) })
+      const moves: ShuffleMove[] = []
+      shuffled.game.board.forEach((occupant, index) => {
+        if (!occupant) return
+        const from = previousCells.get(occupant.id)
+        if (from !== undefined && from !== index) moves.push({ occupantId: occupant.id, from, to: index })
+      })
+      return {
+        accepted: true,
+        resolution: emitPresentation(
+          { ...resolution, game: shuffled.game },
+          { kind: 'booster', booster: 'shuffle', phase: 'activate' },
+          { kind: 'booster', booster: 'shuffle', phase: 'move', moves },
+          { kind: 'booster', booster: 'shuffle', phase: 'complete' },
+        ),
+        reason: null,
+      }
     }
     case 'hammer': {
       const index = command.target.index
+      const occupant = resolution.game.board[index]
+      if (!occupant) return { accepted: false, resolution, reason: 'invalid-target' }
       const damage = applyDamage(resolution.game, [{ cells: [index] }])
       const scored = scoreDamage(resolution.game, damage.game, damage.removedIds)
       const causes = [resolution.chocolateCommands.length]
@@ -70,7 +98,10 @@ export function submitBooster(resolution: Resolution, command: BoosterCommand, i
           moving,
           queue: schedule(resolution.queue, resolution.queue.tick, 'transport', { kind: 'transport' }),
         },
+        { kind: 'booster', booster: 'hammer', phase: 'activate', anchor: index, occupantId: occupant.id },
+        { kind: 'booster', booster: 'hammer', phase: 'impact', anchor: index, occupantId: occupant.id },
         { kind: 'damage', cells: [index], removedIds: [...damage.removedIds] },
+        { kind: 'booster', booster: 'hammer', phase: 'complete', anchor: index, occupantId: occupant.id },
       )
       return { accepted: true, resolution: advanceResolution(hammered, hammered.queue.tick, rules), reason: null }
     }

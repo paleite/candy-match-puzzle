@@ -3,6 +3,7 @@ import { Application, Container, Graphics, Rectangle, Sprite } from 'pixi.js'
 import { useEffect, useRef } from 'react'
 
 import { getArtState, preloadArt, subscribeArt } from './assets/art-loader'
+import type { EffectId } from './assets/manifest'
 import { BoardBackdrop, type BoardMarker, CellLayerArt, EMPTY_CELL_LAYERS, OccupantArt } from './assets/pixi-art'
 import { createBoardEffect, FISH_TRAVEL_DURATION } from './assets/pixi-effects'
 import { type Candy, type Game, size } from './domain/core'
@@ -25,9 +26,10 @@ const crushColors: Readonly<Record<string, number>> = { red: 0xe83c53, blue: 0x3
 const compactEffects = typeof window !== 'undefined' && (window.matchMedia('(max-width: 600px)').matches || navigator.hardwareConcurrency <= 4)
 type CrushEntry = Readonly<{ container: Container; timeline: gsap.core.Timeline; block?: symbol }>
 type FishImpact = Readonly<{ delay: number; occupantId: number | null }>
-type SpriteEntry = { art: OccupantArt; appearanceKey: string; spawn?: gsap.core.Timeline; held?: boolean; reveal?: gsap.core.Timeline; creationPending?: boolean; bubble?: Graphics; bubbleTween?: gsap.core.Tween; bubbleTimer?: number }
+type PendingAppearance = Readonly<{ key: string; color: Candy['color']; special: NonNullable<Candy['special']> }>
+type SpriteEntry = { art: OccupantArt; appearanceKey: string; spawn?: gsap.core.Timeline; held?: boolean; reveal?: gsap.core.Timeline; creationPending?: boolean; bubble?: Graphics }
 type QueuedCrush = Readonly<{ sprite: SpriteEntry; container: Container; occupantId: number; impact: number; block: symbol }>
-type Props = Readonly<{ presentation: PresentationLog; attempt: number; game: Game; moving: ReadonlySet<number>; selected: OccupantReference | null; onPress: (reference: OccupantReference) => void; onSwap: (command: SwapCommand) => void; onTerminalPresented: (attempt: number, status: Game['status']) => void }>
+type Props = Readonly<{ presentation: PresentationLog; attempt: number; game: Game; moving: ReadonlySet<number>; selected: OccupantReference | null; onPress: (reference: OccupantReference) => void; onSwap: (command: SwapCommand) => void; onTerminalPresented: (attempt: number, status: Game['status']) => void; onPresentationSound?: (sound: EffectId) => void }>
 
 function appearanceKey(candy: Pick<Candy, 'color' | 'special' | 'licorice' | 'temporary'>): string {
   return `${candy.color}:${candy.special ?? ''}:${candy.licorice ?? false}:${isTemporaryWrapped(candy as Candy) ? 'true' : 'false'}`
@@ -69,6 +71,7 @@ export function PixiBoard(props: Props) {
     const heldAnimations = new Set<gsap.core.Timeline>()
     const heldMoveIds = new Set<number>()
     const fishImpacts = new Map<number, FishImpact>()
+    const pendingAppearances = new Map<number, PendingAppearance>()
     const lifecycle = { disposed: false }
     const motionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
     let reducedMotion = motionQuery?.matches ?? false
@@ -91,22 +94,8 @@ export function PixiBoard(props: Props) {
     }
     const center = (index: number) => ({ x: index % size * cellSize + 32, y: Math.floor(index / size) * cellSize + 32 })
     const resetTransform = (art: OccupantArt) => { art.container.scale.set(1, 1); art.container.rotation = 0; art.container.alpha = 1 }
-    const landBounce = (sprite: SpriteEntry): void => {
-      if (reducedMotion || lifecycle.disposed) return
-      const { container } = sprite.art
-      if (sprite.spawn || gsap.isTweening(container) || gsap.isTweening(container.scale)) return
-      const timeline = gsap.timeline({
-        onUpdate: scheduleRender,
-        onComplete: () => { resetTransform(sprite.art); scheduleRender() },
-      })
-      timeline.to(container.scale, { x: 1.07, y: 0.9, duration: 0.045, ease: 'power1.out' }, 0)
-      timeline.to(container.scale, { x: 1, y: 1, duration: 0.15, ease: 'back.out(2.8)' }, 0.045)
-    }
-    const clearBubbleTimer = (sprite: SpriteEntry): void => {
-      if (sprite.bubbleTimer === undefined) return
-      window.clearTimeout(sprite.bubbleTimer)
-      sprite.bubbleTimer = undefined
-    }
+    // The bubble is exclusively a swap-participation marker. Falling candies, crush
+    // windups and targeting use distinct motion/effect layers, not this ring.
     const ensureBubble = (sprite: SpriteEntry): Graphics => {
       if (sprite.bubble && sprite.bubble.parent === sprite.art.container) return sprite.bubble
       const bubble = new Graphics()
@@ -121,69 +110,7 @@ export function PixiBoard(props: Props) {
       sprite.bubble = bubble
       return bubble
     }
-    const cancelBubbleTween = (sprite: SpriteEntry): void => {
-      if (!sprite.bubbleTween) return
-      sprite.bubbleTween.kill()
-      sprite.bubbleTween = undefined
-    }
-    const hideBubble = (sprite: SpriteEntry, duration = 0.08): void => {
-      if (!sprite.bubble) return
-      clearBubbleTimer(sprite)
-      cancelBubbleTween(sprite)
-      const bubble = sprite.bubble
-      gsap.killTweensOf(bubble)
-      if (reducedMotion || duration <= 0) {
-        bubble.alpha = 0
-        bubble.visible = false
-        return
-      }
-      sprite.bubbleTween = gsap.to(bubble, {
-        alpha: 0,
-        duration,
-        ease: 'power1.in',
-        onUpdate: scheduleRender,
-        onComplete: () => {
-          sprite.bubbleTween = undefined
-          if (sprite.bubble === bubble) bubble.visible = false
-        },
-      })
-    }
-    const showBubble = (sprite: SpriteEntry, occupantId?: number, persistent = false): void => {
-      if (reducedMotion || lifecycle.disposed) return
-      const bubble = ensureBubble(sprite)
-      if (persistent && occupantId !== undefined) {
-        clearBubbleTimer(sprite)
-        sprite.bubbleTimer = window.setTimeout(() => {
-          sprite.bubbleTimer = undefined
-          if (lifecycle.disposed) return
-          hideBubble(sprite, 0.09)
-          if (sprites.get(occupantId) === sprite && !gsap.isTweening(sprite.art.container) && !gsap.isTweening(sprite.art.container.scale)) landBounce(sprite)
-        }, 140)
-      }
-      if (bubble.visible && bubble.alpha > 0.2 && !sprite.bubbleTween) return
-      const wasVisible = bubble.visible && bubble.alpha > 0.2
-      cancelBubbleTween(sprite)
-      gsap.killTweensOf(bubble)
-      bubble.visible = true
-      if (wasVisible) {
-        bubble.alpha = 0.85
-        bubble.scale.set(1, 1)
-        return
-      }
-      bubble.alpha = 0
-      bubble.scale.set(0.86, 0.86)
-      sprite.bubbleTween = gsap.to(bubble, {
-        alpha: 0.85,
-        duration: 0.045,
-        ease: 'power1.out',
-        onUpdate: scheduleRender,
-        onComplete: () => { sprite.bubbleTween = undefined },
-      })
-      gsap.to(bubble.scale, { x: 1, y: 1, duration: 0.07, ease: 'back.out(2)', onUpdate: scheduleRender })
-    }
     const destroyBubble = (sprite: SpriteEntry): void => {
-      clearBubbleTimer(sprite)
-      cancelBubbleTween(sprite)
       if (!sprite.bubble) return
       gsap.killTweensOf(sprite.bubble)
       sprite.bubble.destroy()
@@ -272,10 +199,6 @@ export function PixiBoard(props: Props) {
           spawnPop(sprite, (parts[1] ?? '') !== '' || parts[3] === 'true')
         }
       }
-      for (const occupantId of heldMoveIds) {
-        const sprite = sprites.get(occupantId)
-        if (sprite && sprite.art.container.visible) showBubble(sprite, occupantId, true)
-      }
       scheduleRender()
     }
     const killHintPulse = (): void => {
@@ -349,6 +272,7 @@ export function PixiBoard(props: Props) {
         resetTransform(sprite.art)
       }
       pendingCreationDelays.clear()
+      pendingAppearances.clear()
       for (const timeline of [...heldAnimations]) timeline.kill()
       heldAnimations.clear()
       heldMoveIds.clear()
@@ -469,20 +393,7 @@ export function PixiBoard(props: Props) {
       const collapse = PRESENTATION_TIMING.crushCollapseSeconds
       const peak = 1.05 * Math.min(1.15, impact)
       const origin = { x: container.x, y: container.y }
-      clearBubbleTimer(sprite)
-      cancelBubbleTween(sprite)
-      const showCrushBubble = impact <= 1.05
-      const bubble = showCrushBubble ? ensureBubble(sprite) : null
-      if (bubble) {
-        gsap.killTweensOf(bubble)
-        bubble.visible = true
-        bubble.alpha = 0
-        bubble.scale.set(0.86, 0.86)
-      } else if (sprite.bubble) {
-        gsap.killTweensOf(sprite.bubble)
-        sprite.bubble.alpha = 0
-        sprite.bubble.visible = false
-      }
+      destroyBubble(sprite)
       const entry: CrushEntry = {
         container,
         block,
@@ -512,12 +423,6 @@ export function PixiBoard(props: Props) {
       entry.timeline.to(container.scale, { x: 0.55, y: 0.55, duration: collapse, ease: 'power2.in' }, windup)
       entry.timeline.to(container, { alpha: 0, duration: collapse * 0.9, ease: 'power1.in' }, windup)
       entry.timeline.to(container, { rotation: spin, duration: windup + collapse, ease: 'power1.in' }, 0)
-      if (bubble) {
-        entry.timeline.to(bubble, { alpha: 0.82, duration: Math.min(0.045, windup * 0.5), ease: 'power1.out' }, 0)
-        entry.timeline.to(bubble.scale, { x: 1, y: 1, duration: windup, ease: 'back.out(1.8)' }, 0)
-        entry.timeline.to(bubble, { alpha: 0, duration: collapse, ease: 'power1.in' }, windup)
-        entry.timeline.to(bubble.scale, { x: 1.16, y: 1.16, duration: collapse, ease: 'power2.out' }, windup)
-      }
       entry.timeline.call(() => spawnCrushDebris(origin.x, origin.y, color, impact, occupantId), undefined, windup + collapse * 0.2)
       crushEntries.add(entry)
     }
@@ -555,13 +460,32 @@ export function PixiBoard(props: Props) {
       }, undefined, delay)
       crushEntries.add(placeholder)
     }
+    const applyConversionAppearance = (occupantId: number, pending: PendingAppearance): void => {
+      if (pendingAppearances.get(occupantId) === pending) pendingAppearances.delete(occupantId)
+      if (lifecycle.disposed) return
+      const sprite = crushSprites.get(occupantId) ?? sprites.get(occupantId)
+      if (!sprite) return
+      const container = sprite.art.container
+      cancelSpawn(sprite)
+      sprite.appearanceKey = pending.key
+      sprite.art.sync({ color: pending.color, special: pending.special })
+      if (!sprite.held && container.parent) {
+        resetTransform(sprite.art)
+        container.visible = true
+        spawnPop(sprite, true)
+      }
+      scheduleRender()
+    }
     const host: PresentationHost = {
       reconcile(snapshot: PresentationSnapshot) {
         const initialLoad = !hasReconciled
         backdrop.sync()
         const ids = new Set<number>()
         for (const candy of snapshot.game.board) if (candy) ids.add(candy.id)
-        for (const [id, sprite] of sprites) if (!ids.has(id)) { cancelSpawn(sprite); cancelReveal(sprite); destroyBubble(sprite); sprite.art.destroy(); sprites.delete(id); spriteCells.delete(id) }
+        for (const [id, sprite] of sprites) if (!ids.has(id)) {
+          pendingAppearances.delete(id)
+          cancelSpawn(sprite); cancelReveal(sprite); destroyBubble(sprite); sprite.art.destroy(); sprites.delete(id); spriteCells.delete(id)
+        }
         const selectedCandy = snapshot.selected ? snapshot.game.board[snapshot.selected.index] : undefined
         const selectedBombColor = snapshot.selected && selectedCandy?.id === snapshot.selected.id && selectedCandy.special === 'bomb' ? bombTargetColor(snapshot.game) : null
         const topology = snapshot.game.level.topology
@@ -598,7 +522,9 @@ export function PixiBoard(props: Props) {
           if (!candy) return
           const { x, y } = center(index)
           const existing = sprites.get(candy.id)
-          const nextKey = appearanceKey(candy)
+          const pending = pendingAppearances.get(candy.id)
+          const displayed = pending ? { ...candy, color: pending.color, special: pending.special } : candy
+          const nextKey = pending ? pending.key : appearanceKey(candy)
           const creationDelay = pendingCreationDelays.get(candy.id)
           if (creationDelay !== undefined) pendingCreationDelays.delete(candy.id)
           let sprite = existing
@@ -609,15 +535,15 @@ export function PixiBoard(props: Props) {
             sprite = { art, appearanceKey: nextKey, held: holding }
             sprites.set(candy.id, sprite)
             app.stage.addChild(art.container)
-            sprite.art.sync(candy)
+            sprite.art.sync(displayed)
             if (creationDelay !== undefined) {
               scheduleCreationReveal(sprite, creationDelay)
             } else if (holding) art.container.visible = false
-            else if (!initialLoad && !snapshot.moving.has(candy.id)) spawnPop(sprite, candy.special !== undefined || isTemporaryWrapped(candy))
+            else if (!initialLoad && !snapshot.moving.has(candy.id)) spawnPop(sprite, displayed.special !== undefined || isTemporaryWrapped(displayed))
           } else {
             const container = sprite.art.container
-            const upgraded = !initialLoad && nextKey !== sprite.appearanceKey && (candy.special !== undefined || isTemporaryWrapped(candy)) && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
-            sprite.art.sync(candy)
+            const upgraded = !initialLoad && nextKey !== sprite.appearanceKey && (displayed.special !== undefined || isTemporaryWrapped(displayed)) && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
+            sprite.art.sync(displayed)
             sprite.appearanceKey = nextKey
             if (upgraded) {
               if (crushBlocks.size > 0 && !sprite.held) {
@@ -635,6 +561,7 @@ export function PixiBoard(props: Props) {
         render()
       },
       snapOccupant(occupantId, cell) {
+        pendingAppearances.delete(occupantId)
         const sprite = sprites.get(occupantId)
         if (!sprite) return
         cancelSpawn(sprite)
@@ -661,7 +588,6 @@ export function PixiBoard(props: Props) {
         resetTransform(sprite.art)
         const held = crushBlocks.size > 0
         const falling = y > container.y + 1
-        if (falling && !held) showBubble(sprite, occupantId, true)
         const timeline = gsap.timeline({ paused: held, onUpdate: scheduleRender })
         timeline.to(container, { x, y, duration, ease: falling ? 'none' : 'power2.out' }, 0)
         if (held) {
@@ -698,8 +624,6 @@ export function PixiBoard(props: Props) {
         const firstOther = center(event.command.second.index), secondOther = center(event.command.first.index)
         const firstContainer = first.art.container, secondContainer = second.art.container
         const swapBubbles = [first, second].map(sprite => {
-          clearBubbleTimer(sprite)
-          cancelBubbleTween(sprite)
           const bubble = ensureBubble(sprite)
           gsap.killTweensOf(bubble)
           bubble.visible = true
@@ -743,13 +667,14 @@ export function PixiBoard(props: Props) {
           destroyBubble(second)
         })
       },
-      showEffect(event: PresentationEffectEvent, onComplete, causalDelay = 0) {
+      showEffect(event: PresentationEffectEvent, onComplete, causalDelay = 0, appearanceDelay?: number) {
         const isCreation = event.kind === 'creation'
-        const cascadeDelay = isCreation ? 0 : Math.min(cascadeCursor * cascadeStagger, cascadeMaxDelay)
-        if (!isCreation) cascadeCursor++
-        // Explicit causal delays already encode combo/conversion order; do not stack the generic
-        // in-update cascade stagger on top of them (it delayed Color Bomb conversions/activations).
-        let effectDelay = causalDelay > 0 || event.kind === 'combo' ? causalDelay : cascadeDelay
+        const isBooster = event.kind === 'booster'
+        const cascadeDelay = isCreation || isBooster ? 0 : Math.min(cascadeCursor * cascadeStagger, cascadeMaxDelay)
+        if (!isCreation && !isBooster) cascadeCursor++
+        // Explicit causal delays already encode combo/conversion/booster order; do not stack
+        // the generic in-update cascade stagger on top of them.
+        let effectDelay = causalDelay > 0 || event.kind === 'combo' || isBooster ? causalDelay : cascadeDelay
         if (event.kind === 'creation') pendingCreationDelays.set(event.occupantId, effectDelay)
         if (event.kind === 'damage') {
           for (const cell of event.cells) {
@@ -776,23 +701,19 @@ export function PixiBoard(props: Props) {
           for (const [id, cell] of spriteCells) if (cell === event.target && sprites.has(id)) { occupantId = id; break }
           fishImpacts.set(event.target, { delay: effectDelay + FISH_TRAVEL_DURATION, occupantId })
         }
+        let appearanceHandle: gsap.core.Tween | null = null
+        let pendingAppearance: PendingAppearance | null = null
         if (event.kind === 'conversion') {
-          // Repaint on event presentation (swap start), not on a delayed GSAP callback:
-          // Flash swaps Color Bomb targets into visible temporary stripes immediately,
-          // before the lightning/activation wave can obscure them.
-          const sprite = crushSprites.get(event.occupantId) ?? sprites.get(event.occupantId)
-          if (sprite) {
-            const container = sprite.art.container
-            cancelSpawn(sprite)
-            sprite.appearanceKey = appearanceKey({ color: event.color, special: event.special })
-            sprite.art.sync({ color: event.color, special: event.special })
-            if (!sprite.held && container.parent) {
-              resetTransform(sprite.art)
-              container.visible = true
-              spawnPop(sprite, true)
-              scheduleRender()
-            }
-          }
+          // Appearance is its own milestone. Color Bomb targets become visible as their
+          // converted special at swap completion while the conversion bubble/flash starts
+          // later; other conversions default to their effect onset.
+          const key = appearanceKey({ color: event.color, special: event.special })
+          pendingAppearance = { key, color: event.color, special: event.special }
+          pendingAppearances.set(event.occupantId, pendingAppearance)
+          const delay = Math.max(0, appearanceDelay ?? effectDelay)
+          const appearance = pendingAppearance
+          if (delay <= 0) applyConversionAppearance(event.occupantId, appearance)
+          else appearanceHandle = gsap.delayedCall(delay, () => applyConversionAppearance(event.occupantId, appearance))
         }
         let cleanup = () => {}
         const cellColor = new Map<number, number>()
@@ -805,6 +726,11 @@ export function PixiBoard(props: Props) {
         const playback = createBoardEffect(event, { extent, gridSize: size, center, colorAt: cell => cellColor.get(cell) }, scheduleRender, () => { cleanup(); onComplete() }, effectDelay)
         cleanup = () => {
           if (event.kind === 'creation') pendingCreationDelays.delete(event.occupantId)
+          if (event.kind === 'conversion' && pendingAppearance && pendingAppearances.get(event.occupantId) === pendingAppearance) {
+            pendingAppearances.delete(event.occupantId)
+          }
+          appearanceHandle?.kill()
+          appearanceHandle = null
           effectLayers.delete(playback.container)
           playback.container.destroy({ children: true })
           scheduleRender()
@@ -812,10 +738,34 @@ export function PixiBoard(props: Props) {
         effectLayers.add(playback.container)
         app.stage.addChild(playback.container)
         return {
-          pause: () => { playback.pause() },
-          resume: () => { playback.resume() },
+          pause: () => { playback.pause(); appearanceHandle?.pause() },
+          resume: () => { playback.resume(); appearanceHandle?.resume() },
           cancel: () => { playback.cancel(); cleanup() },
         }
+      },
+      cueSound(sound, delay, onComplete) {
+        if (reducedMotion || lifecycle.disposed) {
+          onComplete()
+          return null
+        }
+        const play = (): void => {
+          if (lifecycle.disposed) {
+            onComplete()
+            return
+          }
+          try {
+            latestRef.current.onPresentationSound?.(sound)
+          } catch {
+            /* Audio failure must never block presentation. */
+          }
+          onComplete()
+        }
+        if (delay <= 0) {
+          queueMicrotask(play)
+          return null
+        }
+        const tween = gsap.delayedCall(delay, play)
+        return animationHandle(tween)
       },
       terminalPresented(attempt, status) {
         latestRef.current.onTerminalPresented(attempt, status)
@@ -919,6 +869,7 @@ export function PixiBoard(props: Props) {
       sprites.clear()
       spriteCells.clear()
       pendingCreationDelays.clear()
+      pendingAppearances.clear()
       fishImpacts.clear()
       if (initialized) app.destroy(true, { children: true })
       else { backdrop.destroy(); for (const art of cellArts) art.destroy() }
