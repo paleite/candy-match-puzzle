@@ -92,7 +92,7 @@
   <rect class="boxUi" x="20" y="378" width="590" height="100" rx="8"/>
   <text x="34" y="400" class="head">GameScreen and campaign progress</text>
   <text x="34" y="420" class="body">GameScreen.tsx: HUD, objectives, stars, boosters; terminal overlay gate</text>
-  <text x="34" y="437" class="body">140 ms domain ticks while busy (paused hidden/suspended); sound mapping</text>
+  <text x="34" y="437" class="body">100 ms domain ticks while busy (paused hidden/suspended); sound mapping</text>
   <text x="34" y="454" class="body">Overworld.tsx: unlocks, replay; onWin and onBoosterUsed commit progress</text>
   <text x="34" y="471" class="body">campaign/progress.ts: recordAttempt, consumeBooster, load/save (v2)</text>
 

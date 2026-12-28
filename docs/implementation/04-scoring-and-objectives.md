@@ -1035,7 +1035,7 @@ export function drainResolution(initial: Resolution, rules: ResolutionRules, max
 - Read `attemptResult(game)` for stars, score and moves remaining.
 - Show score and stars in the HUD. Show stars, score, thresholds and moves remaining in the victory section inside the package 03 `terminalPresented` gate.
 - Report `attemptResult(game)` to `onWin` once per `generation` with a `useRef` guard from authoritative `game.status === 'won'`, independent of terminal presentation timing.
-- Keep the 140 ms tick timer, its `!document.hidden` guard, `key={generation}`, restart behavior, Next level behavior and status text.
+- Keep the 100 ms tick timer, its `!document.hidden` guard, `key={generation}`, restart behavior, Next level behavior and status text.
 - In `Overworld`, read `result.levelId` for the existing `completeLevel()` call. Package 06 replaces `completeLevel()` behavior with versioned progress and rewards.
 
 **Code shape**
@@ -1066,7 +1066,7 @@ export function GameScreen({ level, onWin, onExit, onNext }: { level: Level; onW
   const terminalPresented = game.status === 'failed' || (presented !== null && presented.attempt === generation && presented.status === game.status)
   useEffect(() => {
     if (!busy || game.status !== 'playing') return
-    const timer = window.setInterval(() => { if (!document.hidden) send({ type: 'TICK' }) }, 140)
+    const timer = window.setInterval(() => { if (!document.hidden) send({ type: 'TICK' }) }, PRESENTATION_TIMING.domainTickMilliseconds)
     return () => window.clearInterval(timer)
   }, [busy, game.status, send, generation])
   useEffect(() => {

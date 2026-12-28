@@ -528,3 +528,46 @@ Channel metadata was re-verified for the cited videos:
 - Focused regression run after this pass: `pnpm test -- tests/domain/combinations.test.ts tests/domain/presentation-sequencing.test.ts` 13 files / 165 tests passed; `pnpm typecheck` passed; `pnpm lint` passed.
 - Final full checks after the last edit: `pnpm test` 13 files / 165 tests passed; `pnpm typecheck` passed; `pnpm lint` passed; `pnpm build` passed.
 - Remaining differences: exact Fish 3.0 target/retarget weighting remains approximate; Color Bomb+Striped existing-stripe handling has web/mobile differences; combo popup/audio timing is generic.
+
+## Follow-up pass 11: Frame-by-frame timing and visual-intensity retry
+
+### Reference comparison method
+
+Extracted 60 fps crops from `/private/tmp/ref-create.mp4` (Color Bomb creation ~2.85-4.0 s, Wrapped creation ~5.3-6.0 s), ordinary match gameplay (`/private/tmp/candy-crush-research/gameplay-2025-1080.mp4`, ~277.65-279.1 s), Color Bomb+Striped (`/private/tmp/ref-cb-stripe.mp4`, ~18.5-22.0 s), and the wrapped+striped reference sheet (`/private/tmp/wrapped-stripe-ref/sw-new-sheet.png`). Captured the current app at CDP screencast frame rate for seeded normal match, Color Bomb creation, pure Wrapped creation, and debug Color Bomb, Wrapped+Striped, and Fish combos, then aligned sheets on the drag-release timestamp.
+
+### Identified mismatches
+
+- **Clear lingering and refill dead time:** matched sprites and white rings stayed visible for ~0.4-0.6 s while `crushBlocks` held refill movement until the full crush/debris timeline ended. Reference matched cells vanish in ~0.1 s, refill starts while the creation burst is still active, and cascades overlap earlier falling motion.
+- **Creation burst peaked late and refill waited for the burst:** `specialCreationSeconds`/`bombCreationSeconds` stretched the bright core and ring while refill was blocked; reference peaks ~0.1-0.25 s after swap and lets the particle tail overlap refill.
+- **Color Bomb + Striped activation gap:** converted stripes were visible at the swap, but converted activations waited through `bombAnticipation + bombBeam + bombConversion` (~0.86 s after click). Reference conversion is complete before lightning, the beam peaks ~0.17-0.2 s after the click, and converted beams start shortly after the beam tail with no separate conversion pause.
+- **Fish travel:** `fishTravelSeconds = 0.62` exceeded the resource's `fish_traveling` lane (~0.52 s) and reference fish travel (~0.5 s).
+- **Cascade cadence:** the 140 ms `GameScreen` tick spaced chained waves and falls slower than reference (~0.2-0.3 s between waves, ~0.1 s per fall row).
+- **Effect intensity:** reference clear/creation/combo frames use bright white star flashes and broad white beams; current frames were dominated by thin tinted beams and many small shockwave rings.
+
+### Changes
+
+- `src/presentation/timing.ts`: added `domainTickMilliseconds: 100` and retuned movement/clear/creation/special timing (`swapSeconds = 0.15`, `damageSeconds = 0.38`, `crushWindupSeconds = 0.04`, `crushCollapseSeconds = 0.09`, `specialCreationSeconds = 0.34`, `bombCreationSeconds = 0.50`, `stripeAnticipationSeconds = 0.04`, `stripeTravelSeconds = 0.34`, `wrappedFirstBlastSeconds = 0.26`, `wrappedInterBlastAnticipationSeconds = 0.30`, `wrappedSecondBlastSeconds = 0.32`, `bombAnticipationSeconds = 0.02`, `bombBeamSeconds = 0.18`, `fishTravelSeconds = 0.50`, `cascadeStaggerSeconds = 0.20`).
+- `src/presentation/driver.ts`: removed `bombConversionSeconds` from the converted activation/damage delay; conversions still appear at swap completion, converted beams now start at `updateBaseDelay + bombAnticipation + bombBeam + order * convertedActivationStaggerSeconds` with no dead pause.
+- `src/GameScreen.tsx`: the domain `TICK` interval now reads `PRESENTATION_TIMING.domainTickMilliseconds` (100 ms) instead of hard-coded 140 ms.
+- `src/PixiBoard.tsx`: shortened spawn pop, crush collapse and debris emission; matched sprites collapse and fade over ~0.13 s so refill releases and overlaps the clear burst.
+- `src/assets/pixi-effects.ts`: split creation effects into an early white core/star flash (`duration * 0.44`) with a longer sparkle/bit tail; reduced ring size/alpha/duration; added central burst stars and flares for creation, Color Bomb lightning, wrapped blasts, and wrapped+striped merge; widened combo/special beams and white band highlights.
+- `tests/domain/presentation-sequencing.test.ts`: updated the three Color Bomb converted-activation assertions to the new no-separate-conversion-pause contract.
+- Active architecture docs and diagram: tick references updated from 140 ms to the 100 ms constant.
+
+### Verification
+
+- After the final visual edit, Chromium screencast captures (all aligned to drag release) show:
+  - Color Bomb creation: ghosts/rings at ~0.12-0.39 s, refill entering at ~0.42 s, board settled ~0.55 s, creation star/sparkle tail overlaps refill.
+  - Pure Wrapped creation: matched ghosts ~0.11-0.38 s, bright blast star at ~0.32 s, refill overlap at ~0.42-0.48 s, settled ~0.56-0.65 s.
+  - Color Bomb + Striped (debug level): converted stripes visible by ~0.13 s, lightning burst at ~0.23-0.33 s, first converted row/column beams at ~0.43-0.53 s, overlapping waves every ~0.15-0.2 s; the previous ~0.5 s dead gap is gone.
+  - Wrapped + Striped: giant merge, horizontal phases (~0.80-1.05 s), vertical phases (~1.21-1.48 s), refill/debris through ~1.7 s.
+  - Fish combo: swap, travel, row impact around ~0.8-0.9 s after release, settled ~1.0-1.1 s.
+  - Normal fixture: four cascade waves starting at ~0.15/0.30/0.50/0.80 s with refill movement between them instead of holding until the debris tail.
+- No page/app errors during captures; only a pre-existing dev manifest fetch error from the local dev route. Reduced-motion load/swap produced no errors and completed state updates promptly.
+- Final checks after the last edit: `pnpm test` 13 files / 165 tests passed; `pnpm typecheck` passed; `pnpm lint` passed; `pnpm build` passed.
+
+### Remaining differences
+
+- Burst, star, lightning, and ring art remain procedural Pixi sprites built from the existing effect atlas, so their shapes are still simpler than the reference's dense raster star/burst frames and screen-wide flash.
+- Exact per-client timings differ by recording and board cascade; the values above are calibration against the local clips, not a claim of King parity.
+- Combo popup/audio timing and giant wrapped+striped composite art remain unchanged generic approximations.

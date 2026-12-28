@@ -15,7 +15,7 @@ These facts are confirmed in the current repository.
 - `src/domain/event-queue.ts` already orders scheduled events by integer `tick`, `phase` and monotonically increasing `sequence` through `schedule()` and `advance()`. Presentation events have no equivalent sequence or tick.
 - `src/domain/core.ts` `move()` drains the same resolution through `drainResolution()` and returns only `game` and `frames`. Headless simulation does not consume presentation output.
 - `src/machine/game-machine.ts` stores `resolution`, `selected` and `generation` in context. `submit()` calls `advanceResolution(enqueueCommand(resolution, command), resolution.queue.tick, gameplayRules)`. `PRESS` validates the pressed cell against `resolution.game.board`, `resolution.moving`, `armed` and `overlay`, but it does not reject a terminal status before starting a selection and it does not discard a stale `selected` reference.
-- `src/GameScreen.tsx` passes `resolution.presentation` and `key={generation}` to `PixiBoard`, ticks the domain every 140 ms while `busy`, calls `onWin()` as soon as `game.status === 'won'`, and renders the victory overlay immediately from `game.status`.
+- `src/GameScreen.tsx` passes `resolution.presentation` and `key={generation}` to `PixiBoard`, ticks the domain every 100 ms while `busy`, calls `onWin()` as soon as `game.status === 'won'`, and renders the victory overlay immediately from `game.status`.
 - `src/PixiBoard.tsx` compares `presentation !== lastPresentation` and copies the latest array into `pendingPresentation`. The swap event runs on one module-level `swapTimeline`, and `sync()` returns while `swapTimeline` exists. `referenceAt()` returns `null` while `swapTimeline` exists or while the sprite is more than 2 pixels from the cell center. `visibilityChanged()` pauses and resumes tweens. Reduced motion skips `showEffect()` and uses zero-duration movement, but swap still enters the unreduced branch and there is no authoritative snap/reconciliation path.
 - `src/PixiBoard.tsx` keeps `sprites` keyed by occupant ID, but each sprite record stores its own `tween` and `destination`. There is no shared ownership record for a two-occupant swap timeline. Removing a sprite kills only `sprite.tween`, not a swap timeline that owns the graphic.
 - `src/game.css` contains layout, HUD, `.board-shell` and `.victory`. No CSS change is required for this work package.
@@ -1086,7 +1086,7 @@ export const gameMachine = setup({ types: { context: {} as Context, events: {} a
 - Pass `presentation={resolution.presentation}` which is now `PresentationLog`, plus `attempt={generation}` and `onTerminalPresented`.
 - Store the presented terminal marker as `{ attempt, status }`. Match it against the current `generation` and `game.status` before showing the victory overlay or final status text.
 - Treat `game.status === 'failed'` as immediately presented so the failure message stays visible even if the renderer fails.
-- Keep the 140 ms `TICK` timer, its `!document.hidden` guard and the authoritative `onWin(level.id)` effect.
+- Keep the 100 ms `TICK` timer, its `!document.hidden` guard and the authoritative `onWin(level.id)` effect.
 - Keep the PixiBoard key by `generation` so a restart remounts the scene and driver.
 - Show `Resolving...` while a won or lost status is waiting for terminal presentation.
 
@@ -1114,7 +1114,7 @@ export function GameScreen({ level, onWin, onExit, onNext }: { level: Level; onW
   const terminalPresented = game.status === 'failed' || (presented !== null && presented.attempt === generation && presented.status === game.status)
   useEffect(() => {
     if (!busy || game.status !== 'playing') return
-    const timer = window.setInterval(() => { if (!document.hidden) send({ type: 'TICK' }) }, 140)
+    const timer = window.setInterval(() => { if (!document.hidden) send({ type: 'TICK' }) }, PRESENTATION_TIMING.domainTickMilliseconds)
     return () => window.clearInterval(timer)
   }, [busy, game.status, send, generation])
   useEffect(() => { if (game.status === 'won') onWin(level.id) }, [game.status, level.id, onWin])
@@ -1197,7 +1197,7 @@ Run these repository commands after applying the changes:
 
 Manual scenarios with `pnpm dev`:
 
-1. **Cascade event burst:** make a move that starts a multi-step cascade. Observe that every clear flash and special effect appears in order, including cascades whose events arrive between 140 ms ticks. No clear or special effect is missing.
+1. **Cascade event burst:** make a move that starts a multi-step cascade. Observe that every clear flash and special effect appears in order, including cascades whose events arrive between 100 ms ticks. No clear or special effect is missing.
 2. **Independent swap during animation:** start a cascade with falling candies, then swipe two settled candies in an unaffected row before the fall completes. Expected: the swipe submits without waiting for the first cascade presentation. Accepted swaps resolve in the domain and the move count decreases by one. Moving occupants do not accept swaps until settled.
 3. **Animation cancellation:** trigger a swap that creates a special whose blast or transport moves one participant before the swap timeline finishes. Expected: only that participant's stale animation cancels, both sprites land on authoritative cells, and other sprites continue independently.
 4. **Stale press:** select a candy, let a cascade remove or move it, then press another candy. Expected: the stale selection does not pair with the new press. The new press selects the new occupant. No move is spent by a rejected stale command.
@@ -1235,5 +1235,5 @@ No new automated tests are added. Repository `AGENTS.md` states that tests are n
 - Presentation event ordering is lossless at the event stream and logical tick level. Per-occupant animations use newest-operation-wins cancellation. Visual timings and simultaneous effect overlap are presentation choices, not observed King timing.
 - This plan does not define score, stars, `AttemptResult`, reward persistence, boosters or calibration counters. Packages 04, 05 and 06 own those contracts.
 - Audio playback is not added here. Package 07 can consume the same sequenced event delivery through a host extension without changing domain state.
-- The existing 140 ms tick cadence remains. Package 08 owns page-lifecycle coordination and calls `suspendActivePresentation()` and `resumeActivePresentation()` at visibility and page lifecycle boundaries.
+- The existing 100 ms tick cadence remains. Package 08 owns page-lifecycle coordination and calls `suspendActivePresentation()` and `resumeActivePresentation()` at visibility and page lifecycle boundaries.
 - Renderer initialization failure remains a visible text fallback on the board element rather than a WebGL retry. This preserves current behavior and makes the failure observable.

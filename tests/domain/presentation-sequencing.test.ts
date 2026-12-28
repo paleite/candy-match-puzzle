@@ -133,8 +133,8 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     expect(delays[0]).toBe(0)
     expect(delays[1]).toBe(0)
     expect(delays[2]).toBe(0)
-    expect(delays[3]).toBeCloseTo(beamDelay + PRESENTATION_TIMING.bombConversionSeconds)
-    expect(delays[4]).toBeCloseTo(beamDelay + PRESENTATION_TIMING.bombConversionSeconds + PRESENTATION_TIMING.convertedActivationStaggerSeconds)
+    expect(delays[3]).toBeCloseTo(beamDelay)
+    expect(delays[4]).toBeCloseTo(beamDelay + PRESENTATION_TIMING.convertedActivationStaggerSeconds)
     driver.dispose()
   })
 
@@ -165,8 +165,8 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     expect(shown).toEqual([
       0,
       0,
-      beamDelay + PRESENTATION_TIMING.bombConversionSeconds,
-      beamDelay + PRESENTATION_TIMING.bombConversionSeconds,
+      beamDelay,
+      beamDelay,
     ])
     driver.dispose()
   })
@@ -507,7 +507,7 @@ describe('[reference-conformance] Fish combination presentation order', () => {
       ? [{ entry, anchor: entry.event.anchor, target: entry.event.target, cause: entry.event.cause }]
       : [])
     expect(fishEntries).toHaveLength(6)
-    const beamBase = PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds + PRESENTATION_TIMING.bombConversionSeconds
+    const beamBase = PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds
     for (const fish of fishEntries) {
       const order = conversionAnchors.indexOf(fish.anchor)
       expect(order).toBeGreaterThanOrEqual(0)

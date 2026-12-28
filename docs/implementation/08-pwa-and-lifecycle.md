@@ -12,7 +12,7 @@ Make the deployed GitHub Pages build installable as a Progressive Web App and ma
 - `package.json` has no PWA dependency or `vite-plugin-pwa`. Scripts are `dev`, `typecheck`, `lint`, `build`, and `preview`. `build` runs `pnpm typecheck && vite build`.
 - `.github/workflows/pages.yml` builds on `main`, runs `pnpm run lint` and `pnpm run build`, uploads `dist` with `actions/upload-pages-artifact@v4`, and deploys with `actions/deploy-pages@v4`. It has no `.nojekyll` step and sets no headers.
 - `src/main.tsx` gets `#root`, then calls `createRoot(root).render(...)` with a ternary that selects the evidence workbench, `LevelEditor`, or `Overworld`. It does not install page lifecycle coordination, register a service worker, or render an update prompt. The evidence workbench in `App` is local to `src/main.tsx`.
-- `src/GameScreen.tsx` owns attempt timing. Its tick effect calls `window.setInterval` at 140 ms and currently guards each tick with `if (!document.hidden) send({ type: 'TICK' })`. The effect runs only while `busy || game.status === 'playing'`. The component saves progress through `onWin(level.id)` in an effect when `game.status === 'won'`. It renders a React victory overlay, a status paragraph, and `PixiBoard`. It does not report attempt activity to the surrounding page.
+- `src/GameScreen.tsx` owns attempt timing. Its tick effect calls `window.setInterval` at 100 ms and currently guards each tick with `if (!document.hidden) send({ type: 'TICK' })`. The effect runs only while `busy || game.status === 'playing'`. The component saves progress through `onWin(level.id)` in an effect when `game.status === 'won'`. It renders a React victory overlay, a status paragraph, and `PixiBoard`. It does not report attempt activity to the surrounding page.
 - `src/PixiBoard.tsx` owns a Pixi `Application`, retained `Graphics` sprites, GSAP tweens, and a `swapTimeline`. Its local `visibilityChanged()` listener pauses and resumes the swap timeline, effect tweens, and sprite tweens. `render()` checks `document.hidden`. Package 03 moves presentation ownership and suspension into `src/presentation/driver.ts`. That module does not exist in the current tree.
 - `src/campaign/progress.ts` stores progress under `candy-match-puzzle:progress:v1` with `loadProgress()`, `completeLevel()`, and `saveProgress()`. It does not depend on page visibility.
 - Package 03 contract (confirmed by peer plan message): `src/presentation/driver.ts` exports `class PresentationDriver` with idempotent `suspend(): void`, `resume(): void`, `isSuspended(): boolean`, and `dispose(): void`. It also exports module-level `suspendActivePresentation(): void`, `resumeActivePresentation(): void`, and `getActivePresentationDriver(): PresentationDriver | null`. `PixiBoard` sets and clears the active driver. `resumeActivePresentation()` reconciles against the latest authoritative snapshot and unseen event log.
@@ -69,9 +69,9 @@ const RUNTIME_CACHE = `${CACHE_PREFIX}runtime-${CACHE_VERSION}`
   - Call `resumeActivePresentation()` to reconcile presentation with authoritative state and schedule unseen events.
   - Clear the suspended flag after both calls return, so the tick guard stays closed during resume.
 - Tracks attempt activity with `setAttemptActive(boolean)`, `isAttemptActive()`, `onAttemptActiveChange(listener)`, and `subscribeAttemptActive(listener)`.
-- `src/GameScreen.tsx` receives only additive package 08 changes on top of the finalized package 03, 04, 06, and 07 component. The change adds one lifecycle import, one mount effect that calls `setAttemptActive(true)` and cleans up with `setAttemptActive(false)`, and one condition addition inside the existing 140 ms interval callback. All package 03 terminal presentation code, package 04 scoring and `AttemptResult` code, package 06 booster code, and package 07 audio, mute, and artwork code remains unchanged.
+- `src/GameScreen.tsx` receives only additive package 08 changes on top of the finalized package 03, 04, 06, and 07 component. The change adds one lifecycle import, one mount effect that calls `setAttemptActive(true)` and cleans up with `setAttemptActive(false)`, and one condition addition inside the existing 100 ms interval callback. All package 03 terminal presentation code, package 04 scoring and `AttemptResult` code, package 06 booster code, and package 07 audio, mute, and artwork code remains unchanged.
 - The attempt stays active for the entire `GameScreen` mount, including the package 03 terminal presentation gate and the visible victory overlay. Reload waits until `GameScreen` unmounts.
-- `src/GameScreen.tsx` keeps the existing 140 ms interval and interval cleanup. The tick callback becomes `if (!document.hidden && !isPageSuspended()) send({ type: 'TICK' })`. Logical time therefore does not advance while hidden or suspended, and no catch-up ticks occur on resume because the interval is not accumulated or replayed.
+- `src/GameScreen.tsx` keeps the existing 100 ms interval and interval cleanup. The tick callback becomes `if (!document.hidden && !isPageSuspended()) send({ type: 'TICK' })`. Logical time therefore does not advance while hidden or suspended, and no catch-up ticks occur on resume because the interval is not accumulated or replayed.
 - Terminal presentation is not lost. Domain state cannot reach a new terminal state while ticks are blocked. Package 03 gates the victory overlay and final status text on `terminalPresented` for the current generation and status. Package 03 `resumeActivePresentation()` reconciles retained sprites and unseen presentation events, then calls `terminalPresented` when the remaining log settles. Package 04 `onWin(attemptResult(game))` remains independent of animation timing. Reload is deferred until `GameScreen` unmounts, so an update cannot cut off a victory, failure, or booster state.
 
 ### Deployment
@@ -778,7 +778,7 @@ Append to `src/game.css` after the existing `.victory .next-level` rule:
 - In `src/GameScreen.tsx`, apply exactly three additive edits to the finalized `GameScreen.tsx` delivered by package 07 on top of packages 03, 04, and 06. Do not replace the file and do not reorder or rewrite existing hooks, props, effects, handlers, imports, or JSX. If the package 07 replacement text lacks an earlier package surface from the checklist below, restore that surface before applying edits 1 to 3.
 - Edit 1: add the lifecycle import at the sorted position between the `./levels/schema` import and the `./machine/game-machine` import. Keep the package 04 `./domain/scoring`, package 06 `./domain/boosters`, package 07 `./assets/manifest`, `./audio/audio-manager`, and `./audio/sound-events`, package 03 `./domain/core`, React `useRef`/`useState`, and all other imports unchanged.
 - Edit 2: insert one `useEffect` immediately before the finalized tick `useEffect` that contains `window.setInterval`. The new effect calls `setAttemptActive(true)` on mount and returns a cleanup that calls `setAttemptActive(false)`. Keep the package 07 audio attach effect, package 03 terminal state, package 06 booster receipt effect, package 04 win reporting effect, and package 07 sound and status effects in their existing order.
-- Edit 3: inside the existing 140 ms `window.setInterval` callback, change only `if (!document.hidden)` to `if (!document.hidden && !isPageSuspended())`. Keep the interval period, cleanup, `busy` condition, `game.status !== 'playing'` condition, and dependency array `[busy, game.status, send, generation]` unchanged.
+- Edit 3: inside the existing 100 ms `window.setInterval` callback, change only `if (!document.hidden)` to `if (!document.hidden && !isPageSuspended())`. Keep the interval period, cleanup, `busy` condition, `game.status !== 'playing'` condition, and dependency array `[busy, game.status, send, generation]` unchanged.
 - Preserve every finalized package 03, 04, 06, and 07 line. The required preserved API surface is listed after the code shape.
 - The lifecycle effect cleanup runs on every `GameScreen` unmount, including exit to `Overworld`, return to `LevelEditor`, and level change through `key={selected.id}`. `setAttemptActive(false)` notifies the service worker registration module, which applies a queued update or queued controller reload only after the unmount begins.
 - Verify the tick guard and attempt-active lifecycle after editing: the timer callback reads `document.hidden` first, then `isPageSuspended()`. The mount effect has an empty dependency array and returns cleanup calling `setAttemptActive(false)`. No other `setAttemptActive` call exists in `GameScreen`. No cleanup other than this effect is removed from package 03, 04, 06, or 07 effects.
@@ -862,7 +862,7 @@ Edit 2, insert the lifecycle effect immediately before the existing tick effect.
   // unchanged: existing finalized tick effect follows immediately after this insertion
   useEffect(() => {
     if (!busy || game.status !== 'playing') return
-    const timer = window.setInterval(() => { if (!document.hidden) send({ type: 'TICK' }) }, 140)
+    const timer = window.setInterval(() => { if (!document.hidden) send({ type: 'TICK' }) }, PRESENTATION_TIMING.domainTickMilliseconds)
     return () => window.clearInterval(timer)
   }, [busy, game.status, send, generation])
 ```
@@ -870,8 +870,8 @@ Edit 2, insert the lifecycle effect immediately before the existing tick effect.
 Edit 3, exact one-line replacement inside the existing tick callback:
 
 ```diff
--    const timer = window.setInterval(() => { if (!document.hidden) send({ type: 'TICK' }) }, 140)
-+    const timer = window.setInterval(() => { if (!document.hidden && !isPageSuspended()) send({ type: 'TICK' }) }, 140)
+-    const timer = window.setInterval(() => { if (!document.hidden) send({ type: 'TICK' }) }, PRESENTATION_TIMING.domainTickMilliseconds)
++    const timer = window.setInterval(() => { if (!document.hidden && !isPageSuspended()) send({ type: 'TICK' }) }, PRESENTATION_TIMING.domainTickMilliseconds)
 ```
 
 Preserved `GameScreen` API and JSX checklist. Confirm the finalized file still contains every item after edits 1 to 3:
@@ -931,7 +931,7 @@ Insert after `- run: pnpm run build` in `.github/workflows/pages.yml`:
 ## Invariants
 
 - Domain state remains authoritative. Page lifecycle and service worker code never mutates game state, RNG state, or progress directly.
-- Logical ticks run only when the page is visible and the lifecycle is not suspended. The 140 ms interval remains the timer source. Suspension never schedules catch-up ticks.
+- Logical ticks run only when the page is visible and the lifecycle is not suspended. The 100 ms interval remains the timer source. Suspension never schedules catch-up ticks.
 - `suspendActivePresentation()` runs before page hide completes. `resumeActivePresentation()` runs before logical ticks can resume.
 - `getAudioManager().pause()` runs on suspension and `getAudioManager().resume()` runs on resume. Both calls are idempotent and safe before audio unlock.
 - Service worker installation never calls `skipWaiting()` automatically. Activation requires a `SKIP_WAITING` message sent after explicit user action and outside an active attempt.
@@ -1007,7 +1007,7 @@ Manual scenarios with `pnpm preview` after `pnpm build`:
 - `public/sw.js` is deployed at `/candy-match-puzzle/sw.js` with scope `/candy-match-puzzle/`, uses `CACHE_VERSION` for cache names, precaches the shell, applies navigation, asset, and other GET strategies, provides offline fallback, and deletes stale versioned caches on activation.
 - The service worker never activates automatically. The update prompt appears for a waiting worker. Explicit acceptance posts `SKIP_WAITING`. First installation does not reload. `controllerchange` reloads at most once.
 - No update activation or reload occurs while `GameScreen` is mounted. Queued updates and queued controller reloads apply only after `GameScreen` unmounts.
-- Switching tabs hides logical time: `GameScreen` preserves its 140 ms interval and hidden guard plus lifecycle suspension guard. No extra ticks run on resume.
+- Switching tabs hides logical time: `GameScreen` preserves its 100 ms interval and hidden guard plus lifecycle suspension guard. No extra ticks run on resume.
 - `src/lifecycle/page-lifecycle.ts` calls `suspendActivePresentation()` and `getAudioManager().pause()` on hidden or pagehide. It calls `resumeActivePresentation()` and `getAudioManager().resume()` on visible or pageshow before clearing suspension.
 - Resume reconciles presentation and does not lose terminal presentation. Package 03 gates the victory overlay and final status text on `terminalPresented` for the current generation and status. Package 04 score, stars, and `AttemptResult` reporting, package 06 booster controls and receipts, and package 07 audio, mute, and artwork remain intact after the lifecycle edit.
 - `src/GameScreen.tsx` contains only the package 08 import, mount/unmount `useEffect`, and `!isPageSuspended()` tick term in addition to the finalized package 03, 04, 06, and 07 implementation. No package 03, 04, 06, or 07 prop, effect, handler, import, or JSX line is removed or reordered.

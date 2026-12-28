@@ -272,10 +272,13 @@ export class PresentationDriver {
         // swap completion; converted activations still wait for beam + conversion timing below.
         causalDelay = Math.max(causalDelay, this.updateBaseDelay)
       } else {
-        const conversionDelay = this.updateHasBombConversion
-          ? this.timing.bombConversionSeconds + Math.max(0, damageOrder) * this.timing.convertedActivationStaggerSeconds
+        // Converted candies are already visible as their new special at swap completion.
+        // Reference frames show their beams following the lightning peak, with no separate
+        // conversion pause before the first converted activation.
+        const activationStagger = this.updateHasBombConversion
+          ? Math.max(0, damageOrder) * this.timing.convertedActivationStaggerSeconds
           : 0
-        causalDelay = Math.max(causalDelay, this.updateBaseDelay + beamDelay + conversionDelay)
+        causalDelay = Math.max(causalDelay, this.updateBaseDelay + beamDelay + activationStagger)
       }
     }
     if (event.kind !== 'creation') {

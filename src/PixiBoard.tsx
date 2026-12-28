@@ -114,16 +114,19 @@ export function PixiBoard(props: Props) {
       const { container } = sprite.art
       gsap.killTweensOf(container.scale)
       resetTransform(sprite.art)
-      const base = special ? 0.4 : 0.5
-      const peak = special ? 1.24 : 1.12
+      const base = special ? 0.48 : 0.55
+      const peak = special ? 1.18 : 1.1
+      const rise = special ? 0.07 : 0.08
+      const dip = special ? 0.05 : 0.045
+      const settle = special ? 0.085 : 0.075
       container.scale.set(base, base)
       const timeline = gsap.timeline({
         onUpdate: scheduleRender,
         onComplete: () => { sprite.spawn = undefined; resetTransform(sprite.art); scheduleRender() },
       })
-      timeline.to(container.scale, { x: peak, y: peak, duration: 0.13, ease: 'back.out(2.2)' }, 0)
-      timeline.to(container.scale, { x: 0.95, y: 0.95, duration: 0.075, ease: 'sine.inOut' }, 0.13)
-      timeline.to(container.scale, { x: 1, y: 1, duration: 0.115, ease: 'back.out(1.8)' }, 0.205)
+      timeline.to(container.scale, { x: peak, y: peak, duration: rise, ease: 'back.out(2.2)' }, 0)
+      timeline.to(container.scale, { x: 0.96, y: 0.96, duration: dip, ease: 'sine.inOut' }, rise)
+      timeline.to(container.scale, { x: 1, y: 1, duration: settle, ease: 'back.out(1.8)' }, rise + dip)
       sprite.spawn = timeline
     }
     const revealCreatedSpecial = (sprite: SpriteEntry): void => {
@@ -345,8 +348,9 @@ export function PixiBoard(props: Props) {
       }
       entry.timeline.to(container.scale, { x: peak, y: peak, duration: windup, ease: 'back.out(2)' }, 0)
       entry.timeline.to(container.scale, { x: 0.04, y: 0.04, duration: collapse, ease: 'power1.in' }, windup)
+      entry.timeline.to(container, { alpha: 0, duration: collapse * 0.6, ease: 'power1.in' }, windup + collapse * 0.4)
       entry.timeline.to(container, { rotation: spin, duration: windup + collapse, ease: 'power1.in' }, 0)
-      entry.timeline.call(() => spawnCrushDebris(origin.x, origin.y, color, impact, occupantId), undefined, windup + collapse * 0.35)
+      entry.timeline.call(() => spawnCrushDebris(origin.x, origin.y, color, impact, occupantId), undefined, windup + collapse * 0.3)
       crushEntries.add(entry)
     }
     const crushOccupant = (occupantId: number, delay = 0, impact = 1): void => {

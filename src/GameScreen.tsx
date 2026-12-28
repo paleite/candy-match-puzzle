@@ -22,6 +22,7 @@ import type { Level } from './levels/schema'
 import { isPageSuspended, setAttemptActive } from './lifecycle/page-lifecycle'
 import { gameMachine } from './machine/game-machine'
 import { PixiBoard } from './PixiBoard'
+import { PRESENTATION_TIMING } from './presentation/timing'
 import { ConfirmDialog } from './ui/ConfirmDialog'
 import { GameHud } from './ui/GameHud'
 import { JellyButton } from './ui/JellyButton'
@@ -154,7 +155,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
 
   useEffect(() => {
     if (!busy || game.status !== 'playing') return
-    const timer = window.setInterval(() => { if (!document.hidden && !isPageSuspended()) send({ type: 'TICK' }) }, 140)
+    const timer = window.setInterval(() => { if (!document.hidden && !isPageSuspended()) send({ type: 'TICK' }) }, PRESENTATION_TIMING.domainTickMilliseconds)
     return () => window.clearInterval(timer)
   }, [busy, game.status, send, generation])
 

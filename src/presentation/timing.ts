@@ -9,12 +9,17 @@
  * blasts clear three rows and three columns once. The current/reverted classic
  * behavior runs the two orientations sequentially; the 2023 test ran them
  * simultaneously and was later reverted after player feedback.
- * 60 fps reference creation frames (B-47Lh8ylvs) show the special appearing
- * ~0.17-0.20 s after swap motion with its burst overlapping the match clear;
- * chained bursts recur roughly every 0.17-0.30 s, so explicit causal delays
- * must not be stacked with the generic cascade stagger.
+  * 60 fps reference creation frames (B-47Lh8ylvs) show the special appearing
+  * ~0.17-0.20 s after swap motion with its burst overlapping the match clear;
+  * chained bursts recur roughly every 0.17-0.30 s, so explicit causal delays
+  * must not be stacked with the generic cascade stagger. Frame comparison also
+  * shows cleared candies vanish in roughly 0.1 s while refill falls into the
+  * burst, converted Color Bomb combinations activate shortly after the beam
+  * rather than after a separate conversion pause, and Fish travel takes about
+  * half a second.
  */
 export type PresentationTiming = Readonly<{
+  domainTickMilliseconds: number
   moveSeconds: number
   swapSeconds: number
   invalidSwapNudgeSeconds: number
@@ -46,30 +51,31 @@ export type PresentationTiming = Readonly<{
 }>
 
 export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
-  moveSeconds: 0.16,
-  swapSeconds: 0.18,
-  invalidSwapNudgeSeconds: 0.09,
-  invalidSwapReturnSeconds: 0.2,
-  cascadeStaggerSeconds: 0.26,
-  cascadeMaxDelaySeconds: 1.6,
-  damageSeconds: 0.55,
-  crushWindupSeconds: 0.1,
-  crushCollapseSeconds: 0.24,
-  crushDebrisSeconds: 0.34,
-  specialCreationSeconds: 0.42,
-  bombCreationSeconds: 0.62,
-  stripeAnticipationSeconds: 0.1,
-  stripeTravelSeconds: 0.48,
-  wrappedFirstBlastSeconds: 0.3,
-  wrappedInterBlastAnticipationSeconds: 0.34,
-  wrappedSecondBlastSeconds: 0.38,
+  domainTickMilliseconds: 100,
+  moveSeconds: 0.12,
+  swapSeconds: 0.15,
+  invalidSwapNudgeSeconds: 0.08,
+  invalidSwapReturnSeconds: 0.18,
+  cascadeStaggerSeconds: 0.2,
+  cascadeMaxDelaySeconds: 1.2,
+  damageSeconds: 0.38,
+  crushWindupSeconds: 0.04,
+  crushCollapseSeconds: 0.09,
+  crushDebrisSeconds: 0.42,
+  specialCreationSeconds: 0.34,
+  bombCreationSeconds: 0.5,
+  stripeAnticipationSeconds: 0.04,
+  stripeTravelSeconds: 0.34,
+  wrappedFirstBlastSeconds: 0.26,
+  wrappedInterBlastAnticipationSeconds: 0.3,
+  wrappedSecondBlastSeconds: 0.32,
   wrappedStripeMergeSeconds: 0.5,
   wrappedStripePhaseStaggerSeconds: 0.42,
-  bombAnticipationSeconds: 0.06,
-  bombBeamSeconds: 0.34,
-  bombConversionSeconds: 0.28,
+  bombAnticipationSeconds: 0.02,
+  bombBeamSeconds: 0.18,
+  bombConversionSeconds: 0.14,
   convertedActivationStaggerSeconds: 0.16,
-  fishTravelSeconds: 0.62,
+  fishTravelSeconds: 0.5,
   blockerDamageSeconds: 0.28,
   objectiveCollectionSeconds: 0.32,
   reshuffleSeconds: 0.42,
