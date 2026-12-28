@@ -14,10 +14,13 @@
   * chained bursts recur roughly every 0.17-0.30 s, so explicit causal delays
   * must not be stacked with the generic cascade stagger. Frame comparison also
   * shows cleared candies vanish in roughly 0.1 s while refill falls into the
-  * burst, converted Color Bomb combinations activate shortly after the beam
-  * rather than after a separate conversion pause, and Fish travel takes about
-  * half a second.
- */
+  * burst, and Fish travel takes about half a second.
+  * Flash Tick data (`Ticks.TicksPerSecond = 30`; `ItemFactory` Color Bomb +
+  * line/column removal ticks start at 27 and advance by 8) motivates readable
+  * stage holds: ~0.9 s before converted targets begin activating and ~0.27 s
+  * between subsequent converted activations, rather than overlapping every
+  * stage into one fast burst.
+  */
 export type PresentationTiming = Readonly<{
   domainTickMilliseconds: number
   moveSeconds: number
@@ -41,7 +44,9 @@ export type PresentationTiming = Readonly<{
   wrappedStripePhaseStaggerSeconds: number
   bombAnticipationSeconds: number
   bombBeamSeconds: number
+  bombConversionHoldSeconds: number
   bombConversionSeconds: number
+  bombActivationHoldSeconds: number
   convertedActivationStaggerSeconds: number
   fishTravelSeconds: number
   blockerDamageSeconds: number
@@ -71,10 +76,12 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   wrappedSecondBlastSeconds: 0.32,
   wrappedStripeMergeSeconds: 0.5,
   wrappedStripePhaseStaggerSeconds: 0.42,
-  bombAnticipationSeconds: 0.02,
-  bombBeamSeconds: 0.18,
-  bombConversionSeconds: 0.14,
-  convertedActivationStaggerSeconds: 0.16,
+  bombAnticipationSeconds: 0.06,
+  bombBeamSeconds: 0.26,
+  bombConversionHoldSeconds: 0.28,
+  bombConversionSeconds: 0.22,
+  bombActivationHoldSeconds: 0.2,
+  convertedActivationStaggerSeconds: 0.27,
   fishTravelSeconds: 0.5,
   blockerDamageSeconds: 0.28,
   objectiveCollectionSeconds: 0.32,

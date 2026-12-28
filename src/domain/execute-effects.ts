@@ -85,7 +85,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
         pending.push({
           fish: true,
           excluded: new Set(effect.cells),
-          source: convertedByBomb ? effectSource : { special, anchor: index },
+          source: effectSource ?? { special, anchor: index },
           occupantId: occupant.id,
           origin: index,
           color: occupant.color,

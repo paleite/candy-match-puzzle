@@ -59,8 +59,11 @@ export class PresentationDriver {
   private pendingFishImpacts = new Map<number, number>()
   private wrappedSecondReadyAt = new Map<number, number>()
   private updateHasBombConversion = false
+  private updateConversionBombAnchor: number | null = null
   private updateConversionAnchors: number[] = []
   private updateBaseDelay = 0
+  private visualCursorAt = 0
+  private updateVisualEnd = 0
   private updateSpecialDelays = new Map<number, number>()
   private comboPhaseDelays: Map<string, number> | null = null
   private creationReadyAt = new Map<number, number>()
@@ -136,13 +139,23 @@ export class PresentationDriver {
     if (events.length !== this.log.nextSequence) throw new Error('Presentation log length does not match nextSequence')
     const start = this.consumedSequence + 1
     const incoming = events.slice(start)
-    this.updateHasBombConversion = incoming.some(event => event.kind === 'conversion')
+    const conversionEvent = incoming.find(event => event.kind === 'conversion' && event.cause?.special === 'bomb')
+    const conversionSource = conversionEvent?.kind === 'conversion' ? conversionEvent.cause : undefined
+    this.updateHasBombConversion = conversionSource !== undefined
+    this.updateConversionBombAnchor = conversionSource?.anchor ?? null
     this.updateConversionAnchors = this.updateHasBombConversion
       ? incoming.flatMap(event => event.kind === 'conversion' ? [event.anchor] : [])
       : []
-    this.updateBaseDelay = incoming.some(event => event.kind === 'swap' && event.accepted) ? this.timing.swapSeconds : 0
-    this.updateSpecialDelays.clear()
     const now = this.now()
+    const acceptedSwap = incoming.some(event => event.kind === 'swap' && event.accepted)
+    // Domain ticks continue while earlier effects are still playing. Queue a later
+    // presentation update behind the previous visual timeline so refill cascades do
+    // not crash into a delayed Color Bomb conversion/activation stage.
+    this.updateBaseDelay = acceptedSwap
+      ? this.timing.swapSeconds
+      : Math.max(0, this.visualCursorAt - now)
+    this.updateVisualEnd = this.updateBaseDelay
+    this.updateSpecialDelays.clear()
     for (const [occupantId, readyAt] of this.creationReadyAt) if (readyAt <= now) this.creationReadyAt.delete(occupantId)
     for (let index = start; index < events.length; index++) {
       const event = events[index]
@@ -150,7 +163,9 @@ export class PresentationDriver {
       this.consumedSequence = event.sequence
       if (!this.reducedMotion) this.present(event)
     }
+    if (incoming.length > 0) this.visualCursorAt = Math.max(this.visualCursorAt, now + this.updateVisualEnd)
     this.updateHasBombConversion = false
+    this.updateConversionBombAnchor = null
     this.updateConversionAnchors = []
     this.updateBaseDelay = 0
     this.updateSpecialDelays.clear()
@@ -199,10 +214,10 @@ export class PresentationDriver {
     } else if (event.kind === 'special' && event.special === 'wrapped' && event.phase === 'second') {
       const readyAt = this.wrappedSecondReadyAt.get(event.occupantId)
       if (readyAt !== undefined) {
-        causalDelay = Math.max(this.timing.wrappedInterBlastAnticipationSeconds, readyAt - this.now())
+        causalDelay = Math.max(causalDelay, this.timing.wrappedInterBlastAnticipationSeconds, readyAt - this.now())
         this.wrappedSecondReadyAt.delete(event.occupantId)
       } else {
-        causalDelay = this.timing.wrappedInterBlastAnticipationSeconds
+        causalDelay = Math.max(causalDelay, this.timing.wrappedInterBlastAnticipationSeconds)
       }
       this.pendingWrappedDelay = {
         occupantId: event.occupantId,
@@ -241,6 +256,12 @@ export class PresentationDriver {
         causalDelay = Math.max(causalDelay, activationDelay + this.timing.wrappedFirstBlastSeconds * 0.4)
       }
     }
+    if (event.kind === 'special' && cause && this.updateSpecialDelays.has(cause.anchor)) {
+      const activationDelay = this.updateSpecialDelays.get(cause.anchor) ?? 0
+      if (cause.special === 'wrapped') {
+        causalDelay = Math.max(causalDelay, activationDelay + this.timing.wrappedFirstBlastSeconds * 0.4)
+      }
+    }
     const comboCause = cause?.special === 'horizontal' || cause?.special === 'vertical'
       ? { orientation: cause.special, anchor: cause.anchor }
       : null
@@ -254,11 +275,21 @@ export class PresentationDriver {
       causalDelay = Math.max(causalDelay, phaseDelay)
     }
     if (event.kind !== 'creation' && cause && (cause.special === 'horizontal' || cause.special === 'vertical') && event.kind === 'special') {
-      const target = event.special === 'fish' ? event.target ?? event.anchor : event.anchor
-      causalDelay = Math.max(causalDelay, stripeImpactSeconds(cause.anchor, target, cause.special, size, this.timing))
+      // A stripe hits the special at its own cell. For a Fish this is the fish cell
+      // where the beam landed, not the later fish target.
+      const sourceDelay = this.updateSpecialDelays.get(cause.anchor) ?? 0
+      causalDelay = Math.max(causalDelay, sourceDelay + stripeImpactSeconds(cause.anchor, event.anchor, cause.special, size, this.timing))
+    }
+    const isConversionBomb = this.updateHasBombConversion && event.kind === 'special' && event.special === 'bomb' && event.anchor === this.updateConversionBombAnchor
+    if (event.kind !== 'creation' && isConversionBomb) {
+      // Hold the freshly repainted target stripes before the bomb beam/conversion stage starts.
+      causalDelay = Math.max(causalDelay, this.updateBaseDelay + this.timing.bombConversionHoldSeconds)
     }
     if (event.kind !== 'creation' && cause?.special === 'bomb') {
       const beamDelay = this.timing.bombAnticipationSeconds + this.timing.bombBeamSeconds
+      const sourceBombIsConversion = this.updateHasBombConversion && cause.anchor === this.updateConversionBombAnchor
+      const conversionHold = sourceBombIsConversion ? this.timing.bombConversionHoldSeconds : 0
+      const sourceDelay = this.updateSpecialDelays.get(cause.anchor) ?? this.updateBaseDelay + conversionHold
       const order = this.updateConversionAnchors.indexOf(event.kind === 'special' ? event.anchor : event.kind === 'conversion' ? event.anchor : -1)
       const damageOrder = event.kind === 'damage'
         ? event.cells.reduce((best, cell) => {
@@ -267,24 +298,27 @@ export class PresentationDriver {
         }, -1)
         : order
       if (event.kind === 'conversion') {
-        // Reference Color Bomb + Striped frames show target-color candies already transformed into
-        // striped sprites at 18.700 s, before the 18.733 s lightning burst. Start all conversions at
-        // swap completion; converted activations still wait for beam + conversion timing below.
-        causalDelay = Math.max(causalDelay, this.updateBaseDelay)
+        // Resident target sprites are repainted at presentation time; the conversion flash/bubble
+        // stage waits until the striped target hold has been visible for a beat.
+        causalDelay = Math.max(causalDelay, sourceDelay)
       } else {
-        // Converted candies are already visible as their new special at swap completion.
-        // Reference frames show their beams following the lightning peak, with no separate
-        // conversion pause before the first converted activation.
-        const activationStagger = this.updateHasBombConversion
-          ? Math.max(0, damageOrder) * this.timing.convertedActivationStaggerSeconds
+        // Flash converted targets begin activating at 27 ticks (0.9 s at 30 fps) and stagger by
+        // 8 ticks (~0.27 s). Keep the beam stage readable before the first converted activation.
+        const conversionOrder = event.kind === 'damage' ? damageOrder : order
+        const activationStagger = sourceBombIsConversion
+          ? Math.max(0, conversionOrder) * this.timing.convertedActivationStaggerSeconds
           : 0
-        causalDelay = Math.max(causalDelay, this.updateBaseDelay + beamDelay + activationStagger)
+        const activationHold = sourceBombIsConversion && conversionOrder >= 0
+          ? this.timing.bombActivationHoldSeconds
+          : 0
+        causalDelay = Math.max(causalDelay, sourceDelay + beamDelay + activationHold + activationStagger)
       }
     }
     if (event.kind !== 'creation') {
       const remainingCreation = this.creationRemaining(event)
       if (remainingCreation > 0) causalDelay = Math.max(causalDelay, remainingCreation)
     }
+    this.updateVisualEnd = Math.max(this.updateVisualEnd, causalDelay + this.eventTailSeconds(event))
     if (event.kind === 'special') this.updateSpecialDelays.set(event.anchor, causalDelay)
     if (event.kind === 'special' && event.special === 'fish' && event.target !== undefined) {
       this.pendingFishImpacts.set(event.target, causalDelay + this.timing.fishTravelSeconds)
@@ -367,6 +401,29 @@ export class PresentationDriver {
     }
   }
 
+  private eventTailSeconds(event: PresentationEffectEvent): number {
+    const timing = this.timing
+    if (event.kind === 'damage') {
+      const stripeTravel = event.cause?.special === 'horizontal' || event.cause?.special === 'vertical'
+        ? timing.stripeTravelSeconds
+        : 0
+      return stripeTravel + timing.crushWindupSeconds + timing.crushCollapseSeconds
+    }
+    if (event.kind === 'conversion') return timing.bombConversionSeconds * 1.3
+    if (event.kind === 'creation') {
+      return event.special === 'bomb' ? timing.bombCreationSeconds : timing.specialCreationSeconds
+    }
+    if (event.kind === 'combo') {
+      return timing.wrappedStripeMergeSeconds + timing.wrappedStripePhaseStaggerSeconds + timing.stripeTravelSeconds
+    }
+    if (event.special === 'bomb') return timing.bombAnticipationSeconds + timing.bombBeamSeconds + 0.12
+    if (event.special === 'fish') return timing.fishTravelSeconds
+    if (event.special === 'wrapped') {
+      return event.phase === 'first' ? timing.wrappedFirstBlastSeconds : timing.wrappedSecondBlastSeconds
+    }
+    return timing.stripeAnticipationSeconds + timing.stripeTravelSeconds
+  }
+
   private maybePresentTerminal(): void {
     const snapshot = this.snapshot
     if (!snapshot || snapshot.game.status === 'playing') return
@@ -397,6 +454,8 @@ export class PresentationDriver {
     this.effects.clear()
     this.pendingWrappedDelay = null
     this.creationReadyAt.clear()
+    this.visualCursorAt = 0
+    this.updateVisualEnd = 0
   }
 
   private setReducedMotion(reduced: boolean): void {

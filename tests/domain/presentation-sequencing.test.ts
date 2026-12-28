@@ -136,11 +136,13 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     const driver = new PresentationDriver(host)
     driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
     const beamDelay = PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds
-    expect(delays[0]).toBe(0)
-    expect(delays[1]).toBe(0)
-    expect(delays[2]).toBe(0)
-    expect(delays[3]).toBeCloseTo(beamDelay)
-    expect(delays[4]).toBeCloseTo(beamDelay + PRESENTATION_TIMING.convertedActivationStaggerSeconds)
+    const hold = PRESENTATION_TIMING.bombConversionHoldSeconds
+    const activation = hold + beamDelay + PRESENTATION_TIMING.bombActivationHoldSeconds
+    expect(delays[0]).toBeCloseTo(hold)
+    expect(delays[1]).toBeCloseTo(hold)
+    expect(delays[2]).toBeCloseTo(hold)
+    expect(delays[3]).toBeCloseTo(activation)
+    expect(delays[4]).toBeCloseTo(activation + PRESENTATION_TIMING.convertedActivationStaggerSeconds)
     driver.dispose()
   })
 
@@ -168,11 +170,13 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     const driver = new PresentationDriver(host)
     driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
     const beamDelay = PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds
+    const hold = PRESENTATION_TIMING.bombConversionHoldSeconds
+    const activation = hold + beamDelay + PRESENTATION_TIMING.bombActivationHoldSeconds
     expect(shown).toEqual([
-      0,
-      0,
-      beamDelay,
-      beamDelay,
+      hold,
+      hold,
+      activation,
+      activation,
     ])
     driver.dispose()
   })
@@ -251,8 +255,10 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
       },
       terminalPresented: () => undefined,
     }
-    const driver = new PresentationDriver(host)
+    let now = 0
+    const driver = new PresentationDriver(host, PRESENTATION_TIMING, () => now)
     driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    now = 1
 
     const second: PresentationPayload = {
       kind: 'special',
@@ -500,9 +506,10 @@ describe('[reference-conformance] Fish combination presentation order', () => {
     const accepted = acceptCommand(fixture.resolution, { first, second })
     const shown = captureDelays(accepted)
     const conversionAnchors: number[] = []
+    const hold = PRESENTATION_TIMING.bombConversionHoldSeconds
     for (const entry of shown) {
       if (entry.event.kind === 'conversion') {
-        expect(entry.delay).toBe(0)
+        expect(entry.delay).toBeCloseTo(hold)
         conversionAnchors.push(entry.event.anchor)
       }
     }
@@ -511,7 +518,7 @@ describe('[reference-conformance] Fish combination presentation order', () => {
       ? [{ entry, anchor: entry.event.anchor, target: entry.event.target, cause: entry.event.cause }]
       : [])
     expect(fishEntries).toHaveLength(6)
-    const beamBase = PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds
+    const beamBase = hold + PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds + PRESENTATION_TIMING.bombActivationHoldSeconds
     for (const fish of fishEntries) {
       const order = conversionAnchors.indexOf(fish.anchor)
       expect(order).toBeGreaterThanOrEqual(0)
