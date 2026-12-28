@@ -7,19 +7,20 @@ import {
   type BoosterRejection,
   emptyBoosterInventory,
   spendBooster,
-  submitBooster,
 } from '../domain/boosters'
 import { createGame, type Game } from '../domain/core'
-import { inFlightIds, isSelectableOccupant } from '../domain/eligibility'
-import { gameplayRules } from '../domain/gameplay-rules'
-import type { OccupantReference, SwapCommand } from '../domain/interaction'
-import { advanceResolution, createResolution, enqueueCommand, type Resolution } from '../domain/resolution'
+import { isSelectableOccupant } from '../domain/eligibility'
+import { type OccupantReference, type SwapCommand } from '../domain/interaction'
+import { resolveBoosterTurn, resolveSwapTurn,type TurnRecording } from '../domain/recording'
 import type { Level } from '../levels/schema'
 
 export type GameMachineInput = Readonly<{ level: Level; boosters?: BoosterInventory; game?: Game }>
 type BoosterReceipt = Readonly<{ sequence: number; booster: BoosterId }>
 type Context = {
-  resolution: Resolution
+  game: Game
+  recording: TurnRecording | null
+  presenting: boolean
+  turn: number
   selected: OccupantReference | null
   generation: number
   boosters: BoosterInventory
@@ -31,20 +32,21 @@ type Event =
   | { type: 'PRESS'; reference: OccupantReference }
   | { type: 'USE_BOOSTER'; command: BoosterCommand }
   | { type: 'SYNC_BOOSTERS'; boosters: BoosterInventory }
-  | { type: 'TICK' }
+  | { type: 'PRESENTATION_COMPLETE'; attempt: number; turn: number }
   | { type: 'RESTART'; seed: number; game?: Game }
 
-function submit(resolution: Resolution, command: SwapCommand): Resolution {
-  return advanceResolution(enqueueCommand(resolution, command), resolution.queue.tick, gameplayRules)
-}
+const idle = new Set<number>()
 
-function selectable(resolution: Resolution, reference: OccupantReference): boolean {
-  return resolution.game.status === 'playing' && isSelectableOccupant(resolution.game, reference.index, reference.id, inFlightIds(resolution.moving, resolution.settling))
+function selectable(game: Game, reference: OccupantReference): boolean {
+  return game.status === 'playing' && isSelectableOccupant(game, reference.index, reference.id, idle)
 }
 
 export const gameMachine = setup({ types: { context: {} as Context, events: {} as Event, input: {} as GameMachineInput } }).createMachine({
   context: ({ input }) => ({
-    resolution: createResolution(input.game ?? createGame(Date.now(), input.level)),
+    game: input.game ?? createGame(Date.now(), input.level),
+    recording: null,
+    presenting: false,
+    turn: 0,
     selected: null,
     generation: 0,
     boosters: input.boosters ?? emptyBoosterInventory,
@@ -54,44 +56,60 @@ export const gameMachine = setup({ types: { context: {} as Context, events: {} a
   on: {
     RESTART: {
       actions: assign(({ context, event }) => ({
-        resolution: createResolution(event.game ?? createGame(event.seed, context.resolution.game.level)),
+        game: event.game ?? createGame(event.seed, context.game.level),
+        recording: null,
+        presenting: false,
+        turn: 0,
         selected: null,
         generation: context.generation + 1,
         boosterError: null,
       })),
     },
-    TICK: {
-      actions: assign(({ context }) => {
-        const resolution = advanceResolution(context.resolution, context.resolution.queue.tick + 1, gameplayRules)
-        const selected = context.selected && selectable(resolution, context.selected) ? context.selected : null
-        return { resolution, selected }
-      }),
-    },
     SWAP: {
-      actions: assign(({ context, event }) => ({
-        resolution: submit(context.resolution, event.command),
-        selected: null,
-        boosterError: null,
-      })),
+      actions: assign(({ context, event }) => {
+        if (context.presenting || context.game.status !== 'playing') return {}
+        const resolved = resolveSwapTurn(context.game, event.command)
+        return {
+          game: resolved.game,
+          recording: resolved.recording,
+          presenting: true,
+          turn: context.turn + 1,
+          selected: null,
+          boosterError: null,
+        }
+      }),
     },
     PRESS: {
       actions: assign(({ context, event }) => {
-        const { resolution, selected } = context
+        if (context.presenting) return {}
+        const { game, selected } = context
         const reference = event.reference
-        const occupant = resolution.game.board[reference.index]
-        if (!selectable(resolution, reference) || !occupant) return {}
-        const active = selected && selectable(resolution, selected) ? selected : null
+        const occupant = game.board[reference.index]
+        if (!selectable(game, reference) || !occupant) return {}
+        const active = selected && selectable(game, selected) ? selected : null
         if (!active) return { selected: reference }
         if (active.id === reference.id) return { selected: null }
-        return { resolution: submit(resolution, { first: active, second: reference }), selected: null, boosterError: null }
+        const resolved = resolveSwapTurn(game, { first: active, second: reference })
+        return {
+          game: resolved.game,
+          recording: resolved.recording,
+          presenting: true,
+          turn: context.turn + 1,
+          selected: null,
+          boosterError: null,
+        }
       }),
     },
     USE_BOOSTER: {
       actions: assign(({ context, event }) => {
-        const submission = submitBooster(context.resolution, event.command, context.boosters, gameplayRules)
-        if (!submission.accepted) return { boosterError: submission.reason }
+        if (context.presenting) return { boosterError: 'busy' as const }
+        const result = resolveBoosterTurn(context.game, event.command, context.boosters)
+        if (!result.accepted) return { boosterError: result.reason }
         return {
-          resolution: submission.resolution,
+          game: result.game,
+          recording: result.recording,
+          presenting: true,
+          turn: context.turn + 1,
           selected: null,
           boosters: spendBooster(context.boosters, event.command.booster),
           boosterError: null,
@@ -103,6 +121,12 @@ export const gameMachine = setup({ types: { context: {} as Context, events: {} a
             },
           ],
         }
+      }),
+    },
+    PRESENTATION_COMPLETE: {
+      actions: assign(({ context, event }) => {
+        if (!context.presenting || event.attempt !== context.generation || event.turn !== context.turn) return {}
+        return { presenting: false, recording: null }
       }),
     },
     SYNC_BOOSTERS: {

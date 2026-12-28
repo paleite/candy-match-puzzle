@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 960 720" role="img" aria-labelledby="title desc">
   <title id="title">Implemented architecture — source-based schematic</title>
-  <desc id="desc">Schematic of committed source ownership and control flow, not measured behavior and not a parity claim. PixiBoard candidate selection and GameScreen send PRESS, SWAP, USE_BOOSTER, TICK and RESTART to the XState gameMachine. The machine drives the authoritative domain resolver: gameplayRules and advanceResolution covering direct and adjacent damage, match waves, scoring, boosters and bounded shuffle. Resolution appends sequenced events to a cumulative PresentationLog carried in the XState snapshot. PresentationDriver consumes events in sequence order, owns per-occupant GSAP handles, supports cancel, reconcile, suspend and resume, and signals terminal presentation. PixiBoard hosts retained sprites and art with the typed asset manifest, preloader and audio manager. GameScreen renders HUD, objectives, stars and boosters, and gates the terminal overlay on terminal presentation. Overworld and campaign progress persist versioned v2 progress in localStorage with v1 migration. Page lifecycle and PWA update controls call driver and audio suspend and resume and gate service worker updates on attempt activity.</desc>
+  <desc id="desc">Schematic of committed source ownership and control flow, not measured behavior and not a parity claim. PixiBoard pointer input and GameScreen send PRESS, SWAP, USE_BOOSTER, SYNC_BOOSTERS, PRESENTATION_COMPLETE and RESTART to the XState gameMachine. The machine drives the authoritative domain resolver and resolves each turn synchronously, then builds an immutable TurnRecording containing sequenced events and projected states. A pure PresentationPlan planner derives timed operations, dependencies and audio cues. PresentationPlayer schedules operations with a GSAP clock, generation guards and pause/resume. The passive PixiSceneRenderer applies operations to the real Pixi scene, while PixiBoard hosts the stage and forwards input, hints and sounds. GameScreen renders HUD, objectives, stars and boosters, builds the plan and gates the terminal overlay on presenting state. Overworld and campaign progress persist versioned v2 progress in localStorage with v1 migration. Page lifecycle pauses/resumes active playback and audio and PWA update controls gate service worker updates on attempt activity.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0 L10 5 L0 10 z" fill="#475569"/>
@@ -38,14 +38,14 @@
   <text x="34" y="127" class="body">PixiBoard.referenceAt(index) reads</text>
   <text x="34" y="143" class="body">authoritative game.board + moving</text>
   <text x="34" y="159" class="body">GameScreen sends PRESS / SWAP /</text>
-  <text x="34" y="175" class="body">USE_BOOSTER into the machine</text>
+  <text x="34" y="175" class="body">USE_BOOSTER / PRESENTATION_COMPLETE</text>
 
   <rect class="boxState" x="350" y="88" width="260" height="100" rx="8"/>
   <text x="364" y="108" class="head">XState gameMachine</text>
   <text x="364" y="127" class="body">src/machine/game-machine.ts</text>
-  <text x="364" y="143" class="body">selectable(), PRESS, SWAP, TICK,</text>
-  <text x="364" y="159" class="body">RESTART, USE_BOOSTER</text>
-  <text x="364" y="175" class="body">resolution, selection, generation</text>
+  <text x="364" y="143" class="body">selectable(), PRESS, SWAP, RESTART,</text>
+  <text x="364" y="159" class="body">USE_BOOSTER; synchronous turn resolution</text>
+  <text x="364" y="175" class="body">presenting lock, attempt/turn, no TICK</text>
 
   <rect class="boxState" x="680" y="88" width="260" height="100" rx="8"/>
   <text x="694" y="108" class="head">Authoritative domain resolver</text>
@@ -61,38 +61,38 @@
 
   <!-- Row 2: log, driver, pixi host -->
   <rect class="boxPres" x="680" y="232" width="260" height="106" rx="8"/>
-  <text x="694" y="254" class="head">Cumulative PresentationLog</text>
-  <text x="694" y="274" class="body">src/domain/presentation.ts</text>
-  <text x="694" y="291" class="body">appendPresentation assigns</text>
-  <text x="694" y="308" class="body">{ sequence, tick } to each payload</text>
-  <text x="694" y="325" class="body">stored in Resolution + XState snapshot</text>
+  <text x="694" y="254" class="head">TurnRecording + PresentationPlan</text>
+  <text x="694" y="274" class="body">recording.ts → pure plan.ts</text>
+  <text x="694" y="291" class="body">immutable events + initial/final state</text>
+  <text x="694" y="308" class="body">one operation per event + dependencies</text>
+  <text x="694" y="325" class="body">explicit milestones + audio cues</text>
 
   <rect class="boxPres" x="350" y="232" width="260" height="106" rx="8"/>
-  <text x="364" y="254" class="head">PresentationDriver</text>
-  <text x="364" y="274" class="body">src/presentation/driver.ts</text>
-  <text x="364" y="291" class="body">consumes events in sequence order</text>
-  <text x="364" y="308" class="body">owns per-occupant GSAP handles</text>
-  <text x="364" y="325" class="body">cancel, reconcile, terminal signal</text>
+  <text x="364" y="254" class="head">PresentationPlayer</text>
+  <text x="364" y="274" class="body">src/presentation/player.ts</text>
+  <text x="364" y="291" class="body">absolute operation schedule on GSAP clock</text>
+  <text x="364" y="308" class="body">generation guards · pause/resume/cancel</text>
+  <text x="364" y="325" class="body">final state once · onComplete(generation)</text>
 
   <rect class="boxPres" x="20" y="232" width="260" height="106" rx="8"/>
-  <text x="34" y="254" class="head">PixiBoard art and audio host</text>
-  <text x="34" y="274" class="body">PixiBoard.tsx + pixi-art.ts</text>
-  <text x="34" y="291" class="body">OccupantArt, BoardBackdrop, CellLayerArt</text>
-  <text x="34" y="308" class="body">art-loader preloads typed manifest</text>
-  <text x="34" y="325" class="body">AudioManager + sound-events.ts</text>
+  <text x="34" y="254" class="head">Passive Pixi host + renderer</text>
+  <text x="34" y="274" class="body">PixiBoard.tsx + pixi-renderer.ts</text>
+  <text x="34" y="291" class="body">PixiSceneRenderer applies plan operations</text>
+  <text x="34" y="308" class="body">real sprites / layers / effects / inspect</text>
+  <text x="34" y="325" class="body">prop hints · sound forwarding · mountPixiStage</text>
 
   <path class="edge" d="M810 188 V226"/>
-  <text x="818" y="212" class="small">emitPresentation</text>
+  <text x="818" y="212" class="small">recording + plan</text>
   <path class="edge" d="M680 285 H614"/>
-  <text x="648" y="274" class="small" text-anchor="middle">update</text>
+  <text x="648" y="274" class="small" text-anchor="middle">plan</text>
   <path class="edge" d="M350 285 H284"/>
-  <text x="318" y="274" class="small" text-anchor="middle">host</text>
+  <text x="318" y="274" class="small" text-anchor="middle">operations</text>
 
   <!-- Row 3: screen/campaign and progress storage -->
   <rect class="boxUi" x="20" y="378" width="590" height="100" rx="8"/>
   <text x="34" y="400" class="head">GameScreen and campaign progress</text>
-  <text x="34" y="420" class="body">GameScreen.tsx: HUD, objectives, stars, boosters; terminal overlay gate</text>
-  <text x="34" y="437" class="body">100 ms domain ticks while busy (paused hidden/suspended); sound mapping</text>
+  <text x="34" y="420" class="body">GameScreen.tsx: HUD, objectives, stars, boosters; memoized pure plan</text>
+  <text x="34" y="437" class="body">terminal overlay gated by !presenting; no TICK timer; reduced-motion timing</text>
   <text x="34" y="454" class="body">Overworld.tsx: unlocks, replay; onWin and onBoosterUsed commit progress</text>
   <text x="34" y="471" class="body">campaign/progress.ts: recordAttempt, consumeBooster, load/save (v2)</text>
 
@@ -104,7 +104,7 @@
   <text x="694" y="471" class="body">failed save keeps in-memory state</text>
 
   <path class="edge" d="M150 338 V372"/>
-  <text x="158" y="358" class="small">terminalPresented / snapshot</text>
+  <text x="158" y="358" class="small">plan / attempt / turn / onComplete</text>
   <path class="edge" d="M610 428 H674"/>
   <text x="646" y="418" class="small" text-anchor="middle">save/load</text>
 
@@ -123,11 +123,11 @@
   <text x="650" y="595" class="body">versioned shell/runtime caches; PWA</text>
   <text x="650" y="612" class="body">metadata + original public/assets</text>
 
-  <text x="36" y="640" class="body">Lifecycle controls call suspendActivePresentation / resumeActivePresentation and AudioManager.pause / resume.</text>
+  <text x="36" y="640" class="body">Lifecycle controls call setActivePlayback({ pause, resume }) and AudioManager.pause / resume.</text>
   <text x="36" y="658" class="body">UpdatePrompt gates service-worker reload on attempt activity; campaign/progress.ts persists progress v2.</text>
 
   <path class="dash" d="M20 600 H8 V285 H16"/>
-  <text x="24" y="518" class="small" fill="#5b21b6">controls PresentationDriver + AudioManager</text>
+  <text x="24" y="518" class="small" fill="#5b21b6">controls PresentationPlayer playback + AudioManager</text>
 
   <text x="480" y="702" class="small" text-anchor="middle">Implemented schematic based on committed source paths and symbols, not measured behavior. Parity evidence remains provisional.</text>
 </svg>

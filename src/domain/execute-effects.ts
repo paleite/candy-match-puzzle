@@ -3,6 +3,7 @@ import { applyDamage, type CellLayerSnapshot } from './damage'
 import { areaCells, type DamageEffect } from './effects'
 import { canActivateDestructionEffect } from './eligibility'
 import type { MatchWave } from './match-wave'
+import { hudPresentation, type LayerPresentationEvent, type PresentationPayload, type RemovePresentationEvent } from './presentation'
 import { nextRandom } from './random'
 import { awardScore, finalizeAttempt, scoreDamage, scorePoints } from './scoring'
 import { bombTargetColor, fishCandidates, specialCells } from './special-effects'
@@ -25,7 +26,7 @@ export type Effect =
 export function executeEffects(initial: Game, initialEffects: readonly Effect[], initialWave: MatchWave) {
   let game = initial
   const wave = initialWave
-  const presentation: DamagePresentationEvent[] = []
+  const presentation: PresentationPayload[] = []
   const pending = [...initialEffects]
   const activated = new Set(wave.activatedIds)
   const removedIds = new Set<number>()
@@ -40,7 +41,11 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
     return created
   }
   for (let cursor = 0; cursor < pending.length; cursor++) {
-    if (cursor >= 4096) return { game: finalizeAttempt(game, 'failed'), removedIds, chocolateRemoved, temporaryWrapped, presentation, wave: { ...wave, activatedIds: activated } }
+    if (cursor >= 4096) {
+      const failed = finalizeAttempt(game, 'failed')
+      presentation.push(hudPresentation(failed))
+      return { game: failed, removedIds, chocolateRemoved, temporaryWrapped, presentation, wave: { ...wave, activatedIds: activated } }
+    }
     const queued = pending[cursor]!
     const parentSource = queued.source
     let effect: DamageEffect & { suppressActivation?: ReadonlySet<number> }
@@ -105,8 +110,9 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
       }
     }
     const damageEffect: DamageEffect = effect.adjacent?.length ? { cells: effect.cells, adjacent: effect.adjacent } : { cells: effect.cells }
-    const result = applyDamage(game, [damageEffect])
-    const scored = scoreDamage(game, result.game, result.removedIds)
+    const beforeDamage = game
+    const result = applyDamage(beforeDamage, [damageEffect])
+    const scored = scoreDamage(beforeDamage, result.game, result.removedIds)
     game = scored
     presentation.push({
       kind: 'damage',
@@ -115,6 +121,23 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
       ...(result.layers.length ? { layers: result.layers } : {}),
       ...(effectSource ? { cause: effectSource } : {}),
     })
+    const removalCells = new Map<number, number>()
+    for (const [cell, occupant] of beforeDamage.board.entries()) {
+      if (occupant && result.removedIds.has(occupant.id)) removalCells.set(occupant.id, cell)
+    }
+    for (const occupantId of [...result.removedIds].sort((first, second) => (removalCells.get(first) ?? 0) - (removalCells.get(second) ?? 0))) {
+      const cell = removalCells.get(occupantId)
+      if (cell === undefined) continue
+      const remove: RemovePresentationEvent = { kind: 'remove', occupantId, cell, ...(effectSource ? { cause: effectSource } : {}) }
+      presentation.push(remove)
+    }
+    for (const layer of result.layers) {
+      const before = { jelly: beforeDamage.jelly[layer.index] ?? 0, frosting: beforeDamage.frosting[layer.index] ?? 0, chocolate: beforeDamage.chocolate[layer.index] ?? false, overlay: beforeDamage.overlay[layer.index] ?? 0 }
+      if (before.jelly === layer.jelly && before.frosting === layer.frosting && before.chocolate === layer.chocolate && before.overlay === layer.overlay) continue
+      const payload: LayerPresentationEvent = { kind: 'layer', index: layer.index, jelly: layer.jelly, frosting: layer.frosting, chocolate: layer.chocolate, overlay: layer.overlay }
+      presentation.push(payload)
+    }
+    presentation.push(hudPresentation(game))
     for (const id of result.removedIds) removedIds.add(id)
     chocolateRemoved ||= result.chocolateRemoved
   }

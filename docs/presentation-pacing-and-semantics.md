@@ -1,141 +1,142 @@
 # Presentation pacing, visual semantics and causal ownership
 
-Status: implemented in source after the audited `53e8994` revision; visual capture and validation results are recorded at the end of this document. Authoritative gameplay outcomes, booster spending and XState ownership are unchanged by presentation timing.
+Status: implemented in `feat/presentation-architecture`. Authoritative gameplay outcomes, booster spending and XState attempt ownership do not depend on presentation animation or wall-clock timing. The earlier `PresentationDriver`, snapshot reconciliation queue, pending-appearance maps and per-cell/per-column hold tokens were removed.
 
-## Source-backed root causes (audited revision `53e8994`)
+## Why the pipeline changed
 
-1. **Conversion appearance was a renderer side effect.** `PixiBoard.showEffect()` repainted a converted sprite immediately while the conversion effect received a separate delay. `reconcile()` also synced all sprites from the latest authoritative board, so an appearance milestone could not be delayed without an explicit pending appearance state. Color Bomb conversion was also painted at swap start although the Flash swap handler runs after swap movement completes.
-2. **Timing was distributed and globally serialized.** `PresentationDriver` used a single `visualCursorAt` barrier: later presentation updates waited for every earlier effect, while an accepted swap bypassed the accumulated delay. This blocked unrelated operations and still let cascades overtake delayed effects that were not represented by the barrier.
-3. **Color Bomb tick origin was misread as swap start.** Flash `ItemFactory` sets the first temporary line/column removal tick to `15 + 12 = 27` after swap completion, not swap initiation. The project had also added a separate 0.28 s pre-beam hold plus a 0.20 s post-beam hold, making the first activation land 0.8 s after swap completion rather than 0.9 s.
-4. **Identical bubble marks were reused for unrelated states.** The same circular bubble marked swap participation, falling candies and crush windup. Falling bubbles made ordinary gravity look like selection/targeting and overlapped conversion/impact reading.
-5. **Booster presentation was missing.** `submitBooster()` replaced the board for Shuffle without a presentation payload, Hammer emitted only generic damage, and Extra Moves changed the move count with no presentation milestone. Shuffle also used the `booster-free-switch` icon.
-6. **Audio consumed raw log order.** `GameScreen` played every sound as soon as an event appeared in the log, independently of the driver's visual delays.
+The audited `53e8994` presentation layer had these confirmed problems:
 
-## Reference timing evidence
+1. **Conversion appearance was a renderer side effect.** `PixiBoard` repainted converted sprites during snapshot reconciliation, while the conversion effect had a separate delay. Later snapshots could overwrite the delayed appearance.
+2. **Timing was distributed and globally serialized.** A single visual cursor and whole-board update queue prevented unrelated effects and gravity from overlapping, yet later cascades could still overtake delayed effects that were not represented by the cursor.
+3. **Color Bomb timing was anchored incorrectly.** Flash sets the first temporary target removal at `15 + 12 = 27` ticks after swap completion, not swap start. The old project added extra pre/post-beam holds around a separate appearance effect.
+4. **Renderer state mixed ownership.** Bubbles, holds, pending appearances, queued snapshots, input selection and domain queries lived in `PixiBoard`/`PresentationDriver`, so a later snapshot or callback could change visible state outside an explicit milestone.
+5. **Booster and audio milestones were incomplete or consumed in raw log order.** Shuffle and Extra Moves had no structural presentation payloads, and sound playback followed event-arrival order rather than visual onset.
 
-Source: local Flash decompilation (`Ticks.as`, `Board.as`, `Item.as`, `ItemFactory.as`, `Fx_Mix_ColorLine.as`, `ItemView.as`, `GameView.as`).
+## Current architecture
 
-| Flash fact | Source evidence | Consequence |
-|---|---|---|
-| 30 ticks/s | `Ticks.TicksPerSecond = 30` | 1 tick ≈ 33.3 ms |
-| Swap movement is 8 ticks | `Board._doSwap()` calls `beginMovement(..., 8)` | Swap completion is the origin for combination handling |
-| Color Bomb + line/column handled after swap completes | `Board.updateSwapCheck()` calls `ItemFactory.categorizeAndHandleSwap()` when `SwapInfo.isBusy()` is false | Converted temporary striped targets are installed at swap completion |
-| First temporary target removal at 27 ticks | `ItemFactory.as`: `_loc14_ = 15 + 12`; `setRemovalTicks(_loc14_)`; subsequent targets `_loc14_ += 8` | First converted activation ≈ 0.9 s after swap completion; stagger ≈ 0.267 s |
-| Conversion FX overlapping the beam stage | `Fx_Mix_ColorLine`: black-hole `getWantedFrame(20, 5)`, flashes `getWantedFrame(24, 10, 0)` | Conversion feedback starts around +5/+10 ticks and overlaps the beam, not after it |
-| Temporary stripe overlay fade | `ItemView.updateItemBehind()` subtracts 20 ticks for temporary lines | Target transformation is visible before activation removal |
+Presentation is now a one-way pipeline. Each stage has one owner and only the earlier stages may decide what happens or when.
 
-## Project calibration
+```mermaid
+flowchart LR
+  A["Domain resolution"] -->|"sequenced events + structural deltas"| B["TurnRecording<br/>src/domain/recording.ts"]
+  B -->|"pure buildPresentationPlan(recording, timing)"| C["PresentationPlan<br/>src/presentation/plan.ts"]
+  C -->|"PresentationPlayer.play/replace"| D["PresentationPlayer<br/>GSAP PlaybackClock"]
+  D -->|"operation + state milestones"| E["PixiSceneRenderer<br/>src/presentation/pixi-renderer.ts"]
+  E --> F["Pixi stage / effects / audio cues"]
+  G["XState gameMachine"] -->|"turn resolved synchronously"| B
+  G -->|"PRESENTATION_COMPLETE attempt/turn"| G
+  D -->|"onComplete(generation)"| G
+  H["GameScreen"] -->|"plan + attempt + turn + hint"| I["PixiBoard passive host"]
+  I --> D
+  I --> E
+```
 
-The Flash 27/+8-tick ordering remains the semantic reference for conversion order and propagation, but its wall-clock countdown is not used as the modern visible clock. The project is calibrated against visible reference evidence while retaining readable stage separation:
+### 1. Domain resolution and immutable recording
 
-| Stage | Timing |
-|---|---|
-| Domain tick | 0.10 s nominal while busy |
-| Accepted swap | 0.14 s; rejected nudge 0.08 s, return 0.18 s |
-| Converted target appearance (Color Bomb) | 0.14 s after input (swap completion) |
-| Bomb conversion feedback / beam start | 0.0333 s after bomb start (`beamStartAt`) |
-| First converted activation | 0.4299 s absolute = ~0.29 s after swap completion |
-| Converted activation stagger | 0.2667 s (8 Flash ticks); order is row-major over converted anchors |
-| Stripe propagation | row 0.7 cells/tick and column 0.5 cells/tick at 30 ticks/s, plus 0.04 s anticipation |
-| Wrapped first blast | 0.26 s effect; first impact 0.10 s; inter-blast anticipation 0.30 s; second blast 0.32 s and impact 0.11 s |
-| Wrapped + Stripe | merge 0.45 s; phase stagger 0.60 s |
-| Hammer | anticipation 0.32 s; impact/recovery 0.26 s |
-| Shuffle | 0.42 s explicit identity moves; Extra Moves settle 0.5 s |
-| Creation | special 0.32 s; bomb 0.42 s; effect tails clamped to the activation wait |
-| Hint idle | 5 s |
+- `src/domain/presentation.ts` defines structural payloads (`move`, `remove`, `spawn`, `layer`, `hud`) and sequenced gameplay payloads (`swap`, `damage`, `conversion`, `combo`, `creation`, `special`, `booster`). Every sequenced event has an `id` (`e<sequence>`), `sequence`, `tick` and `causes`.
+- Domain mutation sites emit structural deltas as they happen: `execute-effects.ts`, `match-resolution.ts`, `spawn.ts`, `temporary-wrapped.ts`, `resolution.ts`, `boosters.ts`, `gameplay-rules.ts` and `drain-resolution.ts`. Damage compatibility fields remain, but explicit `remove`/`layer`/`move`/`spawn` events are the canonical reconstruction source.
+- `src/domain/recording.ts` builds an immutable `TurnRecording` containing the initial and final authoritative `Resolution`, projected initial/final `RecordingState`, and linked events. `projectRecordingState(game)` captures visible occupants, appearances, layers and HUD; `linkPresentationCauses(log)` links causal IDs; `resolveSwapTurn` and `resolveBoosterTurn` resolve a complete turn synchronously.
+- `src/machine/game-machine.ts` resolves a swap, press-to-swap or booster submission immediately, stores the resulting `recording`, increments `turn`, sets `presenting` and rejects further input while it is true. It accepts only `PRESENTATION_COMPLETE` with matching `attempt` and `turn`. There is no `TICK` event or gameplay interval.
 
-Conversion appearance and conversion feedback are separate milestones. The former is applied by `PixiBoard` through `pendingAppearances` using the prior displayed art until the appearance deadline; the latter is the effect-layer bubble/star feedback. Flash tick rates still drive stripe propagation distance and impact offsets (`src/presentation/timing.ts`).
+### 2. Pure plan
 
-## Presentation milestones and causal ownership
+- `src/presentation/plan.ts` exports `buildPresentationPlan(recording, timing)` and the `PresentationPlan`/`PlanOperation` types. It has no runtime imports from GSAP, Pixi, DOM, timers, randomness or resolution.
+- There is one operation per recorded event, with ID `op-${event.id}`. Operation kinds are `swap`, `move`, `spawn`, `creation`, `conversion`, `clear`, `layer`, `hud` and `effect`; audio is a separate `cues` schedule.
+- `PlanOperation` carries explicit dependencies `{ operationId, milestone, offset }`, independent start milestones and duration. Operation tracks (occupant/positional/effect lifetimes) enforce exclusive ownership where required.
+- Dependencies are derived from recorded causes and anchored state:
+  - creation/conversion/special/damage/clear operations wait for involved-cell occupants and target readiness;
+  - a wrapped second blast waits for the temporary wrapped settlement, its source occupant and target readiness, preserving the recorded original wrapped anchor in tests;
+  - hammer activate/impact/complete follow the timing profile; bomb conversion feedback, beam and stagger follow the conversion schedule;
+  - shuffle activate/move/complete is planned, and the shuffle barrier waits for all prior presentation operations except booster shuffle phase operations so reshuffle does not overlap clear/gravity work;
+  - HUD waits for the latest prior operation; terminal HUD/status is not applied early;
+  - local gravity depends on the destination clear release and the moving occupant's prior operation. Horizontal/vertical stripes allow early column gravity before distant clear cells finish.
+- `src/presentation/timing.ts` owns every planner tail as a `PresentationTiming` field (`stripeTailSeconds`, `bombTailSeconds`, `fishHitSeconds`, `fishMissSeconds`, `shuffleActivateSeconds`, `shuffleCompleteSeconds`, `extraMovesBaseSeconds`, `extraMovesPerMoveSeconds`, and others). No renderer callback invents missing delay.
 
-`PresentationDriver` owns timing calculations and passes exact `delay`, `appearanceDelay` and per-cell `cellDelays` to the host. Persistent causes are keyed by identity (`special + occupantId`, Fish occupant/target, Wrapped source, combo owner/orientation/anchor, per-bomb schedule) rather than by cell alone:
+### 3. Passive player
 
-- `specialReadyAt`: per-special activation onset for downstream damage/special dependencies.
-- `pendingFishImpactAt`: Fish arrival onset, keyed by Fish and target, used by target damage and cues.
-- `wrappedSecondReadyAt` / `wrappedImpactAt`: second-blast readiness and attributable damage per original Wrapped source.
-- `creationReadyAt`: creation burst completion before activation/damage.
-- `bombSchedules`: one Color Bomb conversion schedule per bomb cause, anchored to swap completion (appearance, feedback, beam, activation base, conversion order).
-- `hammerTarget`: hammer impact/completion clock shared by activation, impact, target damage and completion.
-- `comboPhaseAt`: wrapped + striped and wrapped + wrapped phase starts keyed by combo owner/orientation/anchor.
+- `src/presentation/player.ts` exports `PresentationPlayer`, `PresentationRenderer`, `RendererHandle`, `PlaybackClock` and the default GSAP clock adapter.
+- `play(plan)`/`replace(plan)` schedule operations at absolute plan times, execute each operation once, and guard callbacks with a playback generation. `pause`, `resume`, `cancel` and `dispose` clean up pending schedules/handles. `onComplete(generation)` fires once at plan end after the final state is applied exactly once. Zero-duration plans complete immediately.
+- The player owns playback lifecycle only; it does not import resolution/planning logic, DOM or renderer implementations. `PixiBoard` registers its active player with `page-lifecycle.ts` via `setActivePlayback({ pause, resume })`, so page suspension pauses and resumes the player without a legacy driver registry.
 
-The renderer stages removal, layer and appearance milestones rather than mutating authoritative state. Each delayed removal owns a cell hold and a column hold; old sprites stay visible until their impact, movement and new-sprite reveal pause only for affected columns, and unrelated columns continue. When a later board-changing snapshot arrives while an earlier wave's effects or operations are still active, `PresentationDriver` queues that snapshot/update until the current wave settles so later cascade damage cannot remove or move a sprite before its visual predecessor; same-snapshot unrelated events still start immediately. `reconcile()` cancels stale per-occupant operations. Layer snapshots on damage events stage jelly/frosting/chocolate/overlay at impact while HUD/score remain authoritative.
+### 4. Passive Pixi renderer and React host
+
+- `src/presentation/pixi-renderer.ts` implements `PixiSceneRenderer` and `mountPixiStage(container, host)`. It receives `setState`, `applyState`, `execute`, `cueSound` and exposes `inspect(): SceneSnapshot`.
+- The renderer remains a passive consumer: it only mutates internal occupant/layer/HUD state and actual Pixi containers/sprites/effects when an operation executes or a state milestone is applied. `applyState` cancels active handles and rebuilds the exact final scene once. `inspect()` reads real Pixi containers/sprites, not a shadow model.
+- `PixiBoard` is a passive React host. Pointer input emits occupant references only; `canSelect` checks rendered sprite state. Hints come from pure `findHint(game)` in `src/domain/hint.ts` and are passed as props from `GameScreen`. `PixiBoard` no longer imports `validateCommand`, `isTemporaryWrapped` or resolution code.
+- `GameScreen` constructs `buildPresentationPlan` with `useMemo` only when the machine provides a `recording`. Reduced motion (`prefers-reduced-motion: reduce`) zeroes every timing field, producing a zero-duration plan that still consumes the recording and final-applies the state once. The win/loss overlay and final persistence are gated by `!presenting` and matching `PRESENTATION_COMPLETE`.
 
 ## Visual semantics inventory
 
-| Visual state | Renderer owner | Begins | Ends | Follows occupant? | Overlap rule |
+| Visual state | Owner | Begins | Ends | Follows occupant? | Notes |
 |---|---|---|---|---|---|
-| Selection ring | `CellLayerArt` underlay | Selected occupant present | Selection cleared/invalid | Cell underlay | Under sprite; never a bubble |
+| Selection ring | `CellLayerArt` underlay | Selected occupant present | Selection cleared/invalid | Cell | Under sprite; never a bubble |
 | Hint pulse | `CellLayerArt` underlay | 5 s idle with legal move | Activity / no move | Cell | Under sprites; disabled by reduced motion |
-| Swap participation bubble | `ensureBubble` on the two swap sprites | Swap tween start | Accepted swap tween end or rejected return end | Occupant sprite | Only marking that may use the bubble |
-| Movement | GSAP `animateOccupant` | Reconciliation/refill | Destination reached or canceled | Occupant identity | No bubble; paused while source/destination column has a pending removal, unrelated columns continue |
-| Spawn/upgrade pop | GSAP `spawnPop` | New/upgraded/revealed sprite | ~0.2 s | Occupant sprite | Hidden/reveal delayed for affected columns until their pending removals finish |
+| Swap participation bubble | Swap operation sprite | Swap tween start | Accepted swap end or rejected return end | Occupant sprite | Only marking that uses the bubble |
+| Movement | `move` operation | Destination clear release and occupant prior op | Destination reached or canceled | Occupant identity | No bubble |
+| Spawn/upgrade pop | `spawn`/`creation` operation | New/upgraded sprite start; created sprite hidden until reveal | Plan duration | Occupant sprite | Creation reveal follows effect completion |
 | Color Bomb target marker | `CellLayerArt` target ring + tinted preview | Selected Color Bomb | Selection changes | Cell | Underlay; distinct from bubble |
-| Hammer target marker | Booster `activate` effect ring | Hammer activation accepted | Anticipation ends | Target cell/occupant | Effect layer; hammer descends into it |
-| Conversion appearance | `pendingAppearances` + `OccupantArt.sync` | Driver `appearanceDelay` | Applied; sprite holds converted art until crush | Occupant ID | Delayed snapshot reconciliation keeps prior art until milestone |
-| Conversion feedback | `createBoardEffect` conversion bubble/stars | Driver `conversionFeedbackAt` | `bombConversionSeconds` | Cell (transient) | Overlaps beam stage |
-| Special activation | Effect beam/blast + sprite crush | Driver special onset | Effect duration | Cell (transient) | Downstream causes wait via ready-time maps |
-| Armed wrapped / temporary wrapped | `effect-armed-glow` + wrapped art | Temporary wrapped inserted | Second blast | Occupant identity | Distinct glow, not bubble |
-| Impact | Damage/star/fragment or hammer impact effect | Driver impact onset | Short effect duration | Cell (transient) | Hammer damage shares impact onset |
-| Destruction/crush | `scheduleRemoval`/`triggerRemoval`/`beginCrush` scale windup, collapse, debris | Driver damage onset (+ stripe/fish offset) | Crush entry completes and column hold token releases | Occupant ID stays visible in `sprites` until impact, then detached to `crushSprites` | No bubble; only cells/columns with pending removals are held |
-| Refill | `reconcile` + column-held timelines + `releaseColumn` | Refill snapshot after crush | Moves complete | Occupant identity | Movement/new reveals held per affected column; later board-changing tick snapshots wait for the current wave to settle |
-| Shuffle rearrangement | Booster `move` effect + `animateOccupant(reshuffleSeconds)` | Shuffle accepted | `reshuffleSeconds` | Occupant ID, explicit `{occupantId, from, to}` moves | Preserves identities; no generic move time |
-| Extra Moves feedback | Booster `complete` plus signs/stars | Extra Moves accepted | ~0.5 s | Board center (transient) | Immediate |
+| Hammer target marker | Hammer `activate` effect | Hammer activation accepted | Anticipation ends | Target cell/occupant | Effect layer |
+| Conversion appearance | `conversion`/appearance state update | Recorded conversion milestone | Sprite holds converted art until clear | Occupant ID | Prior appearance remains until the update executes |
+| Conversion feedback | Conversion effect/stars | Bomb feedback milestone | `bombConversionSeconds` | Cell (transient) | Overlaps beam stage |
+| Special activation | Beam/blast effect + clear | Special operation start | Effect/clear duration | Cell (transient) | Downstream operations wait through plan dependencies |
+| Armed wrapped / temporary wrapped | Wrapped art + glow | Temporary wrapped spawn | Second blast | Occupant identity | Distinct glow, not bubble |
+| Destruction/crush | Clear operation + debris effect | Clear operation start | Clear release | Occupant ID stays visible until clear release | No bubble; gravity waits on release |
+| Refill | Dispenser `spawn` + `move` operations | Refill events in plan | Movement completes | Occupant identity | Local gravity uses destination release/occupant dependencies |
+| Shuffle rearrangement | Shuffle `activate`/`move`/`complete` operations | Shuffle accepted | `reshuffleSeconds` | Occupant ID, explicit moves | Preserves identities |
+| Extra Moves feedback | Extra Moves `complete` effect | Extra Moves accepted | `extraMovesBaseSeconds + amount * extraMovesPerMoveSeconds` | Board center | Immediate feedback |
+| HUD score/moves/status | `hud` operation | After latest prior operation | Plan end | N/A | Renderer state applies late; see HUD note |
 
-Reduced motion cancels all transient handles, clears pending appearances and snaps sprites to authoritative cells; events are still consumed. Failed-swap bubbles persist through the full nudge/return. Delayed creation effects clamp their tails to the activation wait so downstream activations do not start over still-visible creation FX.
+Reduced motion uses zero timing rather than bypassing playback: all operations execute at time zero, handles are immediate, and the player still invokes completion once. Failed swap operations still reach their return end and the failure cue is scheduled at that milestone.
+
+## Timing calibration
+
+Reference evidence remains the Flash decompilation (`Ticks.as`, `Board.as`, `Item.as`, `ItemFactory.as`, `Fx_Mix_ColorLine.as`, `ItemView.as`, `GameView.as`) plus the visible recordings. Flash confirms tick ordering and propagation rates; the values below are project calibration, not exact modern parity.
+
+| Stage | Timing |
+|---|---|
+| Domain tick (logical) | 0.10 s nominal; presentation does not drive logical ticks |
+| Accepted swap | 0.14 s; rejected nudge 0.08 s, return 0.18 s |
+| Move | 0.12 s |
+| Converted target appearance / conversion feedback | 0.0333 s hold, feedback delay 0, `bombConversionSeconds` 0.22 s |
+| Bomb beam/activation | beam 0.14 s, activation hold 0.0833 s |
+| First converted activation | ~0.4299 s after swap start (~0.29 s after swap completion) |
+| Converted activation stagger | 0.2667 s (8 Flash ticks), row-major over converted anchors |
+| Stripe propagation | row 0.7 cells/tick, column 0.5 cells/tick at 30 ticks/s, plus 0.04 s anticipation; tail 0.28 s |
+| Wrapped first blast | 0.26 s duration, 0.10 s impact |
+| Wrapped second blast | 0.30 s inter-blast anticipation, 0.32 s duration, 0.11 s impact |
+| Wrapped + Striped | merge 0.45 s, phase stagger 0.60 s |
+| Creation / Color Bomb creation | 0.32 s / 0.42 s |
+| Fish | travel 0.50 s, hit 0.45 s, miss 0.05 s |
+| Hammer | anticipation 0.32 s, recovery/impact 0.26 s |
+| Shuffle | activate 0.22 s, moves 0.42 s, complete 0.24 s |
+| Extra Moves | 0.48 s base + 0.055 s per move |
+| Hint idle | 5 s |
+| Bomb tail / stripe tail | 0.40 s / 0.28 s |
 
 ## Booster presentation contract
 
-`BoosterPresentationEvent` in `src/domain/presentation.ts` is emitted by `submitBooster()`:
+`src/domain/presentation.ts` emits booster payloads from `submitBooster()`; `recording.ts` projects them into turns and `buildPresentationPlan` schedules them. The machine spends inventory synchronously only for an accepted booster and never waits for animation.
 
-- **Hammer:** `hammer:activate` (target acquired/marked), `hammer:impact`, the target `damage`, `hammer:complete`. Driver schedules impact/damage at `hammerAnticipationSeconds` and completion at `hammerRecoverySeconds` after impact. Inventory is spent by `gameMachine` only for an accepted submission; no animation callback touches inventory or outcomes.
-- **Shuffle:** `shuffle:activate`, `shuffle:move` with `moves: { occupantId, from, to }[]`, `shuffle:complete`. The moves are derived from the authoritative before/after boards and preserve occupant identities. The board animates each moved occupant for `reshuffleSeconds`; a swirl/ring effect frames the intentional rearrangement. Shuffle renders an original inline shuffle-arrows icon; `booster-free-switch` is not used for Shuffle.
-- **Extra Moves:** `extraMoves:complete` with `amount`, `movesBefore`, `movesAfter`, rendered as a `+3` plus-sign burst.
+- **Hammer:** `hammer:activate` (target marker), `hammer:impact`, target `damage`, `hammer:complete`. Plan schedules impact/damage after anticipation and completion after recovery. Rejection while presenting returns `busy` without spending inventory.
+- **Shuffle:** `shuffle:activate`, `shuffle:move` with explicit `{ occupantId, from, to }[]`, `shuffle:complete`. Moves preserve occupant identities from the recorded before/after states; the plan uses the shuffle barrier described above.
+- **Extra Moves:** `extraMoves:complete` with `amount`, `movesBefore`, `movesAfter`; feedback scales base plus per-move timing.
 
-## Audio and visual synchronization
+## Audio synchronization
 
-`src/audio/sound-events.ts` is a pure mapping (`swapSound`, `effectSound`). `PresentationDriver` schedules each cue with the same measured delay as its visual milestone through `PresentationHost.cueSound`; `PixiBoard` forwards it to `GameScreen`'s `onPresentationSound`, which calls `audioManager.playEffect` inside a failure-isolated callback. Examples:
+`src/audio/sound-events.ts` remains a pure mapping (`swapSound`, `swapFailureSound`, `effectSound`). `buildPresentationPlan` emits cue records at operation milestones; `PresentationPlayer` calls `renderer.cueSound(sound, eventId)` at the cue time; `PixiBoard` forwards it to `GameScreen`'s failure-isolated audio callback. Swap sound is at swap onset, failure sound at rejected return, conversion/beam sounds at their planned milestones, Fish at hit, wrapped at each phase, hammer at impact and boosters at their activation/complete phases. Audio failure never blocks playback completion or gameplay.
 
-- Swap sound at swap movement onset.
-- Conversion sound at conversion appearance (`appearanceDelay`), while conversion feedback starts later.
-- Color Bomb/beam special sound at beam stage onset.
-- Fish sound at arrival (`fishTravelSeconds` after launch).
-- Wrapped sound at each phase's own onset.
-- Hammer sound at impact.
-- Failed audio never blocks reconciliation, presentation completion or domain resolution.
+## HUD decision and limitations
 
-## Implementation checklist
+- `GameScreen` still renders the authoritative `game` HUD (score, moves, objectives) immediately when a turn resolves, while the board presentation plays over the planned interval. The planner still records `hud` operations and the player applies the final HUD to renderer state at plan end; terminal overlay/status and persistence are gated on `!presenting`. Moving the DOM HUD to presentation-progress state would be a UX refinement; it is not required for correctness and is recorded here as a known decision.
 
-- [x] Add `BoosterPresentationEvent` payloads and emit hammer/shuffle/extra-moves milestones from `submitBooster()`.
-- [x] Add explicit `appearanceDelay` and `cellDelays` to the driver/host effect contract; stage converted appearance through `pendingAppearances` with previous-art fallback and stale-callback guards.
-- [x] Replace `visualCursorAt` global serialization with persistent causal readiness maps keyed by occupant/cause identity.
-- [x] Keep local concurrency: unrelated same-snapshot updates play immediately; board-changing later ticks queue only until the current visual wave settles.
-- [x] Replace global crush blocks with per-cell/per-column holds: delayed old sprites remain visible, only affected columns pause movement/reveal, and unrelated columns continue.
-- [x] Stage damage layer snapshots at impact times and pass exact per-cell stripe delays from the driver.
-- [x] Remove falling and crush-windup bubble marks; retain bubble for swap participation only; failed-swap bubbles persist through return.
-- [x] Schedule audio cues from the driver at visual milestone onsets; map creation/conversion/activation/combination/booster cues distinctly, play failed-swap cue at return end, and resume suspended audio contexts non-throwingly.
-- [x] Gate all effect-layer local phases and creation tails so delayed FX cannot leak before onset; expose wrapped charging/armed and shuffle activate/move/complete phases.
-- [x] Extend deterministic presentation tests for causal dependencies, conversion appearance, sound cues, failed swap, booster events/scheduling and layer snapshots.
-- [x] Update architecture, rule ledger, and presentation contracts.
+## Verification and evidence
 
-## Verification and limitations
+Automated verification on this branch:
 
-Automated (`pnpm test -- --reporter=dot`): 15 files / 205 tests passed (`pnpm typecheck`, `pnpm lint`, `pnpm build` also pass). Coverage includes:
+- `pnpm test -- --reporter=dot`: **16 files / 184 tests passed** (includes rewritten `tests/domain/presentation-sequencing.test.ts`, `booster-presentation.test.ts` and `turn-recording.test.ts`).
+- `pnpm exec vitest run --config acceptance/presentation/vitest.config.ts --reporter=dot`: **8 files / 97 tests passed**. This suite covers recording immutable projection, planner dependencies/cycles/lifetime/track exclusivity, timing profiles, scenarios, player lifecycle, architecture boundaries, negative controls (including wrapped anchor and track overlap) and a real Chromium Pixi browser test.
+- `acceptance/presentation/renderer.acceptance.ts` starts a Vite server, launches headless Chrome (`CHROME_PATH` or installed Chrome), runs `browser-harness.html?auto=1&fast=1` and asserts real Pixi scene finals plus a scaled horizontal-stripe intermediate where early local column gravity moves before the distant clear starts. Latest run: **passed** (~10.4 s); harness results: `horizontal`, `bombStripe`, `wrapped12345`, `fish`, `shuffle`, `horizontal-intermediate` = PASS.
+- Managed Chromium manual check of the running app: opened Level 1, performed a legal vertical swap creating a yellow match/cascade, observed moves `28 → 27`, red objective `40 → 37`, score `0 → 540`, no holes in final board, real Pixi effects/cascade. The same browser harness also verified Color Bomb+Stripe, wrapped phases, Fish and Shuffle real-scene final sprites.
+- `pnpm typecheck`, `pnpm lint` and `pnpm build`: passed after the last source edit on this branch.
 
-- unrelated later updates playing immediately while a delayed Color Bomb stage is pending;
-- a downstream stripe-triggered special in a later update waiting for its original source activation plus propagation distance;
-- converted appearance scheduled at swap completion while conversion feedback starts later;
-- conversion/Fish sound cues matching the visible transformation/impact milestones;
-- explicit hammer, shuffle and extra-moves domain payloads, identity-preserving shuffle moves, hammer/shuffle/extra-moves scheduling;
-- exact stripe cell offsets, layer snapshots on damage, wrapped second phases after movement, paired Fish targets, bomb conversion slots with shared anchors, rejected-swap cues, and terminal gating.
-
-Manual CDP screencast on the debug levels (Chromium, 1200×900, managed headless session):
-
-| Scenario | Observed sequence |
-|---|---|
-| Color Bomb + horizontal Stripe | Swap completes ~0.14 s; converted red stripes appear ~0.18 s with the board still intact; bomb burst/beam ~0.4 s; converted stripes clear row/column cells in sequence with debris and refills; no early survivor displacement or hidden cascade removal from later ticks. Debug board chains several specials, so the full sequence spans ~5 s. |
-| Hammer | Ring marker appears before impact; hammer contact/impact burst follows; target candy is removed and replaced by a refill; booster count decrements once (10 → 9). |
-| Shuffle | Shuffle button shows the crossing-arrows icon; occupants animate through the reshuffle swirl and explicitly settle; booster count decrements once (10 → 9). |
-| Extra Moves | Move counter goes 2 → 5 with HUD delta; green plus signs and sparkles appear over the board; booster count decrements once (10 → 9). |
-| Wrapped (debug board) | Two-phase wrapped combo shows an immediate burst around ~0.5 s, clearing/holes, then later blast/refill activity; the debug board contains several other specials, so chained effects overlap. Controlled-clock tests verify the inter-blast anticipation and matching damage delays. |
-
-`pnpm test -- --reporter=dot` (15 files / 205 tests), `pnpm typecheck`, `pnpm lint` and `pnpm build` were run after the last source edit; no console or page errors were observed in the Chromium debug captures. Timing values remain project calibration: Flash confirms tick ordering and propagation rates, while visible VCB/V60 references calibrate the modern clocks; no modern parity claim is made. The presentation queue keeps later board-changing ticks ordered behind the current wave, so the debug board's long special chain completes in several sequential waves rather than overlapping all logical ticks; this is a deliberate visual-correctness tradeoff. Installed PWA/service-worker caches may require the normal update prompt or a reload to observe a newly deployed build.
+Remaining presentation discrepancies are tracked in [implementation-discrepancies.md](research/implementation-discrepancies.md): PACE-01 and PACE-02 are addressed by the recording/planner/player boundary; PACE-03 (Striped+Striped cross presentation), PACE-04 (failed-swap motion), MECH-01/MECH-02 and SCOPE-01 remain out of scope for this architecture refactor unless separately approved.

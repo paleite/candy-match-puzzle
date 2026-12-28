@@ -1,23 +1,33 @@
 import { getAudioManager } from '../audio/audio-manager'
-import { resumeActivePresentation, suspendActivePresentation } from '../presentation/driver'
+
+export type ActivePlayback = Readonly<{
+  pause: () => void
+  resume: () => void
+}>
 
 let installed = false
 let suspended = false
 let attemptActive = false
+let activePlayback: ActivePlayback | null = null
 const attemptListeners = new Set<(active: boolean) => void>()
 
 function suspend(): void {
   if (suspended) return
   suspended = true
-  suspendActivePresentation()
+  activePlayback?.pause()
   getAudioManager().pause()
 }
 
 function resume(): void {
   if (!suspended) return
   getAudioManager().resume()
-  resumeActivePresentation()
+  activePlayback?.resume()
   suspended = false
+}
+
+export function setActivePlayback(playback: ActivePlayback | null): void {
+  activePlayback = playback
+  if (playback && suspended) playback.pause()
 }
 
 function handleVisibilityChange(): void {

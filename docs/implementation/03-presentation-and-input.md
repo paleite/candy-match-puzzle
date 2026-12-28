@@ -1,5 +1,7 @@
 # Implementation Plan: Presentation ownership, lossless event delivery and independent input
 
+> Historical plan note (2026-12-28): this package originally introduced `PresentationDriver` and active-driver lifecycle hooks. The `feat/presentation-architecture` refactor replaced that layer with `TurnRecording → pure PresentationPlan → PresentationPlayer → passive PixiSceneRenderer` and removed `src/presentation/driver.ts`. Symbols, code blocks and the `presentation-flow.svg` diagram below are the historical Package 03 plan; see [presentation pacing and semantics](../presentation-pacing-and-semantics.md) and [architecture](../architecture.md) for the current implementation.
+
 ## Goal
 
 The attempt produces every presentation event in logical order without gaps while React, XState and animation timing advance independently. Sprite identity stays bound to the domain occupant ID. Per-occupant animation handles cancel and retarget without a global swap barrier. Pointer input is accepted from authoritative domain state rather than animation state. The page lifecycle can suspend and resume the active presentation driver. Reduced motion snaps to authoritative cells and suppresses transient effects. Win and loss overlays wait for pending presentation to settle while input and domain terminal rules do not wait for animation.

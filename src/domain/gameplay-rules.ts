@@ -3,8 +3,9 @@ import { isTemporaryWrapped } from './eligibility'
 import { emptyMatchContext, pendingContextCauses } from './match-context'
 import { resolveMatches } from './match-resolution'
 import { clearWaves } from './match-wave'
+import { hudPresentation, type PresentationPayload } from './presentation'
 import { nextRandom } from './random'
-import type { Resolution, ResolutionRules } from './resolution'
+import { emitPresentation, type Resolution, type ResolutionRules } from './resolution'
 import { finalizeAttempt, objectivesComplete,objectiveState } from './scoring'
 import { hasLegalCommand, shuffleEligible } from './shuffle'
 import { spawnDispensers } from './spawn'
@@ -14,6 +15,7 @@ export { hasLegalCommand }
 
 function completeCommands(state: Resolution): Resolution {
   let game = state.game
+  const presentation: PresentationPayload[] = []
   const pendingCauses = new Set<number>()
   for (const event of state.queue.pending) {
     const payload = event.payload
@@ -33,9 +35,20 @@ function completeCommands(state: Resolution): Resolution {
     if (!candidates.length) continue
     const [value, seed] = nextRandom(game.seed)
     const target = candidates[Math.floor(value * candidates.length)]!
+    const removedOccupant = game.board[target]
     game = { ...game, seed, chocolate: game.chocolate.map((present, index) => present || index === target), board: game.board.map((candy, index) => index === target ? null : candy) }
+    if (removedOccupant) presentation.push({ kind: 'remove', occupantId: removedOccupant.id, cell: target })
+    presentation.push({
+      kind: 'layer',
+      index: target,
+      jelly: game.jelly[target] ?? 0,
+      frosting: game.frosting[target] ?? 0,
+      chocolate: game.chocolate[target] ?? false,
+      overlay: game.overlay[target] ?? 0,
+    })
   }
-  return { ...state, game, chocolateCommands: state.chocolateCommands.map((removed, index) => completed.has(index) ? null : removed), cellCauses: new Map([...state.cellCauses].map(([index, causes]) => [index, causes.filter(cause => !completed.has(cause))])), activeCauses: [] }
+  const next: Resolution = { ...state, game, chocolateCommands: state.chocolateCommands.map((removed, index) => completed.has(index) ? null : removed), cellCauses: new Map([...state.cellCauses].map(([index, causes]) => [index, causes.filter(cause => !completed.has(cause))])), activeCauses: [] }
+  return presentation.length ? emitPresentation(next, ...presentation) : next
 }
 
 function evaluateTerminal(state: Resolution): Resolution {
@@ -43,12 +56,30 @@ function evaluateTerminal(state: Resolution): Resolution {
   const game = state.game
   state = clearWaves({ ...state, chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext() })
   if (game.status !== 'playing') return state
-  if (objectivesComplete(objectiveState(game))) return { ...state, game: finalizeAttempt(game, 'won') }
-  if (game.moves <= 0) return { ...state, game: finalizeAttempt(game, 'lost') }
+  if (objectivesComplete(objectiveState(game))) {
+    const won = finalizeAttempt(game, 'won')
+    return emitPresentation({ ...state, game: won }, hudPresentation(won))
+  }
+  if (game.moves <= 0) {
+    const lost = finalizeAttempt(game, 'lost')
+    return emitPresentation({ ...state, game: lost }, hudPresentation(lost))
+  }
   if (hasLegalCommand(game)) return state
   const shuffled = shuffleEligible(game)
-  if (shuffled.game) return { ...state, game: { ...shuffled.game, shuffles: game.shuffles + 1 } }
-  return { ...state, game: finalizeAttempt({ ...game, seed: shuffled.seed }, 'failed') }
+  if (shuffled.game) {
+    const nextGame = { ...shuffled.game, shuffles: game.shuffles + 1 }
+    const positions = new Map<number, number>()
+    game.board.forEach((occupant, index) => { if (occupant) positions.set(occupant.id, index) })
+    const moves: PresentationPayload[] = []
+    shuffled.game.board.forEach((occupant, index) => {
+      if (!occupant) return
+      const from = positions.get(occupant.id)
+      if (from !== undefined && from !== index) moves.push({ kind: 'move', occupantId: occupant.id, from, to: index, reason: 'shuffle' })
+    })
+    return moves.length ? emitPresentation({ ...state, game: nextGame }, ...moves) : { ...state, game: nextGame }
+  }
+  const failed = finalizeAttempt({ ...game, seed: shuffled.seed }, 'failed')
+  return emitPresentation({ ...state, game: failed }, hudPresentation(failed))
 }
 
 export const gameplayRules: ResolutionRules = {

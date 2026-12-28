@@ -1,4 +1,5 @@
-import { advanceResolution, type Resolution, type ResolutionRules } from './resolution'
+import { hudPresentation } from './presentation'
+import { advanceResolution, emitPresentation, type Resolution, type ResolutionRules } from './resolution'
 import { finalizeAttempt } from './scoring'
 
 /** Headless consumers advance the same logical scheduler as the interactive game. */
@@ -14,5 +15,6 @@ export function drainResolution(initial: Resolution, rules: ResolutionRules, max
     state = advanceResolution(state, nextEvent.tick, rules)
   }
   if (state.game.status !== 'playing') return state
-  return { ...state, game: finalizeAttempt(state.game, 'failed') }
+  const failed = finalizeAttempt(state.game, 'failed')
+  return emitPresentation({ ...state, game: failed }, hudPresentation(failed))
 }
