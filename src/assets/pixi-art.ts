@@ -1,11 +1,12 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js'
 
-import type { Candy, Color } from '../domain/core'
+import type { Color, TemporaryWrapped } from '../domain/core'
 import type { Special } from '../domain/specials'
 import { type ArtState, getArtState } from './art-loader'
 import type { ImageId } from './manifest'
 
 const OCCUPANT_ART_SIZE = 56
+const PENDING_WRAPPED_GLOW_SIZE = 64
 const LICORICE_ART_SIZE = 54
 const palette: Record<Color, number> = { red: 0xe83c53, blue: 0x3297ee, green: 0x45b953, yellow: 0xffd13b, purple: 0xa450d7, orange: 0xff922f }
 const FROSTING_ART: readonly ImageId[] = ['blocker-frosting-1', 'blocker-frosting-2', 'blocker-frosting-3', 'blocker-frosting-4', 'blocker-frosting-5']
@@ -19,7 +20,7 @@ const MARKER_ART: Record<Exclude<BoardMarker, 'none'>, ImageId> = {
   'portal-exit': 'board-portal-exit',
 }
 
-export type CandyAppearance = Pick<Candy, 'color' | 'special' | 'licorice'>
+export type CandyAppearance = Readonly<{ color: Color; special?: Special; licorice?: boolean; temporary?: TemporaryWrapped }>
 
 type CandySpriteLayer = Readonly<{
   id: ImageId
@@ -37,6 +38,10 @@ export function resolveCandyLayers(candy: CandyAppearance): readonly CandySprite
     { id: candyColorArt(candy.color, 'normal'), layer: 'base', size: OCCUPANT_ART_SIZE, alpha: 1 },
     { id: 'blocker-licorice', layer: 'over', size: LICORICE_ART_SIZE, alpha: 1 },
   ]
+  if (candy.temporary?.kind === 'wrapped') return [
+    { id: 'effect-armed-glow', layer: 'back', size: PENDING_WRAPPED_GLOW_SIZE, alpha: 0.95 },
+    { id: candyColorArt(candy.color, 'wrapped'), layer: 'base', size: OCCUPANT_ART_SIZE, alpha: 1 },
+  ]
   if (candy.special === 'bomb') return [{ id: 'candy-color-bomb', layer: 'base', size: OCCUPANT_ART_SIZE, alpha: 1 }]
   return [{ id: candyColorArt(candy.color, candy.special ?? 'normal'), layer: 'base', size: OCCUPANT_ART_SIZE, alpha: 1 }]
 }
@@ -44,13 +49,14 @@ export function resolveCandyLayers(candy: CandyAppearance): readonly CandySprite
 function drawProceduralCandy(graphic: Graphics, candy: CandyAppearance): void {
   graphic.clear().roundRect(-24, -24, 48, 48, 14).fill(candy.licorice ? 0x24202b : palette[candy.color])
   if (candy.licorice) graphic.circle(0, 0, 15).stroke({ color: 0x777777, width: 5 })
+  if (candy.temporary?.kind === 'wrapped') graphic.circle(0, 0, 25).stroke({ color: 0xffdd44, width: 4 })
   if (candy.special === 'horizontal' || candy.special === 'vertical') {
     for (const offset of [-12, 0, 12]) {
       if (candy.special === 'horizontal') graphic.rect(-21, offset - 3, 42, 6).fill(0xffffff)
       else graphic.rect(offset - 3, -21, 6, 42).fill(0xffffff)
     }
   }
-  if (candy.special === 'wrapped') graphic.rect(-5, -24, 10, 48).fill(0xffffff).rect(-24, -5, 48, 10).fill(0xffffff)
+  if (candy.special === 'wrapped' || candy.temporary?.kind === 'wrapped') graphic.rect(-5, -24, 10, 48).fill(0xffffff).rect(-24, -5, 48, 10).fill(0xffffff)
   if (candy.special === 'bomb') graphic.circle(0, 0, 23).fill(0x51311e).circle(-8, -8, 4).fill(0xffdd44).circle(9, 6, 4).fill(0x55ccff)
   if (candy.special === 'fish') graphic.ellipse(0, 0, 17, 10).fill(0xffffff).poly([-13, 0, -23, -10, -23, 10]).fill(0xffffff)
 }
@@ -84,7 +90,7 @@ export class OccupantArt {
   }
 
   sync(candy: CandyAppearance, state: ArtState = getArtState()): void {
-    const appearance = `${candy.color}:${candy.special ?? ''}:${candy.licorice ?? false}`
+    const appearance = `${candy.color}:${candy.special ?? ''}:${candy.licorice ?? false}:${candy.temporary?.kind ?? ''}`
     if (appearance === this.appearance && state === this.artState) return
     this.appearance = appearance
     this.artState = state

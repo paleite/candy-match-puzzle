@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react'
 import { getArtState, preloadArt, subscribeArt } from './assets/art-loader'
 import { BoardBackdrop, type BoardMarker, CellLayerArt, EMPTY_CELL_LAYERS, OccupantArt } from './assets/pixi-art'
 import { createBoardEffect, FISH_TRAVEL_DURATION } from './assets/pixi-effects'
-import { type Game, size } from './domain/core'
+import { type Candy, type Game, size } from './domain/core'
 import { isTemporaryWrapped } from './domain/eligibility'
 import { type OccupantReference, type SwapCommand, validateCommand } from './domain/interaction'
 import type { PresentationEffectEvent, PresentationLog, PresentationSwapEvent } from './domain/presentation'
@@ -28,6 +28,10 @@ type FishImpact = Readonly<{ delay: number; occupantId: number | null }>
 type SpriteEntry = { art: OccupantArt; appearanceKey: string; spawn?: gsap.core.Timeline; held?: boolean; reveal?: gsap.core.Timeline; creationPending?: boolean; bubble?: Graphics; bubbleTween?: gsap.core.Tween; bubbleTimer?: number }
 type QueuedCrush = Readonly<{ sprite: SpriteEntry; container: Container; occupantId: number; impact: number; block: symbol }>
 type Props = Readonly<{ presentation: PresentationLog; attempt: number; game: Game; moving: ReadonlySet<number>; selected: OccupantReference | null; onPress: (reference: OccupantReference) => void; onSwap: (command: SwapCommand) => void; onTerminalPresented: (attempt: number, status: Game['status']) => void }>
+
+function appearanceKey(candy: Pick<Candy, 'color' | 'special' | 'licorice' | 'temporary'>): string {
+  return `${candy.color}:${candy.special ?? ''}:${candy.licorice ?? false}:${isTemporaryWrapped(candy as Candy) ? 'true' : 'false'}`
+}
 
 function findHint(game: Game): readonly [number, number] | null {
   if (game.status !== 'playing' || game.moves <= 0) return null
@@ -597,7 +601,7 @@ export function PixiBoard(props: Props) {
           const { x, y } = center(index)
           const existing = sprites.get(candy.id)
           const conversionPending = pendingConversions.has(candy.id) && existing !== undefined
-          const nextKey = conversionPending ? existing.appearanceKey : `${candy.color}:${candy.special ?? ''}:${candy.licorice ?? false}`
+          const nextKey = conversionPending ? existing.appearanceKey : appearanceKey(candy)
           const creationDelay = pendingCreationDelays.get(candy.id)
           if (creationDelay !== undefined) pendingCreationDelays.delete(candy.id)
           let sprite = existing
@@ -612,10 +616,10 @@ export function PixiBoard(props: Props) {
             if (creationDelay !== undefined) {
               scheduleCreationReveal(sprite, creationDelay)
             } else if (holding) art.container.visible = false
-            else if (!initialLoad && !snapshot.moving.has(candy.id)) spawnPop(sprite, candy.special !== undefined)
+            else if (!initialLoad && !snapshot.moving.has(candy.id)) spawnPop(sprite, candy.special !== undefined || isTemporaryWrapped(candy))
           } else {
             const container = sprite.art.container
-            const upgraded = !conversionPending && !initialLoad && nextKey !== sprite.appearanceKey && candy.special !== undefined && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
+            const upgraded = !conversionPending && !initialLoad && nextKey !== sprite.appearanceKey && (candy.special !== undefined || isTemporaryWrapped(candy)) && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
             if (!conversionPending) {
               sprite.art.sync(candy)
               sprite.appearanceKey = nextKey
@@ -785,7 +789,7 @@ export function PixiBoard(props: Props) {
           if (!sprite) return
           const container = sprite.art.container
           cancelSpawn(sprite)
-          sprite.appearanceKey = `${conversion.color}:${conversion.special}:false:false`
+          sprite.appearanceKey = appearanceKey({ color: conversion.color, special: conversion.special })
           sprite.art.sync({ color: conversion.color, special: conversion.special })
           if (sprite.held || !container.parent) return
           resetTransform(sprite.art)
