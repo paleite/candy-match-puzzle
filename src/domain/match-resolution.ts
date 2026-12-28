@@ -79,11 +79,13 @@ function patternChangedByProjection(projected: Board, pattern: MatchGroup, membe
   if (positions.length !== pattern.cells.length) return true
   for (const [offset, cell] of pattern.cells.entries()) if (positions[offset] !== cell) return true
   const projectedGroups = groups(projected, 8)
-  const matching = projectedGroups.filter(group => positions.some(position => group.cells.includes(position)))
+  // Flash matcher output can contain overlapping groups that share cells. Only
+  // the group covering this formation's exact member positions can confirm it.
+  const matching = projectedGroups.filter(group =>
+    group.cells.length === positions.length && positions.every(position => group.cells.includes(position)),
+  )
   if (matching.length !== 1) return true
   const projectedGroup = matching[0]!
-  if (projectedGroup.cells.length !== positions.length) return true
-  if (!positions.every(position => projectedGroup.cells.includes(position))) return true
   return projectedGroup.special !== pattern.special || projectedGroup.pattern !== pattern.pattern
 }
 

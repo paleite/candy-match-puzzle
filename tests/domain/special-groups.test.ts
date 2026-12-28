@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { resolveMatches } from '../../src/domain/match-resolution'
 import { groups } from '../../src/domain/specials'
 import { createFixture } from './fixtures'
 
@@ -147,5 +148,20 @@ describe('[reference-conformance] Flash match classification and cell consumptio
     const found = groups(fixture.game.board, 8)
     expect(found).toHaveLength(2)
     expect(found.map(group => group.special)).toEqual([undefined, undefined])
+  })
+
+  it('resolves overlapping Flash match groups immediately without movers', () => {
+    const fixture = createFixture({
+      layout: sparseLayout({
+        '1,1': 'B', '2,1': 'B',
+        '3,0': 'B', '3,1': 'B', '3,2': 'B', '3,3': 'B', '3,4': 'B',
+      }),
+    })
+    expect(groups(fixture.game.board, 8).map(group => group.pattern)).toEqual([5, 3])
+    const resolved = resolveMatches(fixture.resolution)
+    expect(resolved.matchContext.deferred.size).toBe(0)
+    expect(resolved.game.board.filter(occupant => occupant?.special === 'bomb')).toHaveLength(1)
+    expect(resolved.game.board[fixture.index(1, 1)]).toBeNull()
+    expect(resolved.game.board[fixture.index(2, 1)]).toBeNull()
   })
 })
