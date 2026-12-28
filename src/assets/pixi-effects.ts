@@ -193,10 +193,27 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
     const giant = addSprite(`candy-${event.color}-wrapped` as ImageId, x, y, 98, 98, 1)
     if (giant) {
       giant.sprite.scale.set(giant.baseScaleX * 0.25, giant.baseScaleY * 0.25)
-      timeline.to(giant.sprite.scale, { x: giant.baseScaleX * 1.18, y: giant.baseScaleY * 1.18, duration: merge * 0.5, ease: 'back.out(2.2)' }, 0)
-      timeline.to(giant.sprite.scale, { x: giant.baseScaleX * 1.05, y: giant.baseScaleY * 1.05, duration: merge * 0.28, ease: 'sine.inOut' }, merge * 0.5)
+      timeline.to(giant.sprite.scale, { x: giant.baseScaleX * 1.18, y: giant.baseScaleY * 1.18, duration: merge * 0.42, ease: 'back.out(2.2)' }, 0)
+      timeline.to(giant.sprite.scale, { x: giant.baseScaleX * 1.08, y: giant.baseScaleY * 1.24, duration: merge * 0.14, ease: 'sine.inOut' }, merge * 0.42)
+      timeline.to(giant.sprite.scale, { x: giant.baseScaleX * 1.22, y: giant.baseScaleY * 1.05, duration: merge * 0.14, ease: 'sine.inOut' }, merge * 0.56)
+      timeline.to(giant.sprite.scale, { x: giant.baseScaleX * 1.14, y: giant.baseScaleY * 1.12, duration: merge * 0.12, ease: 'sine.inOut' }, merge * 0.7)
       timeline.to(giant.sprite.scale, { x: giant.baseScaleX * 1.5, y: giant.baseScaleY * 1.5, duration: 0.16, ease: 'power2.out' }, merge * 0.82)
       timeline.to(giant.sprite, { alpha: 0, duration: 0.16, ease: 'power1.in' }, merge)
+      timeline.to(giant.sprite, { rotation: 0.09, duration: merge * 0.16, ease: 'sine.inOut' }, merge * 0.12)
+      timeline.to(giant.sprite, { rotation: -0.09, duration: merge * 0.18, ease: 'sine.inOut' }, merge * 0.28)
+      timeline.to(giant.sprite, { rotation: 0.06, duration: merge * 0.18, ease: 'sine.inOut' }, merge * 0.46)
+      timeline.to(giant.sprite, { rotation: -0.05, duration: merge * 0.18, ease: 'sine.inOut' }, merge * 0.64)
+      timeline.to(giant.sprite, { rotation: 0, duration: merge * 0.16, ease: 'sine.inOut' }, merge * 0.8)
+      const stripeOverlay = new Graphics()
+      stripeOverlay.roundRect(-34, -34, 68, 8, 4).fill({ color: 0x8a4a22, alpha: 0.36 })
+      stripeOverlay.roundRect(-42, -10, 84, 8, 4).fill({ color: 0xffffff, alpha: 0.42 })
+      stripeOverlay.roundRect(-34, 14, 68, 8, 4).fill({ color: 0x8a4a22, alpha: 0.36 })
+      stripeOverlay.position.set(x, y)
+      stripeOverlay.alpha = 0
+      container.addChild(stripeOverlay)
+      timeline.to(stripeOverlay, { alpha: 0.9, duration: merge * 0.3, ease: 'power1.out' }, 0)
+      timeline.to(stripeOverlay.scale, { x: 1.24, y: 1.24, duration: merge * 0.5, ease: 'back.out(2)' }, 0)
+      timeline.to(stripeOverlay, { alpha: 0, duration: 0.16, ease: 'power1.in' }, merge)
     } else {
       fallback.circle(x, y, 36).fill({ color: wrappedColor, alpha: 0.75 }).stroke({ color: 0xffffff, width: 5 })
       timeline.to(fallback, { alpha: 0, duration: merge, ease: 'power1.in' }, 0)
@@ -255,7 +272,8 @@ export function createBoardEffect(event: PresentationEffectEvent, geometry: Effe
     const { x, y } = center(event.anchor)
     const isBomb = event.special === 'bomb'
     const duration = isBomb ? timing.bombCreationSeconds : timing.specialCreationSeconds
-    const burst = duration * (isBomb ? 0.36 : 0.34)
+    // Color Bomb creation bursts quickly; Wrapped materializes inside the orb longer.
+    const burst = isBomb ? duration * 0.22 : duration * 0.62
     const tint = isBomb ? 0xffe27a : COLOR_HEX[event.color]
     const bombColors = [0xffffff, 0xffd13b, 0xff922f, 0xe83c53, 0x45b953, 0x3297ee, 0xa450d7]
     if (!textures.has('effect-sparkle')) {

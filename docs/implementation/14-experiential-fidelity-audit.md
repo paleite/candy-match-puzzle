@@ -612,3 +612,43 @@ Re-inspected zoomed consecutive frames from the 60 fps ordinary-match crop (`/pr
 - Our clear chunks are tinted procedural/atlas fragments rather than exact candy halves sliced from the matching sprite art; ordinary matches therefore read as chunks + glints rather than literal split candy sprites.
 - Bubble orbs are procedural Graphics circles (filled translucent center, rim, highlights) rather than the reference's raster orb/burst animation.
 - Exact per-client burst shape, chunk scatter, and combo cascade order vary by recording and board; timings remain calibration against the local clips, not King parity.
+
+## Follow-up pass 13: Movement bubbles, smooth falls, landing bounce, and creation/combo pacing
+
+### Further reference findings
+
+Re-inspected the 60 fps modern references (`/private/tmp/ref-modern2.mp4` around 17.2-19.6 s, 45.5-47.1 s, and 47.3-49.5 s) alongside the classic 60 fps creation/match crops. The remaining visible differences were in movement and feedback, not just burst sprites:
+
+- **Swap:** both swapped candies are wrapped in thin glossy white bubble shells during a fast (~0.1 s) straight-line swap. The candies themselves do not rotate; the bubble shell is the emphasis. The app had a 0.15 s swap with rotation/scale but no bubble shell.
+- **Refill/gravity:** moving candies are enclosed in translucent bubbles while they fall; matched clears use small glints and vanish quickly; newly refilled candies enter from above and fall smoothly into place. Classic references show matched candies ghosted inside bubble highlights before the burst.
+- **Landing:** candies squash/bounce only when they reach their final cell, not after every row of a multi-row fall. The app previously applied a squash at the end of every one-row animation step, and its 0.12 s fall easing overlapped the 0.1 s domain tick.
+- **Creation pacing split:** Color Bomb creation pops quickly after its orb forms (burst ~0.17 s after swap in the 60 fps clip); Wrapped creation holds the materializing orb longer (~0.3 s) before the burst. Both used the same `duration * 0.34-0.36` burst offset.
+- **Wrapped+Striped merge:** the giant wrapped candy wobbles/pulses with stripe bands during the merge before exploding; the app's giant was a static scaled wrapped sprite.
+
+### Changes
+
+- `src/PixiBoard.tsx`:
+  - Added a reusable glossy bubble-shell overlay (white rim, inner cyan rim, specular highlights) with GSAP fade/scale and cleanup.
+  - **Swap:** both swapped candies get bubble shells during a shorter `0.10 s` straight-line swap (rotation removed, subtle 1.03 scale); bubbles fade out at swap completion. Invalid swaps also show the shells during the nudge/return.
+  - **Falling:** moving candies get persistent bubble shells while falling; the shell resets its pop timer on each row so it stays steady through multi-row falls, then pops and triggers a single landing squash/bounce when the candy actually lands (`moveSeconds = 0.10` matching the tick, linear fall ease instead of overlapping eased steps). Held refill falls show bubbles when released.
+  - **Normal match windup:** matched candies get bubble shells during the 0.10 s clear windup and fade/pop with the collapse; special-caused clears (stripes/wrapped/bomb/fish) skip per-cell windup bubbles to avoid clutter in combo phases.
+  - Normal (cause-less) damage now uses impact scale 1.0 so it is distinguished from special-caused damage.
+- `src/presentation/timing.ts`: `swapSeconds = 0.10`, `moveSeconds = 0.10`, `specialCreationSeconds = 0.40`.
+- `src/assets/pixi-effects.ts`:
+  - Creation burst split: Color Bomb `burst = duration * 0.22`; Wrapped/special `burst = duration * 0.62` with a longer orb hold.
+  - Wrapped+Striped giant: scale squash/stretch pulses, rotation wobble, and a translucent dark/white stripe overlay during the merge before the star/band burst.
+
+### Verification
+
+- Chromium CDP screencast `/tmp/audit-current/motion-normal-sheet.png` and `motion-normal-late.png`: swap bubbles visible on both swapped candies; matched/refill candies show bubble shells; falling candies move smoothly row-to-row, bubbles pop around landing, and no bubble timers stuck; no app errors.
+- Color Bomb creation (`/tmp/audit-current/motion2-bomb-sheet.png`): quick orb -> burst with chunks, refill bubbles, settled under ~0.9 s.
+- Wrapped creation (`/tmp/audit-current/motion2-wrapped-sheet.png`): longer anchor orb/bubble materialization then burst/chunks/refill.
+- Wrapped+Striped (`/tmp/audit-current/motion3-ws-sheet.png`) and Color Bomb+Striped (`/tmp/audit-current/motion3-cb-stripe-sheet.png`): merge wobble/stripe overlay, horizontal then vertical phases, star/beam/chunk bursts; fewer per-cell bubbles in special phases; no page errors.
+- Focused tests and static checks after edits: `pnpm test -- tests/domain/presentation-sequencing.test.ts tests/domain/wrapped-timing.test.ts` 13 files / 165 tests passed; `pnpm typecheck` passed; `pnpm lint` passed.
+- Final full checks after last edit: `pnpm test` 13 files / 165 tests passed; `pnpm typecheck` passed; `pnpm lint` passed; `pnpm build` passed.
+
+### Remaining differences
+
+- Cascade callout text ("Sweet!", "Delicious!", "Sugar Crush!") and per-cell score popups are still absent; the HUD retains its CSS score-delta animation. References show those as UI flourishes outside the board effect layer.
+- Matched clear chunks are tinted atlas fragments, not literal halves sliced from the matched candy sprites.
+- Bubble shells, star flares, beams, and the giant wrapped+striped stripe overlay are procedural Pixi graphics rather than the reference raster animations.

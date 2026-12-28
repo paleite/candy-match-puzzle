@@ -9,7 +9,7 @@
  * blasts clear three rows and three columns once. The current/reverted classic
  * behavior runs the two orientations sequentially; the 2023 test ran them
  * simultaneously and was later reverted after player feedback.
-  * 60 fps reference creation frames (B-47Lh8ylvs) show the special appearing
+ * 60 fps reference creation frames (B-47Lh8ylvs) show the special appearing
   * ~0.17-0.20 s after swap motion with its burst overlapping the match clear;
   * chained bursts recur roughly every 0.17-0.30 s, so explicit causal delays
   * must not be stacked with the generic cascade stagger. Frame comparison also
@@ -52,8 +52,8 @@ export type PresentationTiming = Readonly<{
 
 export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   domainTickMilliseconds: 100,
-  moveSeconds: 0.12,
-  swapSeconds: 0.15,
+  moveSeconds: 0.1,
+  swapSeconds: 0.1,
   invalidSwapNudgeSeconds: 0.08,
   invalidSwapReturnSeconds: 0.18,
   cascadeStaggerSeconds: 0.2,
@@ -62,7 +62,7 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   crushWindupSeconds: 0.1,
   crushCollapseSeconds: 0.08,
   crushDebrisSeconds: 0.48,
-  specialCreationSeconds: 0.34,
+  specialCreationSeconds: 0.4,
   bombCreationSeconds: 0.5,
   stripeAnticipationSeconds: 0.04,
   stripeTravelSeconds: 0.34,
