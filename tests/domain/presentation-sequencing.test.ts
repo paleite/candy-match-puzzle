@@ -380,7 +380,7 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
       { kind: 'creation', anchor, occupantId: createdId, color: 'red', special: 'vertical' },
     ])
     driver.update({ generation: 1, log: first, snapshot: { game, moving: new Set(), selected: null } })
-    const creationDelay = PRESENTATION_TIMING.swapSeconds + PRESENTATION_TIMING.crushWindupSeconds + PRESENTATION_TIMING.crushCollapseSeconds
+    const creationDelay = PRESENTATION_TIMING.swapSeconds
     expect(shown).toHaveLength(1)
     expect(shown[0]?.delay).toBeCloseTo(creationDelay)
 

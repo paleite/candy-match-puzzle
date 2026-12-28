@@ -6,6 +6,10 @@
  * pacing is calibrated from frame observations of the public King Community
  * striped + wrapped comparison video (video id 4ea9s8DbBqs): the old blast
  * spans about 2.4 s and the newer two-phase blast about 3.4 s before popup.
+ * 60 fps reference creation frames (B-47Lh8ylvs) show the special appearing
+ * ~0.17-0.20 s after swap motion with its burst overlapping the match clear;
+ * chained bursts recur roughly every 0.17-0.30 s, so explicit causal delays
+ * must not be stacked with the generic cascade stagger.
  */
 export type PresentationTiming = Readonly<{
   moveSeconds: number

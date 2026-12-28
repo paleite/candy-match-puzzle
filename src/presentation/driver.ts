@@ -177,7 +177,9 @@ export class PresentationDriver {
   private presentEffect(event: PresentationEffectEvent): void {
     let causalDelay = this.updateBaseDelay
     if (event.kind === 'creation') {
-      causalDelay = this.updateBaseDelay + this.timing.crushWindupSeconds + this.timing.crushCollapseSeconds
+      // Reference 60 fps creation frames show the new special appearing just as the swap/match clear starts,
+      // with its creation burst overlapping the clear rather than waiting for the crush to finish.
+      causalDelay = this.updateBaseDelay
       const creationDuration = event.special === 'bomb' ? this.timing.bombCreationSeconds : this.timing.specialCreationSeconds
       this.creationReadyAt.set(event.occupantId, this.now() + causalDelay + creationDuration)
     } else if (event.kind === 'special' && event.special === 'wrapped' && event.phase === 'second') {
@@ -215,12 +217,12 @@ export class PresentationDriver {
         }, -1)
         : order
       if (event.kind === 'conversion') {
-        causalDelay = Math.max(causalDelay, beamDelay + Math.max(0, damageOrder) * this.timing.bombConversionStaggerSeconds)
+        causalDelay = Math.max(causalDelay, this.updateBaseDelay + beamDelay + Math.max(0, damageOrder) * this.timing.bombConversionStaggerSeconds)
       } else {
         const conversionDelay = this.updateHasBombConversion
           ? this.timing.bombConversionSeconds + Math.max(0, damageOrder) * this.timing.convertedActivationStaggerSeconds
           : 0
-        causalDelay = Math.max(causalDelay, beamDelay + conversionDelay)
+        causalDelay = Math.max(causalDelay, this.updateBaseDelay + beamDelay + conversionDelay)
       }
     }
     if (event.kind !== 'creation') {

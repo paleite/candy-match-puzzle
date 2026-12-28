@@ -556,7 +556,9 @@ export function PixiBoard(props: Props) {
         const isCreation = event.kind === 'creation'
         const cascadeDelay = isCreation ? 0 : Math.min(cascadeCursor * cascadeStagger, cascadeMaxDelay)
         if (!isCreation) cascadeCursor++
-        let effectDelay = Math.max(cascadeDelay, causalDelay)
+        // Explicit causal delays already encode combo/conversion order; do not stack the generic
+        // in-update cascade stagger on top of them (it delayed Color Bomb conversions/activations).
+        let effectDelay = causalDelay > 0 ? causalDelay : cascadeDelay
         if (event.kind === 'creation') pendingCreationDelays.set(event.occupantId, effectDelay)
         if (event.kind === 'damage') {
           for (const cell of event.cells) {
