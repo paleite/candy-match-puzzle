@@ -1,6 +1,6 @@
 # Presentation pacing, visual semantics and causal ownership
 
-Status: implemented in source; visual capture and validation results are recorded at the end of this document. Authoritative gameplay outcomes are unchanged by presentation timing.
+Status: implemented in source after the audited `53e8994` revision; visual capture and validation results are recorded at the end of this document. Authoritative gameplay outcomes, booster spending and XState ownership are unchanged by presentation timing.
 
 ## Source-backed root causes (audited revision `53e8994`)
 
@@ -26,44 +26,49 @@ Source: local Flash decompilation (`Ticks.as`, `Board.as`, `Item.as`, `ItemFacto
 
 ## Project calibration
 
-The project keeps its shorter 0.1 s swap and readable stage holds, but aligns the 27-tick removal origin to swap completion and stops stacking overlapping stages.
+The Flash 27/+8-tick ordering remains the semantic reference for conversion order and propagation, but its wall-clock countdown is not used as the modern visible clock. The project is calibrated against visible reference evidence while retaining readable stage separation:
 
 | Stage | Timing |
 |---|---|
-| Swap movement | 0–0.10 s |
-| Converted target appearance (Color Bomb) | 0.10 s after input (swap completion) |
-| Target hold before conversion FX | 0.1667 s after swap completion (~5 Flash ticks) |
-| Bomb anticipation | 0.0667 s (~2 Flash ticks) |
-| Beam stage | 0.44 s |
-| Conversion bubble/star feedback | 0.3334 s after swap completion, duration 0.30 s; overlaps the beam |
-| First converted activation | 1.00 s absolute = 0.90 s after swap completion (~27 Flash ticks) |
-| Converted activation stagger | 0.27 s (~8 Flash ticks) |
+| Domain tick | 0.10 s nominal while busy |
+| Accepted swap | 0.14 s; rejected nudge 0.08 s, return 0.18 s |
+| Converted target appearance (Color Bomb) | 0.14 s after input (swap completion) |
+| Bomb conversion feedback / beam start | 0.0333 s after bomb start (`beamStartAt`) |
+| First converted activation | 0.4299 s absolute = ~0.29 s after swap completion |
+| Converted activation stagger | 0.2667 s (8 Flash ticks); order is row-major over converted anchors |
+| Stripe propagation | row 0.7 cells/tick and column 0.5 cells/tick at 30 ticks/s, plus 0.04 s anticipation |
+| Wrapped first blast | 0.26 s effect; first impact 0.10 s; inter-blast anticipation 0.30 s; second blast 0.32 s and impact 0.11 s |
+| Wrapped + Stripe | merge 0.45 s; phase stagger 0.60 s |
+| Hammer | anticipation 0.32 s; impact/recovery 0.26 s |
+| Shuffle | 0.42 s explicit identity moves; Extra Moves settle 0.5 s |
+| Creation | special 0.32 s; bomb 0.42 s; effect tails clamped to the activation wait |
+| Hint idle | 5 s |
 
-Conversion appearance and conversion feedback are separate milestones. The former is applied by `PixiBoard` through `pendingAppearances`; the latter is the effect-layer bubble/star feedback.
+Conversion appearance and conversion feedback are separate milestones. The former is applied by `PixiBoard` through `pendingAppearances` using the prior displayed art until the appearance deadline; the latter is the effect-layer bubble/star feedback. Flash tick rates still drive stripe propagation distance and impact offsets (`src/presentation/timing.ts`).
 
 ## Presentation milestones and causal ownership
 
-`PresentationDriver` owns all timing calculations. It stores **absolute ready times** for persistent causes instead of a global cursor:
+`PresentationDriver` owns timing calculations and passes exact `delay`, `appearanceDelay` and per-cell `cellDelays` to the host. Persistent causes are keyed by identity (`special + occupantId`, Fish occupant/target, Wrapped source, combo owner/orientation/anchor, per-bomb schedule) rather than by cell alone:
 
 - `specialReadyAt`: per-special activation onset for downstream damage/special dependencies.
-- `pendingFishImpactAt`: Fish arrival onset, used by target damage, wrapped first phases and Fish sound cues.
-- `wrappedSecondReadyAt` and `pendingWrapped`: second-blast readiness and matching damage.
+- `pendingFishImpactAt`: Fish arrival onset, keyed by Fish and target, used by target damage and cues.
+- `wrappedSecondReadyAt` / `wrappedImpactAt`: second-blast readiness and attributable damage per original Wrapped source.
 - `creationReadyAt`: creation burst completion before activation/damage.
-- `bombSchedule`: one Color Bomb conversion schedule anchored to swap completion (appearance, feedback, activation base, conversion order).
+- `bombSchedules`: one Color Bomb conversion schedule per bomb cause, anchored to swap completion (appearance, feedback, beam, activation base, conversion order).
 - `hammerTarget`: hammer impact/completion clock shared by activation, impact, target damage and completion.
-- `comboPhaseAt`: wrapped + striped phase starts keyed by orientation/anchor.
+- `comboPhaseAt`: wrapped + striped and wrapped + wrapped phase starts keyed by combo owner/orientation/anchor.
 
-Later updates do not wait for unrelated operations. A later damage or special event waits only when its own cause is registered. Accepted swaps start immediately; `reconcile()` still cancels stale per-occupant operations.
+The renderer stages removal, layer and appearance milestones rather than mutating authoritative state. Each delayed removal owns a cell hold and a column hold; old sprites stay visible until their impact, movement and new-sprite reveal pause only for affected columns, and unrelated columns continue. When a later board-changing snapshot arrives while an earlier wave's effects or operations are still active, `PresentationDriver` queues that snapshot/update until the current wave settles so later cascade damage cannot remove or move a sprite before its visual predecessor; same-snapshot unrelated events still start immediately. `reconcile()` cancels stale per-occupant operations. Layer snapshots on damage events stage jelly/frosting/chocolate/overlay at impact while HUD/score remain authoritative.
 
 ## Visual semantics inventory
 
 | Visual state | Renderer owner | Begins | Ends | Follows occupant? | Overlap rule |
 |---|---|---|---|---|---|
 | Selection ring | `CellLayerArt` underlay | Selected occupant present | Selection cleared/invalid | Cell underlay | Under sprite; never a bubble |
-| Hint pulse | `CellLayerArt` underlay | 2.5 s idle with legal move | Activity / no move | Cell | Under sprites; disabled by reduced motion |
-| Swap participation bubble | `ensureBubble` on the two swap sprites | Swap tween start | Swap tween end | Occupant sprite | Only marking that may use the bubble |
-| Movement | GSAP `animateOccupant` | Reconciliation/refill | Destination reached or canceled | Occupant identity | No bubble; paused while crush holds refill |
-| Spawn/upgrade pop | GSAP `spawnPop` | New/upgraded/revealed sprite | ~0.2 s | Occupant sprite | Suppressed during crush hold |
+| Hint pulse | `CellLayerArt` underlay | 5 s idle with legal move | Activity / no move | Cell | Under sprites; disabled by reduced motion |
+| Swap participation bubble | `ensureBubble` on the two swap sprites | Swap tween start | Accepted swap tween end or rejected return end | Occupant sprite | Only marking that may use the bubble |
+| Movement | GSAP `animateOccupant` | Reconciliation/refill | Destination reached or canceled | Occupant identity | No bubble; paused while source/destination column has a pending removal, unrelated columns continue |
+| Spawn/upgrade pop | GSAP `spawnPop` | New/upgraded/revealed sprite | ~0.2 s | Occupant sprite | Hidden/reveal delayed for affected columns until their pending removals finish |
 | Color Bomb target marker | `CellLayerArt` target ring + tinted preview | Selected Color Bomb | Selection changes | Cell | Underlay; distinct from bubble |
 | Hammer target marker | Booster `activate` effect ring | Hammer activation accepted | Anticipation ends | Target cell/occupant | Effect layer; hammer descends into it |
 | Conversion appearance | `pendingAppearances` + `OccupantArt.sync` | Driver `appearanceDelay` | Applied; sprite holds converted art until crush | Occupant ID | Delayed snapshot reconciliation keeps prior art until milestone |
@@ -71,12 +76,12 @@ Later updates do not wait for unrelated operations. A later damage or special ev
 | Special activation | Effect beam/blast + sprite crush | Driver special onset | Effect duration | Cell (transient) | Downstream causes wait via ready-time maps |
 | Armed wrapped / temporary wrapped | `effect-armed-glow` + wrapped art | Temporary wrapped inserted | Second blast | Occupant identity | Distinct glow, not bubble |
 | Impact | Damage/star/fragment or hammer impact effect | Driver impact onset | Short effect duration | Cell (transient) | Hammer damage shares impact onset |
-| Destruction/crush | `crushOccupant`/`beginCrush` scale windup, collapse, debris | Driver damage onset (+ stripe/fish offset) | Crush entry completes | Occupant ID detached to `crushSprites` | No bubble; blocks refill reveal until finished |
-| Refill | `reconcile` + paused held timelines + `releaseCrushHold` | Refill snapshot after crush | Moves complete | Occupant identity | Held while any crush block remains |
+| Destruction/crush | `scheduleRemoval`/`triggerRemoval`/`beginCrush` scale windup, collapse, debris | Driver damage onset (+ stripe/fish offset) | Crush entry completes and column hold token releases | Occupant ID stays visible in `sprites` until impact, then detached to `crushSprites` | No bubble; only cells/columns with pending removals are held |
+| Refill | `reconcile` + column-held timelines + `releaseColumn` | Refill snapshot after crush | Moves complete | Occupant identity | Movement/new reveals held per affected column; later board-changing tick snapshots wait for the current wave to settle |
 | Shuffle rearrangement | Booster `move` effect + `animateOccupant(reshuffleSeconds)` | Shuffle accepted | `reshuffleSeconds` | Occupant ID, explicit `{occupantId, from, to}` moves | Preserves identities; no generic move time |
 | Extra Moves feedback | Booster `complete` plus signs/stars | Extra Moves accepted | ~0.5 s | Board center (transient) | Immediate |
 
-Reduced motion cancels all transient handles, clears pending appearances and snaps sprites to authoritative cells; events are still consumed.
+Reduced motion cancels all transient handles, clears pending appearances and snaps sprites to authoritative cells; events are still consumed. Failed-swap bubbles persist through the full nudge/return. Delayed creation effects clamp their tails to the activation wait so downstream activations do not start over still-visible creation FX.
 
 ## Booster presentation contract
 
@@ -101,33 +106,36 @@ Reduced motion cancels all transient handles, clears pending appearances and sna
 ## Implementation checklist
 
 - [x] Add `BoosterPresentationEvent` payloads and emit hammer/shuffle/extra-moves milestones from `submitBooster()`.
-- [x] Add explicit `appearanceDelay` to the driver/host effect contract and stage converted appearance through `pendingAppearances`.
-- [x] Replace `visualCursorAt` global serialization with persistent absolute causal readiness maps.
-- [x] Keep local concurrency: unrelated later updates play immediately.
-- [x] Remove falling and crush-windup bubble marks; retain bubble for swap participation only.
-- [x] Schedule audio cues from the driver at visual milestone onsets.
-- [x] Render booster effects and replace the Shuffle icon with an original shuffle-arrows SVG.
-- [x] Extend deterministic presentation tests for causal dependencies, conversion appearance, sound cues, and booster events/scheduling.
+- [x] Add explicit `appearanceDelay` and `cellDelays` to the driver/host effect contract; stage converted appearance through `pendingAppearances` with previous-art fallback and stale-callback guards.
+- [x] Replace `visualCursorAt` global serialization with persistent causal readiness maps keyed by occupant/cause identity.
+- [x] Keep local concurrency: unrelated same-snapshot updates play immediately; board-changing later ticks queue only until the current visual wave settles.
+- [x] Replace global crush blocks with per-cell/per-column holds: delayed old sprites remain visible, only affected columns pause movement/reveal, and unrelated columns continue.
+- [x] Stage damage layer snapshots at impact times and pass exact per-cell stripe delays from the driver.
+- [x] Remove falling and crush-windup bubble marks; retain bubble for swap participation only; failed-swap bubbles persist through return.
+- [x] Schedule audio cues from the driver at visual milestone onsets; map creation/conversion/activation/combination/booster cues distinctly, play failed-swap cue at return end, and resume suspended audio contexts non-throwingly.
+- [x] Gate all effect-layer local phases and creation tails so delayed FX cannot leak before onset; expose wrapped charging/armed and shuffle activate/move/complete phases.
+- [x] Extend deterministic presentation tests for causal dependencies, conversion appearance, sound cues, failed swap, booster events/scheduling and layer snapshots.
 - [x] Update architecture, rule ledger, and presentation contracts.
 
 ## Verification and limitations
 
-Automated (`pnpm test -- --reporter=dot`): 15 files / 198 tests passed. Added coverage includes:
+Automated (`pnpm test -- --reporter=dot`): 15 files / 205 tests passed (`pnpm typecheck`, `pnpm lint`, `pnpm build` also pass). Coverage includes:
 
 - unrelated later updates playing immediately while a delayed Color Bomb stage is pending;
 - a downstream stripe-triggered special in a later update waiting for its original source activation plus propagation distance;
 - converted appearance scheduled at swap completion while conversion feedback starts later;
 - conversion/Fish sound cues matching the visible transformation/impact milestones;
-- explicit hammer, shuffle and extra-moves domain payloads, identity-preserving shuffle moves, hammer/shuffle/extra-moves scheduling.
+- explicit hammer, shuffle and extra-moves domain payloads, identity-preserving shuffle moves, hammer/shuffle/extra-moves scheduling;
+- exact stripe cell offsets, layer snapshots on damage, wrapped second phases after movement, paired Fish targets, bomb conversion slots with shared anchors, rejected-swap cues, and terminal gating.
 
 Manual CDP screencast on the debug levels (Chromium, 1200×900, managed headless session):
 
 | Scenario | Observed sequence |
 |---|---|
-| Color Bomb + horizontal Stripe | Swap completes and converted red stripes are visible around 125 ms; hold remains clear through ~242 ms; bomb beam starts around 375 ms; conversion bubble/star feedback is visible at ~492 ms while the beam is active; first converted activation/crush appears around 0.9–1.0 s; later converted waves appear at ~1.08 s and ~1.34 s with no falling/crush bubbles. |
-| Hammer | Confirmation dismisses; target cell receives a ring marker and descending hammer through anticipation (~77–194 ms); impact flash and destruction follow; booster count decrements once (10 → 9); target removed and board settles. |
-| Shuffle | Shuffle button shows the new crossing-arrows icon; all eligible occupants move over the reshuffle interval with an expanding board wave and per-cell sparkles; arrangement settles with identities preserved; booster count decrements once (10 → 9). |
-| Extra Moves | Move counter goes 2 → 5 with HUD delta; three green plus signs and sparkles appear over the board; booster count decrements once (10 → 9). |
-| Wrapped (debug board) | Capture shows first blast, armed/refill intermediate frames and later blast activity; this debug board contains several other specials, so chained specials overlap the sequence. The controlled-clock wrapped test verifies the distinct inter-blast anticipation and matching damage delay (0.3 s anticipation; second-blast damage at +0.412 s). |
+| Color Bomb + horizontal Stripe | Swap completes ~0.14 s; converted red stripes appear ~0.18 s with the board still intact; bomb burst/beam ~0.4 s; converted stripes clear row/column cells in sequence with debris and refills; no early survivor displacement or hidden cascade removal from later ticks. Debug board chains several specials, so the full sequence spans ~5 s. |
+| Hammer | Ring marker appears before impact; hammer contact/impact burst follows; target candy is removed and replaced by a refill; booster count decrements once (10 → 9). |
+| Shuffle | Shuffle button shows the crossing-arrows icon; occupants animate through the reshuffle swirl and explicitly settle; booster count decrements once (10 → 9). |
+| Extra Moves | Move counter goes 2 → 5 with HUD delta; green plus signs and sparkles appear over the board; booster count decrements once (10 → 9). |
+| Wrapped (debug board) | Two-phase wrapped combo shows an immediate burst around ~0.5 s, clearing/holes, then later blast/refill activity; the debug board contains several other specials, so chained effects overlap. Controlled-clock tests verify the inter-blast anticipation and matching damage delays. |
 
-`pnpm typecheck`, `pnpm lint` and `pnpm build` were run after the last source edit. Timing values remain project calibration; the Flash source confirms tick ordering, not exact modern-client animation curves. Modern Candy Crush footage was not available as a controlled observation in this pass; no modern parity claim is made. Installed PWA/service-worker caches may require the normal update prompt or a reload to observe a newly deployed build.
+`pnpm test -- --reporter=dot` (15 files / 205 tests), `pnpm typecheck`, `pnpm lint` and `pnpm build` were run after the last source edit; no console or page errors were observed in the Chromium debug captures. Timing values remain project calibration: Flash confirms tick ordering and propagation rates, while visible VCB/V60 references calibrate the modern clocks; no modern parity claim is made. The presentation queue keeps later board-changing ticks ordered behind the current wave, so the debug board's long special chain completes in several sequential waves rather than overlapping all logical ticks; this is a deliberate visual-correctness tradeoff. Installed PWA/service-worker caches may require the normal update prompt or a reload to observe a newly deployed build.

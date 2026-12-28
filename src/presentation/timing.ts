@@ -1,36 +1,15 @@
 /**
- * Central presentation timing in seconds.
- *
- * These are project calibration values, not exact measured Candy Crush
- * timings. Logical resolution never waits for these durations. Wrapped + Striped
- * pacing is calibrated from frame observations of the public King Community
- * striped + wrapped comparison video (video id 4ea9s8DbBqs, 2023 test) plus
- * older/newer clips: the specials merge into a giant candy, then three line
- * blasts clear three rows and three columns once. The current/reverted classic
- * behavior runs the two orientations sequentially; the 2023 test ran them
- * simultaneously and was later reverted after player feedback.
- * 60 fps reference creation frames (B-47Lh8ylvs) show the special appearing
-  * ~0.17-0.20 s after swap motion with its burst overlapping the match clear;
-  * chained bursts recur roughly every 0.17-0.30 s, so explicit causal delays
-  * must not be stacked with the generic cascade stagger. Frame comparison also
-  * shows cleared candies vanish in roughly 0.1 s while refill falls into the
-  * burst, and Fish travel takes about half a second.
-  * Flash Tick data (`Ticks.TicksPerSecond = 30`; `ItemFactory` Color Bomb +
-  * line/column removal ticks start at 27 and advance by 8) motivates readable
-  * stage holds. The 27 ticks are relative to swap completion: Flash swaps run
-  * 8 ticks, then `updateSwapCheck` builds the temporary striped targets, and
-  * `Fx_Mix_ColorLine` begins around +5 ticks with target flashes around
-  * +10..24 ticks. The project keeps a shorter 0.1 s swap but places converted
-  * target appearance at swap completion and the first converted activation
-  * 0.9 s later, with subsequent converted activations ~0.27 s apart. Stages
-  * overlap where Flash overlaps them; holds are not stacked on top.
-  */
+ * Wall-clock presentation pacing, calibrated to visible reference clips.
+ * Flash ordering and stripe propagation rates inform individual milestones;
+ * these values do not imply timing parity or delay logical resolution.
+ */
 export type PresentationTiming = Readonly<{
   domainTickMilliseconds: number
   moveSeconds: number
   swapSeconds: number
   invalidSwapNudgeSeconds: number
   invalidSwapReturnSeconds: number
+  hintIdleSeconds: number
   cascadeStaggerSeconds: number
   cascadeMaxDelaySeconds: number
   damageSeconds: number
@@ -40,15 +19,18 @@ export type PresentationTiming = Readonly<{
   specialCreationSeconds: number
   bombCreationSeconds: number
   stripeAnticipationSeconds: number
-  stripeTravelSeconds: number
+  stripeRowCellSeconds: number
+  stripeColumnCellSeconds: number
   wrappedFirstBlastSeconds: number
+  wrappedFirstBlastImpactSeconds: number
   wrappedInterBlastAnticipationSeconds: number
   wrappedSecondBlastSeconds: number
+  wrappedSecondBlastImpactSeconds: number
   wrappedStripeMergeSeconds: number
   wrappedStripePhaseStaggerSeconds: number
+  bombConversionHoldSeconds: number
   bombAnticipationSeconds: number
   bombBeamSeconds: number
-  bombConversionHoldSeconds: number
   bombConversionFeedbackDelaySeconds: number
   bombConversionSeconds: number
   bombActivationHoldSeconds: number
@@ -56,68 +38,57 @@ export type PresentationTiming = Readonly<{
   hammerAnticipationSeconds: number
   hammerRecoverySeconds: number
   fishTravelSeconds: number
-  blockerDamageSeconds: number
-  objectiveCollectionSeconds: number
   reshuffleSeconds: number
-  completionSeconds: number
 }>
 
 export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   domainTickMilliseconds: 100,
-  moveSeconds: 0.1,
-  swapSeconds: 0.1,
+  moveSeconds: 0.12,
+  swapSeconds: 0.14,
   invalidSwapNudgeSeconds: 0.08,
   invalidSwapReturnSeconds: 0.18,
+  hintIdleSeconds: 5,
   cascadeStaggerSeconds: 0.2,
   cascadeMaxDelaySeconds: 1.2,
-  damageSeconds: 0.38,
-  crushWindupSeconds: 0.1,
-  crushCollapseSeconds: 0.08,
+  damageSeconds: 0.4,
+  crushWindupSeconds: 0.045,
+  crushCollapseSeconds: 0.075,
   crushDebrisSeconds: 0.48,
-  specialCreationSeconds: 0.4,
-  bombCreationSeconds: 0.5,
+  specialCreationSeconds: 0.32,
+  bombCreationSeconds: 0.42,
   stripeAnticipationSeconds: 0.04,
-  stripeTravelSeconds: 0.34,
+  stripeRowCellSeconds: 1 / (30 * 0.7), // Flash: 0.7 cells/tick at 30 ticks/s.
+  stripeColumnCellSeconds: 1 / (30 * 0.5), // Flash: 0.5 cells/tick at 30 ticks/s.
   wrappedFirstBlastSeconds: 0.26,
+  wrappedFirstBlastImpactSeconds: 0.10,
   wrappedInterBlastAnticipationSeconds: 0.3,
   wrappedSecondBlastSeconds: 0.32,
-  wrappedStripeMergeSeconds: 0.5,
-  wrappedStripePhaseStaggerSeconds: 0.42,
-  // Flash tick mapping from swap completion: hold 5 ticks, bolt 2 ticks,
-  // beam stage ~13 ticks, target flashes at +10 ticks, first removal at +27
-  // ticks. Sum after swap completion: 27 ticks = 0.9 s.
-  bombAnticipationSeconds: 0.0667,
-  bombBeamSeconds: 0.44,
-  bombConversionHoldSeconds: 0.1667,
-  bombConversionFeedbackDelaySeconds: 0.1,
-  bombConversionSeconds: 0.3,
-  bombActivationHoldSeconds: 0.2266,
-  convertedActivationStaggerSeconds: 0.27,
-  hammerAnticipationSeconds: 0.26,
-  hammerRecoverySeconds: 0.2,
+  wrappedSecondBlastImpactSeconds: 0.11,
+  wrappedStripeMergeSeconds: 0.45,
+  wrappedStripePhaseStaggerSeconds: 0.6,
+  bombConversionHoldSeconds: 0.0333,
+  bombAnticipationSeconds: 0.0333,
+  bombBeamSeconds: 0.14,
+  bombConversionFeedbackDelaySeconds: 0,
+  bombConversionSeconds: 0.22,
+  bombActivationHoldSeconds: 0.0833,
+  convertedActivationStaggerSeconds: 0.2667,
+  hammerAnticipationSeconds: 0.32,
+  hammerRecoverySeconds: 0.26,
   fishTravelSeconds: 0.5,
-  blockerDamageSeconds: 0.28,
-  objectiveCollectionSeconds: 0.32,
   reshuffleSeconds: 0.42,
-  completionSeconds: 0.44,
 })
 
-export function moveDurationForSteps(steps: number, timing: PresentationTiming = PRESENTATION_TIMING): number {
-  return Math.max(timing.moveSeconds, Math.min(timing.moveSeconds * 2, timing.moveSeconds * Math.max(1, Math.abs(steps))))
-}
-
-export function stripeDistanceFraction(
+export function stripePropagationSeconds(
   anchor: number,
   target: number,
   special: 'horizontal' | 'vertical',
   gridSize: number,
+  timing: PresentationTiming = PRESENTATION_TIMING,
 ): number {
-  const anchorRow = Math.floor(anchor / gridSize)
-  const anchorColumn = anchor % gridSize
-  const targetRow = Math.floor(target / gridSize)
-  const targetColumn = target % gridSize
-  const distance = special === 'horizontal' ? Math.abs(targetColumn - anchorColumn) : Math.abs(targetRow - anchorRow)
-  return Math.min(1, distance / Math.max(1, gridSize - 1))
+  return special === 'horizontal'
+    ? Math.abs(anchor % gridSize - target % gridSize) * timing.stripeRowCellSeconds
+    : Math.abs(Math.floor(anchor / gridSize) - Math.floor(target / gridSize)) * timing.stripeColumnCellSeconds
 }
 
 export function stripeImpactSeconds(
@@ -127,5 +98,5 @@ export function stripeImpactSeconds(
   gridSize: number,
   timing: PresentationTiming = PRESENTATION_TIMING,
 ): number {
-  return stripeDistanceFraction(anchor, target, special, gridSize) * timing.stripeTravelSeconds
+  return timing.stripeAnticipationSeconds + stripePropagationSeconds(anchor, target, special, gridSize, timing)
 }

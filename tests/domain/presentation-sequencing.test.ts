@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { acceptCommand } from '../../src/domain/command-resolution'
 import { executeEffects } from '../../src/domain/execute-effects'
@@ -140,7 +140,7 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     const hold = PRESENTATION_TIMING.bombConversionHoldSeconds
     const feedback = hold + PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombConversionFeedbackDelaySeconds
     const activation = hold + PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds + PRESENTATION_TIMING.bombActivationHoldSeconds
-    expect(activation).toBeCloseTo(0.9)
+    expect(activation).toBeCloseTo(0.2899, 6)
     expect(delays[0]).toBeCloseTo(hold)
     expect(delays[1]).toBeCloseTo(feedback)
     expect(delays[2]).toBeCloseTo(feedback)
@@ -245,7 +245,7 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
       phase: 'first',
       targetCells: [fixture.index(0, 2)],
     }
-    const firstDamage: PresentationPayload = { kind: 'damage', cells: [fixture.index(0, 2)], removedIds: [] }
+    const firstDamage: PresentationPayload = { kind: 'damage', cells: [fixture.index(0, 2)], removedIds: [], cause: { special: 'wrapped', anchor: first.anchor, occupantId } }
     let log: PresentationLog = appendPresentation(emptyPresentationLog(), 0, [first, firstDamage])
     const shown: { event: PresentationEffectEvent; delay: number }[] = []
     const host: PresentationHost = {
@@ -272,17 +272,17 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
       phase: 'second',
       targetCells: [fixture.index(2, 2)],
     }
-    const secondDamage: PresentationPayload = { kind: 'damage', cells: [fixture.index(2, 2)], removedIds: [occupantId] }
+    const secondDamage: PresentationPayload = { kind: 'damage', cells: [fixture.index(2, 2)], removedIds: [occupantId], cause: { special: 'wrapped', anchor: second.anchor, occupantId } }
     const unrelated: PresentationPayload = { kind: 'damage', cells: [fixture.index(5, 5)], removedIds: [] }
     log = appendPresentation(log, 2, [second, secondDamage, unrelated])
     driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
 
     const expectedWrappedDelays = [
       0,
+      PRESENTATION_TIMING.wrappedFirstBlastImpactSeconds,
       0,
-      PRESENTATION_TIMING.wrappedInterBlastAnticipationSeconds,
-      PRESENTATION_TIMING.wrappedInterBlastAnticipationSeconds + PRESENTATION_TIMING.wrappedSecondBlastSeconds * 0.35,
-      0,
+      PRESENTATION_TIMING.wrappedSecondBlastImpactSeconds,
+      2 * PRESENTATION_TIMING.cascadeStaggerSeconds,
     ]
     expect(shown).toHaveLength(expectedWrappedDelays.length)
     expectedWrappedDelays.forEach((delay, index) => expect(shown[index]?.delay).toBeCloseTo(delay))
@@ -326,7 +326,7 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     const bombAnchor = fixture.index(3, 3)
     const log = appendPresentation(emptyPresentationLog(), 0, [
       { kind: 'special', special: 'wrapped', anchor: wrappedAnchor, occupantId: fixture.idAt(0, 2), phase: 'first', targetCells: [wrappedAnchor] },
-      { kind: 'damage', cells: [fixture.index(0, 3)], removedIds: [fixture.idAt(0, 3)], cause: { special: 'wrapped', anchor: wrappedAnchor } },
+      { kind: 'damage', cells: [fixture.index(0, 3)], removedIds: [fixture.idAt(0, 3)], cause: { special: 'wrapped', anchor: wrappedAnchor, occupantId: fixture.idAt(0, 2) } },
       { kind: 'special', special: 'bomb', anchor: bombAnchor, targetColor: 'green', targetCells: [fixture.index(0, 2)] },
       { kind: 'damage', cells: [fixture.index(0, 2)], removedIds: [fixture.idAt(0, 2)], cause: { special: 'bomb', anchor: bombAnchor } },
     ])
@@ -346,9 +346,9 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
     expect(delays).toHaveLength(4)
     expect(delays[0]).toBeCloseTo(0)
-    expect(delays[1]).toBeCloseTo(PRESENTATION_TIMING.wrappedFirstBlastSeconds * 0.4)
-    expect(delays[2]).toBeCloseTo(0)
-    expect(delays[3]).toBeCloseTo(PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds)
+    expect(delays[1]).toBeCloseTo(PRESENTATION_TIMING.wrappedFirstBlastImpactSeconds)
+    expect(delays[2]).toBeCloseTo(2 * PRESENTATION_TIMING.cascadeStaggerSeconds)
+    expect(delays[3]).toBeCloseTo(delays[2]! + PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds)
     driver.dispose()
   })
 
@@ -417,7 +417,7 @@ describe('[reference-conformance] Wrapped Candy two-stage presentation sequence'
     const target = fixture.index(0, 2)
     const log = appendPresentation(emptyPresentationLog(), 0, [
       { kind: 'special', special: 'fish', anchor: target, target },
-      { kind: 'damage', cells: [target], removedIds: [occupantId] },
+      { kind: 'damage', cells: [target], removedIds: [occupantId], cause: { special: 'fish', anchor: target } },
     ])
     const shown: { event: PresentationEffectEvent; delay: number }[] = []
     const completions: (() => void)[] = []
@@ -478,7 +478,7 @@ describe('[reference-conformance] Fish combination presentation order', () => {
       const fishEntry = shown.find(entry => entry.event.kind === 'special' && entry.event.special === 'fish')
       expect(fishEntry).toBeDefined()
       if (!fishEntry || fishEntry.event.kind !== 'special' || fishEntry.event.special !== 'fish') throw new Error('Expected fish effect')
-      expect(fishEntry.delay).toBe(0)
+      expect(fishEntry.delay).toBe(PRESENTATION_TIMING.cascadeStaggerSeconds)
       expect(fishEntry.event).toMatchObject({ impact, color: 'purple' })
       const target = fishEntry.event.target
       if (target === undefined) throw new Error('Expected fish target')
@@ -488,7 +488,7 @@ describe('[reference-conformance] Fish combination presentation order', () => {
       expect(targetDamage).toBeDefined()
       if (!partnerDamage || !targetDamage) throw new Error('Expected fish damage effects')
       expect(partnerDamage.delay).toBe(0)
-      expect(targetDamage.delay).toBeCloseTo(PRESENTATION_TIMING.fishTravelSeconds)
+      expect(targetDamage.delay).toBeCloseTo(fishEntry.delay + PRESENTATION_TIMING.fishTravelSeconds)
       expect(shown.indexOf(partnerDamage)).toBeLessThan(shown.indexOf(fishEntry))
       expect(shown.indexOf(fishEntry)).toBeLessThan(shown.indexOf(targetDamage))
     })
@@ -525,7 +525,7 @@ describe('[reference-conformance] Fish combination presentation order', () => {
       : [])
     expect(fishEntries).toHaveLength(6)
     const beamBase = hold + PRESENTATION_TIMING.bombAnticipationSeconds + PRESENTATION_TIMING.bombBeamSeconds + PRESENTATION_TIMING.bombActivationHoldSeconds
-    expect(beamBase).toBeCloseTo(0.9)
+    expect(beamBase).toBeCloseTo(0.2899, 6)
     for (const fish of fishEntries) {
       const order = conversionAnchors.indexOf(fish.anchor)
       expect(order).toBeGreaterThanOrEqual(0)
@@ -652,7 +652,7 @@ describe('[architectural-invariant] Presentation dependency and sound scheduling
     driver.dispose()
   })
 
-  it('schedules conversion and fish sounds at the visible transformation and impact milestones', () => {
+  it('cues the bomb once without per-target conversion sounds, and cues Fish at impact', () => {
     const fixture = createFixture({ layout: boardLayout({ '0,0': 'P', '0,1': 'P', '6,6': 'P' }) })
     const first = { index: fixture.index(0, 0), id: fixture.idAt(0, 0) }
     const second = { index: fixture.index(0, 1), id: fixture.idAt(0, 1) }
@@ -683,11 +683,10 @@ describe('[architectural-invariant] Presentation dependency and sound scheduling
     const driver = new PresentationDriver(host, PRESENTATION_TIMING, () => 0)
     driver.update({ generation: 1, log: conversionLog, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
     const conversionShown = shown.find(entry => entry.event.kind === 'conversion')
-    const conversionCue = cues.find(entry => entry.sound === 'sfx-special-stripe')
     expect(conversionShown?.appearanceDelay).toBeCloseTo(PRESENTATION_TIMING.swapSeconds)
-    expect(conversionCue?.delay).toBeCloseTo(PRESENTATION_TIMING.swapSeconds)
-    expect(conversionShown?.delay ?? 0).toBeGreaterThan(conversionCue?.delay ?? 0)
-    expect(cues.find(entry => entry.sound === 'sfx-special-bomb')?.delay).toBeCloseTo(PRESENTATION_TIMING.swapSeconds + PRESENTATION_TIMING.bombConversionHoldSeconds)
+    expect(conversionShown?.delay ?? 0).toBeGreaterThan(PRESENTATION_TIMING.swapSeconds)
+    expect(cues.map(entry => entry.sound)).toEqual(['sfx-swap', 'sfx-special-bomb'])
+    expect(cues[1]?.delay).toBeCloseTo(PRESENTATION_TIMING.swapSeconds + PRESENTATION_TIMING.bombConversionHoldSeconds)
     driver.dispose()
 
     const fishCues: { sound: string; delay: number }[] = []
@@ -711,5 +710,232 @@ describe('[architectural-invariant] Presentation dependency and sound scheduling
     fishDriver.update({ generation: 1, log: fishLog, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
     expect(fishCues.find(entry => entry.sound === 'sfx-special-fish')?.delay).toBeCloseTo(PRESENTATION_TIMING.fishTravelSeconds)
     fishDriver.dispose()
+  })
+
+  function capture(fixture: Fixture) {
+    const effects: { delay: number; cells?: ReadonlyMap<number, number>; event: PresentationEffectEvent }[] = []
+    const cues: { sound: string; delay: number }[] = []
+    const swaps: boolean[] = []
+    let log = emptyPresentationLog()
+    let now = 0
+    const driver = new PresentationDriver({
+      reconcile: () => undefined,
+      snapOccupant: () => undefined,
+      animateOccupant: () => null,
+      animateSwap: event => { swaps.push(event.accepted); return null },
+      showEffect: (event, _, delay = 0, _appearance, cells) => { effects.push({ event, delay, ...(cells ? { cells } : {}) }); return null },
+      cueSound: (sound, delay) => { cues.push({ sound, delay }); return null },
+      terminalPresented: () => undefined,
+    }, PRESENTATION_TIMING, () => now)
+    function update(time: number, payloads: readonly PresentationPayload[]) {
+      now = time
+      log = appendPresentation(log, 0, payloads)
+      driver.update({ generation: 1, log, snapshot: { game: fixture.game, moving: new Set(), selected: null } })
+    }
+    return { effects, cues, swaps, update, driver }
+  }
+
+  it('keeps elapsed dependencies at exact zero and staggers only unlinked events', () => {
+    const fixture = createFixture({ layout: boardLayout() })
+    const { effects, cues, update, driver } = capture(fixture)
+    const source = { special: 'wrapped', anchor: 0, occupantId: 900 } as const
+    update(0, [{ kind: 'special', ...source, phase: 'first', targetCells: [1] }])
+    const plain: PresentationPayload = { kind: 'damage', cells: [3], removedIds: [] }
+    update(1, [
+      plain,
+      { ...plain, cause: source },
+      { kind: 'creation', anchor: 5, occupantId: 901, color: 'red', special: 'vertical' },
+      ...Array<PresentationPayload>(7).fill(plain),
+    ])
+    expect(effects.slice(1, 4).map(entry => entry.delay)).toEqual([0, 0, 0])
+    expect(effects.slice(4).map(entry => Math.round(entry.delay * 10))).toEqual([4, 6, 8, 10, 12, 12, 12])
+    expect(cues.filter(entry => entry.sound === 'sfx-match').map(entry => Math.round(entry.delay * 10))).toEqual([0, 4, 6, 8, 10, 12])
+    update(2, [plain])
+    expect(effects.at(-1)?.delay).toBe(0)
+    expect(cues.at(-1)).toEqual({ sound: 'sfx-match', delay: 0 })
+    driver.dispose()
+  })
+
+  it('keeps stripe cell offsets and layer snapshots on the line’s own clock', () => {
+    const fixture = createFixture({ layout: boardLayout() })
+    const { effects, cues, update, driver } = capture(fixture)
+    const horizontal = { special: 'horizontal', anchor: 9, occupantId: 900 } as const
+    const vertical = { special: 'vertical', anchor: 9, occupantId: 901 } as const
+    const layers = [{ index: 11, frosting: 0, jelly: 1, chocolate: false, overlay: 0 }]
+    update(0, [
+      { kind: 'special', ...horizontal },
+      { kind: 'special', ...vertical },
+      { kind: 'damage', cells: [11, 12], removedIds: [], layers, cause: horizontal },
+      { kind: 'damage', cells: [17, 25], removedIds: [], cause: vertical },
+    ])
+    expect(effects[2]?.delay).toBe(0)
+    expect(effects[3]?.delay).toBe(0.2)
+    expect(effects[2]?.event).toMatchObject({ layers })
+    expect(effects[2]?.cells?.get(11)).toBeCloseTo(0.04 + 2 / 21, 8)
+    expect(effects[2]?.cells?.get(12)).toBeCloseTo(0.04 + 3 / 21, 8)
+    expect(effects[3]?.cells?.get(17)).toBeCloseTo(0.04 + 1 / 15, 8)
+    expect(effects[3]?.cells?.get(25)).toBeCloseTo(0.04 + 2 / 15, 8)
+    const match = cues.filter(entry => entry.sound === 'sfx-match')
+    expect(match[0]?.delay).toBeCloseTo(0.04 + 2 / 21, 8)
+    expect(match[1]?.delay).toBeCloseTo(0.2 + 0.04 + 1 / 15, 8)
+    driver.dispose()
+  })
+
+  it('routes Fish via the right combo owner and resolves two Fish at a shared target independently', () => {
+    const fixture = createFixture({ layout: boardLayout() })
+    const { effects, cues, update, driver } = capture(fixture)
+    const combo = { kind: 'combo', combo: 'wrapped-stripe', anchor: 0, rows: [0], columns: [0], color: 'purple', stripeColor: 'red' } as const
+    const line = { special: 'horizontal', anchor: 0, occupantId: 900 } as const
+    const secondLine = { ...line, occupantId: 901 }
+    const target = 38
+    const firstFish = { kind: 'special', special: 'fish', anchor: 1, target, occupantId: 902, cause: line } as const
+    const otherFish = { ...firstFish, anchor: 3, occupantId: 903, cause: secondLine }
+    update(0, [
+      { ...combo, stripe: 'horizontal', occupantId: 900 },
+      { ...combo, stripe: 'vertical', occupantId: 901 },
+      firstFish,
+      otherFish,
+    ])
+    const firstLaunch = 0.45 + 0.04 + 1 / 21
+    const secondLaunch = 0.45 + 0.6 + 0.04 + 3 / 21
+    expect(effects[2]?.delay).toBeCloseTo(firstLaunch, 8)
+    expect(effects[3]?.delay).toBeCloseTo(secondLaunch, 8)
+    expect(cues.filter(entry => entry.sound === 'sfx-special-wrapped').map(entry => entry.delay)).toEqual([0, 0])
+    expect(cues.filter(entry => entry.sound === 'sfx-special-fish')[1]?.delay).toBeCloseTo(secondLaunch + 0.5, 8)
+    const damage = { kind: 'damage', cells: [target], removedIds: [] } as const
+    const cause = { special: 'fish', anchor: target } as const
+    update(0.25, [
+      { ...damage, cause: { ...cause, occupantId: 903 } },
+      { ...damage, cause: { ...cause, occupantId: 902 } },
+      damage,
+    ])
+    expect(effects[4]?.delay).toBeCloseTo(secondLaunch + 0.5 - 0.25, 8)
+    expect(effects[5]?.delay).toBeCloseTo(firstLaunch + 0.5 - 0.25, 8)
+    expect(effects[6]?.delay).toBe(0.4)
+    driver.dispose()
+  })
+
+  it('keeps both Wrapped second phases tied to their own first onset after they move', () => {
+    const fixture = createFixture({ layout: boardLayout() })
+    const { effects, update, driver } = capture(fixture)
+    const first = { kind: 'special', special: 'wrapped', anchor: 1, phase: 'first', targetCells: [1], occupantId: 900 } as const
+    const second = { ...first, occupantId: 901 }
+    update(0, [first, second])
+    const causeA = { special: 'wrapped', anchor: 9, occupantId: first.occupantId } as const
+    const causeB = { ...causeA, occupantId: second.occupantId }
+    const damage = { kind: 'damage', cells: [9], removedIds: [] } as const
+    update(0.35, [
+      { ...second, anchor: 9, phase: 'second' },
+      { ...first, anchor: 9, phase: 'second' },
+      { ...damage, cause: causeB },
+      { ...damage, cause: causeA },
+    ])
+    expect(effects[2]?.delay).toBeCloseTo(0.15, 8)
+    expect(effects[3]?.delay).toBe(0)
+    expect(effects[4]?.delay).toBeCloseTo(0.26, 8)
+    expect(effects[5]?.delay).toBeCloseTo(0.11, 8)
+    driver.dispose()
+  })
+
+  it('assigns independent row-major conversion slots even when two bombs share an anchor', () => {
+    const fixture = createFixture({ layout: boardLayout() })
+    const { effects, update, driver } = capture(fixture)
+    const bomb = { kind: 'special', special: 'bomb', anchor: 9, occupantId: 900 } as const
+    const otherBomb = { ...bomb, occupantId: 901 }
+    const plainBomb = { ...bomb, occupantId: 902 }
+    const cause = { special: 'bomb', anchor: 9, occupantId: 900 } as const
+    const otherCause = { ...cause, occupantId: 901 }
+    const conversion = { kind: 'conversion', anchor: 3, occupantId: 903, color: 'red', special: 'horizontal', cause } as const
+    update(0, [
+      bomb,
+      otherBomb,
+      plainBomb,
+      conversion,
+      { ...conversion, anchor: 1, occupantId: 904 },
+      { ...conversion, anchor: 3, occupantId: 905, cause: otherCause },
+      { kind: 'damage', cells: [3], removedIds: [], cause },
+      { kind: 'damage', cells: [3], removedIds: [], cause: otherCause },
+      { kind: 'damage', cells: [3], removedIds: [], cause: { ...cause, occupantId: 902 } },
+    ])
+    expect(effects[0]?.delay).toBeCloseTo(0.0333, 8)
+    expect(effects[1]?.delay).toBeCloseTo(0.0333, 8)
+    expect(effects[2]?.delay).toBe(0.4)
+    expect(effects[6]?.delay).toBeCloseTo(0.2899 + 0.2667, 8)
+    expect(effects[7]?.delay).toBeCloseTo(0.2899, 8)
+    expect(effects[8]?.delay).toBeCloseTo(0.4 + 0.0333 + 0.14, 8)
+    driver.dispose()
+  })
+
+  it('cues rejected swap departure and return independently of earlier delayed effects', () => {
+    const fixture = createFixture({ layout: boardLayout() })
+    const { cues, swaps, update, driver } = capture(fixture)
+    const command = {
+      first: { index: 0, id: fixture.idAt(0, 0) },
+      second: { index: 1, id: fixture.idAt(0, 1) },
+    }
+    update(0, [
+      { kind: 'swap', command, accepted: true },
+      { kind: 'special', special: 'fish', anchor: 0, target: 9 },
+    ])
+    update(0.01, [{ kind: 'swap', command, accepted: false }])
+    expect(swaps).toEqual([true, false])
+    expect(cues).toEqual([
+      { sound: 'sfx-swap', delay: 0 },
+      { sound: 'sfx-special-fish', delay: 0.64 },
+      { sound: 'sfx-swap', delay: 0 },
+      { sound: 'sfx-invalid-swap', delay: 0.26 },
+    ])
+    driver.dispose()
+  })
+
+  it('consumes reduced-motion events once and gates terminal presentation on immediate cue handles', () => {
+    vi.stubGlobal('window', {
+      matchMedia: () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }),
+    })
+    try {
+      const fixture = createFixture({ layout: boardLayout() })
+      const command = {
+        first: { index: 0, id: fixture.idAt(0, 0) },
+        second: { index: 1, id: fixture.idAt(0, 1) },
+      }
+      const log = appendPresentation(emptyPresentationLog(), 0, [
+        { kind: 'swap', command, accepted: false },
+        { kind: 'special', special: 'fish', anchor: 0, target: 9 },
+        { kind: 'damage', cells: [9], removedIds: [], cause: { special: 'fish', anchor: 9 } },
+      ])
+      const cues: { sound: string; delay: number; complete: () => void }[] = []
+      const cancel = vi.fn()
+      const showEffect = vi.fn(() => null)
+      const animateSwap = vi.fn(() => null)
+      const terminalPresented = vi.fn()
+      const driver = new PresentationDriver({
+        reconcile: () => undefined,
+        snapOccupant: () => undefined,
+        animateOccupant: () => null,
+        animateSwap,
+        showEffect,
+        cueSound: (sound, delay, complete) => {
+          cues.push({ sound, delay, complete })
+          return { pause: () => undefined, resume: () => undefined, cancel }
+        },
+        terminalPresented,
+      })
+      const update = { generation: 1, log, snapshot: { game: { ...fixture.game, status: 'won' as const }, moving: new Set<number>(), selected: null } }
+      driver.update(update)
+      driver.update(update)
+      expect(showEffect).not.toHaveBeenCalled()
+      expect(animateSwap).not.toHaveBeenCalled()
+      expect(cancel).not.toHaveBeenCalled()
+      expect(cues.map(({ sound, delay }) => [sound, delay])).toEqual([
+        ['sfx-swap', 0], ['sfx-invalid-swap', 0], ['sfx-special-fish', 0], ['sfx-match', 0],
+      ])
+      for (const { complete } of cues.slice(0, -1)) complete()
+      expect(terminalPresented).not.toHaveBeenCalled()
+      cues.at(-1)?.complete()
+      expect(terminalPresented).toHaveBeenCalledExactlyOnceWith(1, 'won')
+      driver.dispose()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

@@ -4,35 +4,58 @@ import { useEffect, useRef } from 'react'
 
 import { getArtState, preloadArt, subscribeArt } from './assets/art-loader'
 import type { EffectId } from './assets/manifest'
-import { BoardBackdrop, type BoardMarker, CellLayerArt, EMPTY_CELL_LAYERS, OccupantArt } from './assets/pixi-art'
-import { createBoardEffect, FISH_TRAVEL_DURATION } from './assets/pixi-effects'
-import { type Candy, type Game, size } from './domain/core'
+import { BoardBackdrop, type BoardMarker, type CandyAppearance, CellLayerArt, type CellLayerState, EMPTY_CELL_LAYERS, OccupantArt } from './assets/pixi-art'
+import { createBoardEffect } from './assets/pixi-effects'
+import { type Game, size } from './domain/core'
 import { isTemporaryWrapped } from './domain/eligibility'
 import { type OccupantReference, type SwapCommand, validateCommand } from './domain/interaction'
 import type { PresentationEffectEvent, PresentationLog, PresentationSwapEvent } from './domain/presentation'
 import { bombTargetColor } from './domain/special-effects'
 import { isPageSuspended } from './lifecycle/page-lifecycle'
-import { type AnimationHandle, getActivePresentationDriver, PresentationDriver, type PresentationHost, type PresentationSnapshot, setActivePresentationDriver } from './presentation/driver'
-import { PRESENTATION_TIMING, stripeImpactSeconds } from './presentation/timing'
+import { getActivePresentationDriver, PresentationDriver, type PresentationHost, type PresentationSnapshot, setActivePresentationDriver } from './presentation/driver'
+import { PRESENTATION_TIMING } from './presentation/timing'
 
 const cellSize = 64, extent = size * cellSize
 const swapDuration = PRESENTATION_TIMING.swapSeconds
 const invalidNudge = PRESENTATION_TIMING.invalidSwapNudgeSeconds, invalidReturn = PRESENTATION_TIMING.invalidSwapReturnSeconds
 const dragThreshold = cellSize / 3
-const cascadeStagger = PRESENTATION_TIMING.cascadeStaggerSeconds, cascadeMaxDelay = PRESENTATION_TIMING.cascadeMaxDelaySeconds
-const hintIdleDelay = 2500
+const hintIdleDelay = PRESENTATION_TIMING.hintIdleSeconds * 1000
 const emptyMoving: ReadonlySet<number> = new Set()
 const crushColors: Readonly<Record<string, number>> = { red: 0xe83c53, blue: 0x3297ee, green: 0x45b953, yellow: 0xffd13b, purple: 0xa450d7, orange: 0xff922f }
 const compactEffects = typeof window !== 'undefined' && (window.matchMedia('(max-width: 600px)').matches || navigator.hardwareConcurrency <= 4)
-type CrushEntry = Readonly<{ container: Container; timeline: gsap.core.Timeline; block?: symbol }>
-type FishImpact = Readonly<{ delay: number; occupantId: number | null }>
-type PendingAppearance = Readonly<{ key: string; color: Candy['color']; special: NonNullable<Candy['special']> }>
-type SpriteEntry = { art: OccupantArt; appearanceKey: string; spawn?: gsap.core.Timeline; held?: boolean; reveal?: gsap.core.Timeline; creationPending?: boolean; bubble?: Graphics }
-type QueuedCrush = Readonly<{ sprite: SpriteEntry; container: Container; occupantId: number; impact: number; block: symbol }>
+
+type ArtSpec = CandyAppearance
+type PendingAppearance = Readonly<{ previous: ArtSpec; previousKey: string; target: ArtSpec; targetKey: string }>
+type PendingRemoval = {
+  occupantId: number
+  cell: number
+  sprite: SpriteEntry
+  token: symbol
+  impactScale: number
+  started: boolean
+  cancelled: boolean
+}
+type CellHold = { tokens: Set<symbol> }
+type ColumnHold = { tokens: Set<symbol> }
+type MoveEntry = { occupantId: number; sourceColumn: number; destCell: number; timeline: gsap.core.Timeline; pausedByColumn?: number; driverPaused: boolean }
+type CrushEntry = Readonly<{ container: Container; timeline: gsap.core.Timeline; occupantId: number; sprite: SpriteEntry }>
+type LayerOverride = Readonly<{ jelly: number; frosting: number; chocolate: boolean; overlay: number }>
+type SpriteEntry = {
+  occupantId: number
+  art: OccupantArt
+  appearanceKey: string
+  displayed: ArtSpec
+  spawn?: gsap.core.Timeline
+  reveal?: gsap.core.Timeline
+  creationPending?: boolean
+  bubble?: Graphics
+  pendingRemoval?: PendingRemoval
+  hiddenByColumn?: number
+}
 type Props = Readonly<{ presentation: PresentationLog; attempt: number; game: Game; moving: ReadonlySet<number>; selected: OccupantReference | null; onPress: (reference: OccupantReference) => void; onSwap: (command: SwapCommand) => void; onTerminalPresented: (attempt: number, status: Game['status']) => void; onPresentationSound?: (sound: EffectId) => void }>
 
-function appearanceKey(candy: Pick<Candy, 'color' | 'special' | 'licorice' | 'temporary'>): string {
-  return `${candy.color}:${candy.special ?? ''}:${candy.licorice ?? false}:${isTemporaryWrapped(candy as Candy) ? 'true' : 'false'}`
+function appearanceKey(candy: ArtSpec): string {
+  return `${candy.color}:${candy.special ?? ''}:${candy.licorice ?? false}:${candy.temporary?.kind === 'wrapped' ? 'true' : 'false'}`
 }
 
 function findHint(game: Game): readonly [number, number] | null {
@@ -45,7 +68,7 @@ function findHint(game: Game): readonly [number, number] | null {
       if (second < 0) continue
       const other = game.board[second]
       if (!other) continue
-      if (validateCommand(game, emptyMoving, { first: { index, id: first.id }, second: { index: second, id: other.id } }, size)) return [index, second]
+      if (validateCommand(game, emptyMoving, { first: { index, id: first.id }, second: { index, id: other.id } }, size)) return [index, second]
     }
   }
   return null
@@ -60,25 +83,33 @@ export function PixiBoard(props: Props) {
     const app = new Application(), underLayer = new Container(), overLayer = new Container(), crushLayer = new Container()
     const backdrop = new BoardBackdrop(extent)
     const cellArts = Array.from({ length: size * size }, (_, index) => new CellLayerArt(index % size * cellSize, Math.floor(index / size) * cellSize, cellSize))
+    const currentCellLayers: CellLayerState[] = Array.from({ length: size * size }, () => EMPTY_CELL_LAYERS)
     const sprites = new Map<number, SpriteEntry>()
     const crushSprites = new Map<number, SpriteEntry>()
     const spriteCells = new Map<number, number>()
+    const moves = new Map<number, MoveEntry>()
+    const activeSwaps = new Set<{ timeline: gsap.core.Timeline; first: SpriteEntry; second: SpriteEntry }>()
+    const swappingIds = new Set<number>()
     const effectLayers = new Set<Container>()
     const crushEntries = new Set<CrushEntry>()
-    const crushBlocks = new Set<symbol>()
+    const pendingRemovals = new Set<PendingRemoval>()
+    const cellHolds = new Map<number, CellHold>()
+    const columnHolds = new Map<number, ColumnHold>()
     const pendingCreationDelays = new Map<number, number>()
-    const pendingHiddenCrushes: QueuedCrush[] = []
-    const heldAnimations = new Set<gsap.core.Timeline>()
-    const heldMoveIds = new Set<number>()
-    const fishImpacts = new Map<number, FishImpact>()
     const pendingAppearances = new Map<number, PendingAppearance>()
+    const appearanceHandles = new Set<gsap.core.Tween>()
+    const scheduleTimelines = new Set<gsap.core.Timeline>()
+    const pendingSoundCues = new Set<gsap.core.Tween>()
+    const layerOverrides = new Map<number, LayerOverride>()
+    const pendingLayerCells = new Map<number, Set<symbol>>()
+    const layerTokens = new Map<symbol, number>()
     const lifecycle = { disposed: false }
     const motionQuery = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
     let reducedMotion = motionQuery?.matches ?? false
     let initialized = false
     let hasReconciled = false
+    let latestSnapshot: PresentationSnapshot | null = null
     let driver: PresentationDriver | null = null
-    let cascadeCursor = 0
     let hintCells: readonly number[] = []
     let hintPulse: gsap.core.Tween | null = null
     let hintTimer: number | null = null
@@ -116,11 +147,6 @@ export function PixiBoard(props: Props) {
       sprite.bubble.destroy()
       sprite.bubble = undefined
     }
-    const animationHandle = (animation: gsap.core.Tween | gsap.core.Timeline, onCancel?: () => void): AnimationHandle => ({
-      pause: () => { animation.pause() },
-      resume: () => { animation.resume() },
-      cancel: () => { animation.kill(); onCancel?.() },
-    })
     const cancelSpawn = (sprite: SpriteEntry): void => {
       if (!sprite.spawn) return
       sprite.spawn.kill()
@@ -162,9 +188,13 @@ export function PixiBoard(props: Props) {
       if (lifecycle.disposed) return
       sprite.reveal = undefined
       sprite.creationPending = false
-      sprite.held = false
       const container = sprite.art.container
       if (!container.parent) return
+      if (sprite.hiddenByColumn !== undefined && columnHolds.has(sprite.hiddenByColumn)) {
+        container.visible = false
+        return
+      }
+      sprite.hiddenByColumn = undefined
       container.visible = true
       resetTransform(sprite.art)
       spawnPop(sprite, true)
@@ -182,24 +212,39 @@ export function PixiBoard(props: Props) {
       timeline.call(() => revealCreatedSpecial(sprite), undefined, delay)
       sprite.reveal = timeline
     }
-    const releaseCrushHold = (): void => {
-      if (lifecycle.disposed || crushBlocks.size > 0) return
-      for (const timeline of [...heldAnimations]) {
-        heldAnimations.delete(timeline)
-        timeline.play()
+    const moveColumns = (move: MoveEntry): readonly number[] => [move.sourceColumn, move.destCell % size]
+    let releaseColumn = (_column: number): void => undefined
+    const pauseMovesInColumn = (column: number): void => {
+      for (const move of moves.values()) {
+        if (!moveColumns(move).includes(column) || move.pausedByColumn !== undefined) continue
+        move.pausedByColumn = column
+        move.timeline.pause()
       }
-      for (const [occupantId, sprite] of sprites) {
-        if (!sprite.held) continue
-        sprite.held = false
-        if (sprite.creationPending) continue
-        sprite.art.container.visible = true
-        resetTransform(sprite.art)
-        if (!heldMoveIds.has(occupantId)) {
-          const parts = sprite.appearanceKey.split(':')
-          spawnPop(sprite, (parts[1] ?? '') !== '' || parts[3] === 'true')
-        }
+    }
+    const acquireColumnHold = (column: number, token: symbol): void => {
+      let hold = columnHolds.get(column)
+      if (!hold) {
+        hold = { tokens: new Set() }
+        columnHolds.set(column, hold)
+        pauseMovesInColumn(column)
       }
-      scheduleRender()
+      hold.tokens.add(token)
+    }
+    const releaseColumnHold = (column: number, token: symbol): void => {
+      const hold = columnHolds.get(column)
+      if (!hold || !hold.tokens.delete(token)) return
+      if (hold.tokens.size > 0) return
+      columnHolds.delete(column)
+      releaseColumn(column)
+    }
+    const acquireCellHold = (cell: number, token: symbol): void => {
+      let hold = cellHolds.get(cell)
+      if (!hold) {
+        hold = { tokens: new Set() }
+        cellHolds.set(cell, hold)
+      }
+      hold.tokens.add(token)
+      acquireColumnHold(cell % size, token)
     }
     const killHintPulse = (): void => {
       if (!hintPulse) return
@@ -258,41 +303,223 @@ export function PixiBoard(props: Props) {
         if (pair) showHint(pair)
       }, hintIdleDelay)
     }
+    const cancelCrushes = (): void => {
+      for (const entry of crushEntries) {
+        entry.timeline.kill()
+        if (entry.container.parent) entry.container.destroy({ children: true })
+        if (crushSprites.get(entry.occupantId) === entry.sprite) crushSprites.delete(entry.occupantId)
+      }
+      crushEntries.clear()
+      crushSprites.clear()
+    }
+    const releaseLayerToken = (token: symbol): void => {
+      const index = layerTokens.get(token)
+      if (index === undefined) return
+      layerTokens.delete(token)
+      const pending = pendingLayerCells.get(index)
+      if (pending) {
+        pending.delete(token)
+        if (pending.size === 0) pendingLayerCells.delete(index)
+      }
+      if (!pendingLayerCells.has(index)) layerOverrides.delete(index)
+    }
+    const syncCells = (snapshot: PresentationSnapshot): void => {
+      const selectedCandy = snapshot.selected ? snapshot.game.board[snapshot.selected.index] : undefined
+      const selectedBombColor = snapshot.selected && selectedCandy?.id === snapshot.selected.id && selectedCandy.special === 'bomb' ? bombTargetColor(snapshot.game) : null
+      const topology = snapshot.game.level.topology
+      const dispensers = new Set(topology.dispensers)
+      const entrances = new Set<number>(), exits = new Set<number>()
+      for (const edge of topology.edges) if (edge.kind === 'portal') { entrances.add(edge.source); exits.add(edge.destination) }
+      topology.playable.forEach((playable, index) => {
+        const art = cellArts[index]
+        if (!art) return
+        if (!playable) {
+          art.sync(EMPTY_CELL_LAYERS)
+          currentCellLayers[index] = EMPTY_CELL_LAYERS
+          return
+        }
+        const candy = snapshot.game.board[index]
+        const occupied = candy !== null
+        let marker: BoardMarker = 'none'
+        if (entrances.has(index)) marker = 'portal-entrance'
+        else if (exits.has(index)) marker = 'portal-exit'
+        else if (dispensers.has(index) && !occupied) marker = 'dispenser'
+        const override = layerOverrides.get(index)
+        const state: CellLayerState = {
+          playable: true,
+          marker,
+          jelly: override?.jelly ?? snapshot.game.jelly[index] ?? 0,
+          chocolate: override?.chocolate ?? snapshot.game.chocolate[index] ?? false,
+          frosting: override?.frosting ?? snapshot.game.frosting[index] ?? 0,
+          turtle: snapshot.game.level.turtles[index] === true,
+          overlay: override?.overlay ?? snapshot.game.overlay[index] ?? 0,
+          selected: snapshot.selected?.index === index && candy?.id === snapshot.selected.id,
+          targeted: selectedBombColor !== null && !!candy && !candy.licorice && candy.special !== 'bomb' && candy.color === selectedBombColor,
+          targetColor: selectedBombColor,
+        }
+        art.sync(state)
+        currentCellLayers[index] = state
+      })
+    }
+    function syncBoard(snapshot: PresentationSnapshot, snap: boolean): void {
+      const initialLoad = !hasReconciled
+      backdrop.sync()
+      const ids = new Set<number>()
+      for (const candy of snapshot.game.board) if (candy) ids.add(candy.id)
+      for (const [id, sprite] of [...sprites]) {
+        if (ids.has(id)) continue
+        if (!snap && sprite.pendingRemoval) continue
+        pendingAppearances.delete(id)
+        cancelSpawn(sprite); cancelReveal(sprite); destroyBubble(sprite); sprite.art.destroy()
+        sprites.delete(id); spriteCells.delete(id)
+      }
+      syncCells(snapshot)
+      snapshot.game.board.forEach((candy, index) => {
+        if (!candy) return
+        const { x, y } = center(index)
+        const existing = sprites.get(candy.id)
+        const pending = snap ? undefined : pendingAppearances.get(candy.id)
+        const authoritative: ArtSpec = { color: candy.color, special: candy.special, licorice: candy.licorice, temporary: candy.temporary }
+        const displayed = existing && pending ? pending.previous : authoritative
+        const nextKey = existing && pending ? pending.previousKey : appearanceKey(displayed)
+        const creationDelay = snap ? undefined : pendingCreationDelays.get(candy.id)
+        if (creationDelay !== undefined) pendingCreationDelays.delete(candy.id)
+        let sprite = existing
+        if (!sprite) {
+          const art = new OccupantArt()
+          art.container.position.set(x, snapshot.moving.has(candy.id) ? y - cellSize : y)
+          const holding = !snap && !initialLoad && (columnHolds.has(index % size) || cellHolds.has(index))
+          sprite = { occupantId: candy.id, art, appearanceKey: nextKey, displayed, ...(holding ? { hiddenByColumn: index % size } : {}) }
+          sprites.set(candy.id, sprite)
+          app.stage.addChild(art.container)
+          sprite.art.sync(displayed)
+          if (snap) {
+            art.container.visible = true
+          } else if (creationDelay !== undefined) {
+            scheduleCreationReveal(sprite, creationDelay)
+          } else if (holding) {
+            art.container.visible = false
+          } else if (!initialLoad && !snapshot.moving.has(candy.id) && !pending) {
+            spawnPop(sprite, displayed.special !== undefined || displayed.temporary?.kind === 'wrapped')
+          }
+        } else {
+          const container = sprite.art.container
+          if (snap) {
+            cancelSpawn(sprite)
+            cancelReveal(sprite, true)
+            destroyBubble(sprite)
+            sprite.hiddenByColumn = undefined
+            sprite.art.sync(authoritative)
+            sprite.appearanceKey = appearanceKey(authoritative)
+            sprite.displayed = authoritative
+            container.visible = true
+          } else {
+            const previousKey = sprite.appearanceKey
+            const upgraded = !initialLoad && !pending && nextKey !== previousKey && (displayed.special !== undefined || displayed.temporary?.kind === 'wrapped') && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
+            sprite.art.sync(displayed)
+            sprite.appearanceKey = nextKey
+            sprite.displayed = displayed
+            if (upgraded && sprite.hiddenByColumn === undefined && !columnHolds.has(index % size) && !cellHolds.has(index) && !sprite.pendingRemoval) spawnPop(sprite, true)
+          }
+        }
+        spriteCells.set(candy.id, index)
+      })
+      app.stage.setChildIndex(overLayer, app.stage.children.length - 1)
+      app.stage.setChildIndex(crushLayer, app.stage.children.length - 1)
+      for (const effect of effectLayers) app.stage.setChildIndex(effect, app.stage.children.length - 1)
+      hasReconciled = true
+    }
+    releaseColumn = (column: number): void => {
+      if (lifecycle.disposed) return
+      for (const move of moves.values()) {
+        const columns = moveColumns(move)
+        if (!columns.includes(column)) continue
+        if (move.pausedByColumn === column) {
+          const other = columns.find(candidate => candidate !== column && columnHolds.has(candidate))
+          move.pausedByColumn = other
+          if (other === undefined && !move.driverPaused) move.timeline.resume()
+        }
+      }
+      for (const sprite of sprites.values()) {
+        if (sprite.hiddenByColumn !== column || sprite.creationPending) continue
+        const container = sprite.art.container
+        if (!container.parent) continue
+        sprite.hiddenByColumn = undefined
+        container.visible = true
+        resetTransform(sprite.art)
+        spawnPop(sprite, sprite.displayed.special !== undefined || sprite.displayed.temporary?.kind === 'wrapped')
+      }
+      if (latestSnapshot) syncBoard(latestSnapshot, false)
+      scheduleRender()
+    }
+    const releaseCellHold = (cell: number, token: symbol): void => {
+      const hold = cellHolds.get(cell)
+      if (hold && hold.tokens.delete(token) && hold.tokens.size === 0) cellHolds.delete(cell)
+      releaseColumnHold(cell % size, token)
+      scheduleRender()
+    }
+    const restoreSnapshot = (snapshot: PresentationSnapshot, immediate: boolean): void => {
+      syncBoard(snapshot, true)
+      if (!immediate) return
+      snapshot.game.board.forEach((candy, index) => {
+        if (!candy) return
+        const sprite = sprites.get(candy.id)
+        if (!sprite) return
+        const { x, y } = center(index)
+        const container = sprite.art.container
+        gsap.killTweensOf(container)
+        gsap.killTweensOf(container.scale)
+        container.position.set(x, y)
+        resetTransform(sprite.art)
+        container.visible = true
+      })
+      scheduleRender()
+    }
+    const snapCleanup = (): void => {
+      for (const timeline of [...scheduleTimelines]) timeline.kill()
+      scheduleTimelines.clear()
+      for (const record of [...pendingRemovals]) {
+        record.cancelled = true
+        if (record.sprite.pendingRemoval === record) record.sprite.pendingRemoval = undefined
+        pendingRemovals.delete(record)
+      }
+      cellHolds.clear()
+      columnHolds.clear()
+      for (const move of moves.values()) move.timeline.kill()
+      moves.clear()
+      for (const swap of activeSwaps) {
+        swap.timeline.kill()
+        resetTransform(swap.first.art)
+        resetTransform(swap.second.art)
+        destroyBubble(swap.first)
+        destroyBubble(swap.second)
+      }
+      activeSwaps.clear()
+      swappingIds.clear()
+      layerTokens.clear()
+      pendingLayerCells.clear()
+      layerOverrides.clear()
+      for (const tween of appearanceHandles) tween.kill()
+      appearanceHandles.clear()
+      pendingAppearances.clear()
+      pendingCreationDelays.clear()
+      cancelCrushes()
+      if (latestSnapshot) restoreSnapshot(latestSnapshot, true)
+      scheduleRender()
+    }
     const handleMotionChange = (event: MediaQueryListEvent): void => {
       reducedMotion = event.matches
       if (!reducedMotion) {
         if (hintCells.length) startHintPulse()
         return
       }
-      for (const sprite of sprites.values()) {
-        cancelReveal(sprite, true)
-        destroyBubble(sprite)
-        if (!sprite.spawn) continue
-        cancelSpawn(sprite)
-        resetTransform(sprite.art)
-      }
-      pendingCreationDelays.clear()
-      pendingAppearances.clear()
-      for (const timeline of [...heldAnimations]) timeline.kill()
-      heldAnimations.clear()
-      heldMoveIds.clear()
-      for (const queued of pendingHiddenCrushes.splice(0)) queued.container.destroy({ children: true })
-      for (const entry of [...crushEntries]) {
-        entry.timeline.kill()
-        entry.container.destroy({ children: true })
-        if (entry.block) crushBlocks.delete(entry.block)
-        crushEntries.delete(entry)
-      }
-      crushSprites.clear()
-      crushBlocks.clear()
-      releaseCrushHold()
-      fishImpacts.clear()
+      snapCleanup()
       killHintPulse()
       for (const index of hintCells) cellArts[index]?.setHintPulse(0.7)
       render()
     }
     motionQuery?.addEventListener('change', handleMotionChange)
-    const spawnCrushDebris = (x: number, y: number, color: number, impact: number, occupantId: number): void => {
+    const spawnCrushDebris = (x: number, y: number, color: number, impact: number, occupantId: number, sprite: SpriteEntry): void => {
       if (lifecycle.disposed) return
       const container = new Container()
       container.position.set(x, y)
@@ -370,13 +597,16 @@ export function PixiBoard(props: Props) {
       }
       addStar(20, 0.06, Math.PI / 3)
       addStar(16, 0.12, -Math.PI / 5)
-      const entry: CrushEntry = { container, timeline }
+      const entry: CrushEntry = { container, timeline, occupantId, sprite }
       timeline.eventCallback('onComplete', () => { crushEntries.delete(entry); container.destroy({ children: true }); scheduleRender() })
       crushEntries.add(entry)
       crushLayer.addChild(container)
     }
-    function beginCrush(sprite: SpriteEntry, container: Container, occupantId: number, impact: number, block: symbol): void {
-      if (lifecycle.disposed) return
+    function beginCrush(sprite: SpriteEntry, container: Container, occupantId: number, impact: number, onReleased: () => void): void {
+      if (lifecycle.disposed) {
+        onReleased()
+        return
+      }
       cancelSpawn(sprite)
       if (sprite.reveal) {
         sprite.reveal.kill()
@@ -387,7 +617,7 @@ export function PixiBoard(props: Props) {
       gsap.killTweensOf(container.scale)
       container.visible = true
       resetTransform(sprite.art)
-      const color = crushColors[sprite.appearanceKey.split(':')[0] ?? ''] ?? 0xffffff
+      const color = crushColors[sprite.displayed.color] ?? 0xffffff
       const spin = ((occupantId * 37) % 100 / 100 - 0.5) * 0.35 * impact
       const windup = PRESENTATION_TIMING.crushWindupSeconds
       const collapse = PRESENTATION_TIMING.crushCollapseSeconds
@@ -396,26 +626,18 @@ export function PixiBoard(props: Props) {
       destroyBubble(sprite)
       const entry: CrushEntry = {
         container,
-        block,
+        occupantId,
+        sprite,
         timeline: gsap.timeline({
           onUpdate: scheduleRender,
           onComplete: () => {
             crushEntries.delete(entry)
             if (crushSprites.get(occupantId) === sprite) crushSprites.delete(occupantId)
+            const pending = pendingAppearances.get(occupantId)
+            if (pending && !sprites.has(occupantId)) pendingAppearances.delete(occupantId)
             container.destroy({ children: true })
-            crushBlocks.delete(block)
-            if (!lifecycle.disposed) {
-              const queued = pendingHiddenCrushes.splice(0)
-              if (queued.length) {
-                for (const item of queued) {
-                  crushBlocks.add(item.block)
-                  beginCrush(item.sprite, item.container, item.occupantId, item.impact, item.block)
-                }
-              } else {
-                releaseCrushHold()
-              }
-            }
             scheduleRender()
+            onReleased()
           },
         }),
       }
@@ -423,152 +645,72 @@ export function PixiBoard(props: Props) {
       entry.timeline.to(container.scale, { x: 0.55, y: 0.55, duration: collapse, ease: 'power2.in' }, windup)
       entry.timeline.to(container, { alpha: 0, duration: collapse * 0.9, ease: 'power1.in' }, windup)
       entry.timeline.to(container, { rotation: spin, duration: windup + collapse, ease: 'power1.in' }, 0)
-      entry.timeline.call(() => spawnCrushDebris(origin.x, origin.y, color, impact, occupantId), undefined, windup + collapse * 0.2)
+      entry.timeline.call(() => spawnCrushDebris(origin.x, origin.y, color, impact, occupantId, sprite), undefined, windup + collapse * 0.2)
       crushEntries.add(entry)
     }
-    const crushOccupant = (occupantId: number, delay = 0, impact = 1): void => {
-      const sprite = sprites.get(occupantId)
-      if (!sprite) return
-      sprites.delete(occupantId)
+    const triggerRemoval = (record: PendingRemoval): void => {
+      if (record.cancelled || record.started) return
+      const { sprite, occupantId, cell } = record
+      if (lifecycle.disposed) {
+        record.cancelled = true
+        pendingRemovals.delete(record)
+        if (sprite.pendingRemoval === record) sprite.pendingRemoval = undefined
+        releaseCellHold(cell, record.token)
+        return
+      }
+      record.started = true
+      pendingRemovals.delete(record)
+      if (sprite.pendingRemoval === record) sprite.pendingRemoval = undefined
+      if (sprites.get(occupantId) === sprite) sprites.delete(occupantId)
       spriteCells.delete(occupantId)
       crushSprites.set(occupantId, sprite)
-      const container = sprite.art.container
-      const block = Symbol()
-      const creationPending = sprite.creationPending === true
-      crushLayer.addChild(container)
-      if (!creationPending && sprite.held && crushBlocks.size > 0) {
-        sprite.held = false
-        heldMoveIds.delete(occupantId)
-        container.visible = false
-        pendingHiddenCrushes.push({ sprite, container, occupantId, impact, block })
-        return
-      }
-      sprite.held = false
-      heldMoveIds.delete(occupantId)
-      if (!creationPending) container.visible = true
-      crushBlocks.add(block)
-      if (delay <= 0) {
-        if (creationPending) revealCreatedSpecial(sprite)
-        beginCrush(sprite, container, occupantId, impact, block)
-        return
-      }
-      const wait = gsap.timeline({ onUpdate: scheduleRender })
-      const placeholder: CrushEntry = { container, block, timeline: wait }
-      wait.call(() => {
-        crushEntries.delete(placeholder)
-        beginCrush(sprite, container, occupantId, impact, block)
-      }, undefined, delay)
-      crushEntries.add(placeholder)
+      if (sprite.hiddenByColumn === cell % size) sprite.hiddenByColumn = undefined
+      crushLayer.addChild(sprite.art.container)
+      beginCrush(sprite, sprite.art.container, occupantId, record.impactScale, () => releaseCellHold(cell, record.token))
+    }
+    const cancelPendingRemoval = (record: PendingRemoval): void => {
+      if (record.cancelled || record.started) return
+      record.cancelled = true
+      pendingRemovals.delete(record)
+      if (record.sprite.pendingRemoval === record) record.sprite.pendingRemoval = undefined
+      releaseCellHold(record.cell, record.token)
     }
     const applyConversionAppearance = (occupantId: number, pending: PendingAppearance): void => {
-      if (pendingAppearances.get(occupantId) === pending) pendingAppearances.delete(occupantId)
+      if (pendingAppearances.get(occupantId) !== pending) return
+      pendingAppearances.delete(occupantId)
       if (lifecycle.disposed) return
-      const sprite = crushSprites.get(occupantId) ?? sprites.get(occupantId)
-      if (!sprite) return
-      const container = sprite.art.container
+      const sprite = sprites.get(occupantId) ?? crushSprites.get(occupantId)
+      if (!sprite) {
+        scheduleRender()
+        return
+      }
       cancelSpawn(sprite)
-      sprite.appearanceKey = pending.key
-      sprite.art.sync({ color: pending.color, special: pending.special })
-      if (!sprite.held && container.parent) {
+      sprite.appearanceKey = pending.targetKey
+      sprite.displayed = pending.target
+      sprite.art.sync(pending.target)
+      const container = sprite.art.container
+      const active = sprites.get(occupantId) === sprite
+      if (active && container.parent !== null && container.visible && !sprite.pendingRemoval && sprite.hiddenByColumn === undefined && !crushSprites.has(occupantId)) {
         resetTransform(sprite.art)
-        container.visible = true
         spawnPop(sprite, true)
       }
       scheduleRender()
     }
     const host: PresentationHost = {
       reconcile(snapshot: PresentationSnapshot) {
-        const initialLoad = !hasReconciled
-        backdrop.sync()
-        const ids = new Set<number>()
-        for (const candy of snapshot.game.board) if (candy) ids.add(candy.id)
-        for (const [id, sprite] of sprites) if (!ids.has(id)) {
-          pendingAppearances.delete(id)
-          cancelSpawn(sprite); cancelReveal(sprite); destroyBubble(sprite); sprite.art.destroy(); sprites.delete(id); spriteCells.delete(id)
-        }
-        const selectedCandy = snapshot.selected ? snapshot.game.board[snapshot.selected.index] : undefined
-        const selectedBombColor = snapshot.selected && selectedCandy?.id === snapshot.selected.id && selectedCandy.special === 'bomb' ? bombTargetColor(snapshot.game) : null
-        const topology = snapshot.game.level.topology
-        const dispensers = new Set(topology.dispensers)
-        const entrances = new Set<number>(), exits = new Set<number>()
-        for (const edge of topology.edges) if (edge.kind === 'portal') { entrances.add(edge.source); exits.add(edge.destination) }
-        topology.playable.forEach((playable, index) => {
-          const art = cellArts[index]
-          if (!art) return
-          if (!playable) {
-            art.sync(EMPTY_CELL_LAYERS)
-            return
-          }
-          const candy = snapshot.game.board[index]
-          const occupied = candy !== null
-          let marker: BoardMarker = 'none'
-          if (entrances.has(index)) marker = 'portal-entrance'
-          else if (exits.has(index)) marker = 'portal-exit'
-          else if (dispensers.has(index) && !occupied) marker = 'dispenser'
-          art.sync({
-            playable: true,
-            marker,
-            jelly: snapshot.game.jelly[index] ?? 0,
-            chocolate: snapshot.game.chocolate[index] ?? false,
-            frosting: snapshot.game.frosting[index] ?? 0,
-            turtle: snapshot.game.level.turtles[index] === true,
-            overlay: snapshot.game.overlay[index] ?? 0,
-            selected: snapshot.selected?.index === index && candy?.id === snapshot.selected.id,
-            targeted: selectedBombColor !== null && !!candy && !candy.licorice && candy.special !== 'bomb' && candy.color === selectedBombColor,
-            targetColor: selectedBombColor,
-          })
-        })
-        snapshot.game.board.forEach((candy, index) => {
-          if (!candy) return
-          const { x, y } = center(index)
-          const existing = sprites.get(candy.id)
-          const pending = pendingAppearances.get(candy.id)
-          const displayed = pending ? { ...candy, color: pending.color, special: pending.special } : candy
-          const nextKey = pending ? pending.key : appearanceKey(candy)
-          const creationDelay = pendingCreationDelays.get(candy.id)
-          if (creationDelay !== undefined) pendingCreationDelays.delete(candy.id)
-          let sprite = existing
-          if (!sprite) {
-            const art = new OccupantArt()
-            art.container.position.set(x, snapshot.moving.has(candy.id) ? y - cellSize : y)
-            const holding = !initialLoad && crushBlocks.size > 0
-            sprite = { art, appearanceKey: nextKey, held: holding }
-            sprites.set(candy.id, sprite)
-            app.stage.addChild(art.container)
-            sprite.art.sync(displayed)
-            if (creationDelay !== undefined) {
-              scheduleCreationReveal(sprite, creationDelay)
-            } else if (holding) art.container.visible = false
-            else if (!initialLoad && !snapshot.moving.has(candy.id)) spawnPop(sprite, displayed.special !== undefined || isTemporaryWrapped(displayed))
-          } else {
-            const container = sprite.art.container
-            const upgraded = !initialLoad && nextKey !== sprite.appearanceKey && (displayed.special !== undefined || isTemporaryWrapped(displayed)) && !snapshot.moving.has(candy.id) && !sprite.spawn && !gsap.isTweening(container) && !gsap.isTweening(container.scale)
-            sprite.art.sync(displayed)
-            sprite.appearanceKey = nextKey
-            if (upgraded) {
-              if (crushBlocks.size > 0 && !sprite.held) {
-                sprite.held = true
-                container.visible = false
-              } else if (!sprite.held) spawnPop(sprite, true)
-            }
-          }
-          spriteCells.set(candy.id, index)
-        })
-        app.stage.setChildIndex(overLayer, app.stage.children.length - 1)
-        app.stage.setChildIndex(crushLayer, app.stage.children.length - 1)
-        for (const effect of effectLayers) app.stage.setChildIndex(effect, app.stage.children.length - 1)
-        hasReconciled = true
+        latestSnapshot = snapshot
+        syncBoard(snapshot, false)
         render()
       },
       snapOccupant(occupantId, cell) {
-        pendingAppearances.delete(occupantId)
+        if (scheduleTimelines.size > 0 || pendingRemovals.size > 0 || cellHolds.size > 0 || columnHolds.size > 0 || crushEntries.size > 0 || layerTokens.size > 0 || layerOverrides.size > 0 || pendingAppearances.size > 0 || appearanceHandles.size > 0 || pendingCreationDelays.size > 0 || moves.size > 0 || activeSwaps.size > 0) snapCleanup()
+        else pendingAppearances.delete(occupantId)
         const sprite = sprites.get(occupantId)
         if (!sprite) return
         cancelSpawn(sprite)
         cancelReveal(sprite)
         destroyBubble(sprite)
-        sprite.held = false
-        heldMoveIds.delete(occupantId)
+        sprite.hiddenByColumn = undefined
         sprite.art.container.visible = true
         const { x, y } = center(cell)
         gsap.killTweensOf(sprite.art.container)
@@ -586,27 +728,26 @@ export function PixiBoard(props: Props) {
         if (distance <= 0.5) return null
         cancelSpawn(sprite)
         resetTransform(sprite.art)
-        const held = crushBlocks.size > 0
+        const sourceColumn = Math.max(0, Math.min(size - 1, Math.floor(container.x / cellSize)))
+        const destColumn = cell % size
+        const heldColumn = [sourceColumn, destColumn].find(column => columnHolds.has(column))
         const falling = y > container.y + 1
-        const timeline = gsap.timeline({ paused: held, onUpdate: scheduleRender })
+        const timeline = gsap.timeline({ paused: heldColumn !== undefined, onUpdate: scheduleRender })
+        const move: MoveEntry = { occupantId, sourceColumn, destCell: cell, timeline, driverPaused: false }
+        if (heldColumn !== undefined) move.pausedByColumn = heldColumn
+        moves.set(occupantId, move)
         timeline.to(container, { x, y, duration, ease: falling ? 'none' : 'power2.out' }, 0)
-        if (held) {
-          heldAnimations.add(timeline)
-          heldMoveIds.add(occupantId)
-        }
         timeline.eventCallback('onComplete', () => {
-          heldAnimations.delete(timeline)
-          heldMoveIds.delete(occupantId)
+          if (moves.get(occupantId) === move) moves.delete(occupantId)
           resetTransform(sprite.art)
           scheduleRender()
           onComplete()
         })
         return {
-          pause: () => { timeline.pause() },
-          resume: () => { if (!heldAnimations.has(timeline)) timeline.resume() },
+          pause: () => { move.driverPaused = true; timeline.pause() },
+          resume: () => { move.driverPaused = false; if (move.pausedByColumn === undefined) timeline.resume() },
           cancel: () => {
-            heldAnimations.delete(timeline)
-            heldMoveIds.delete(occupantId)
+            if (moves.get(occupantId) === move) moves.delete(occupantId)
             timeline.kill()
             resetTransform(sprite.art)
           },
@@ -631,21 +772,28 @@ export function PixiBoard(props: Props) {
           bubble.scale.set(0.86, 0.86)
           return bubble
         })
-        const timeline = gsap.timeline({
-          onUpdate: scheduleRender,
-          onComplete: () => {
-            resetTransform(first.art)
-            resetTransform(second.art)
-            destroyBubble(first)
-            destroyBubble(second)
-            scheduleRender()
-            onComplete()
-          },
+        const total = event.accepted ? swapDuration : invalidNudge + invalidReturn
+        const swapRecord: { timeline: gsap.core.Timeline; first: SpriteEntry; second: SpriteEntry } = { timeline: gsap.timeline(), first, second }
+        const cleanup = (): void => {
+          activeSwaps.delete(swapRecord)
+          swappingIds.delete(event.command.first.id)
+          swappingIds.delete(event.command.second.id)
+          resetTransform(first.art)
+          resetTransform(second.art)
+          destroyBubble(first)
+          destroyBubble(second)
+          scheduleRender()
+        }
+        const timeline = swapRecord.timeline
+        timeline.eventCallback('onUpdate', scheduleRender)
+        timeline.eventCallback('onComplete', () => {
+          cleanup()
+          onComplete()
         })
-        timeline.to(swapBubbles, { alpha: 0.86, duration: swapDuration * 0.25, ease: 'power1.out' }, 0)
-        for (const bubble of swapBubbles) timeline.to(bubble.scale, { x: 1, y: 1, duration: swapDuration * 0.4, ease: 'back.out(2)' }, 0)
-        timeline.to(swapBubbles, { alpha: 0, duration: swapDuration * 0.25, ease: 'power1.in' }, swapDuration * 0.75)
+        timeline.to(swapBubbles, { alpha: 0.86, duration: Math.min(0.06, total * 0.25), ease: 'power1.out' }, 0)
+        for (const bubble of swapBubbles) timeline.to(bubble.scale, { x: 1, y: 1, duration: Math.min(0.1, total * 0.4), ease: 'back.out(2)' }, 0)
         if (event.accepted) {
+          timeline.to(swapBubbles, { alpha: 0, duration: swapDuration * 0.25, ease: 'power1.in' }, swapDuration * 0.75)
           timeline.to(firstContainer, { x: firstOther.x, y: firstOther.y, duration: swapDuration, ease: 'power2.inOut' }, 0)
           timeline.to(secondContainer, { x: secondOther.x, y: secondOther.y, duration: swapDuration, ease: 'power2.inOut' }, 0)
           timeline.to([firstContainer.scale, secondContainer.scale], { x: 1.03, y: 1.03, duration: swapDuration * 0.4, ease: 'power1.out' }, 0)
@@ -659,113 +807,243 @@ export function PixiBoard(props: Props) {
           timeline.to(firstContainer, { x: firstHome.x, y: firstHome.y, duration: invalidReturn, ease: 'back.out(2.2)' }, invalidNudge)
           timeline.to(secondContainer, { x: secondHome.x, y: secondHome.y, duration: invalidReturn, ease: 'back.out(2.2)' }, invalidNudge)
           timeline.to([firstContainer.scale, secondContainer.scale], { x: 1, y: 1, duration: invalidReturn, ease: 'back.out(2.2)' }, invalidNudge)
+          // Bubbles persist through the nudge and return, fading out only as the return ends.
+          timeline.to(swapBubbles, { alpha: 0, duration: invalidReturn * 0.35, ease: 'power1.in' }, invalidNudge + invalidReturn * 0.65)
         }
-        return animationHandle(timeline, () => {
-          resetTransform(first.art)
-          resetTransform(second.art)
-          destroyBubble(first)
-          destroyBubble(second)
-        })
+        activeSwaps.add(swapRecord)
+        swappingIds.add(event.command.first.id)
+        swappingIds.add(event.command.second.id)
+        return {
+          pause: () => { timeline.pause() },
+          resume: () => { timeline.resume() },
+          cancel: () => { timeline.kill(); cleanup() },
+        }
       },
-      showEffect(event: PresentationEffectEvent, onComplete, causalDelay = 0, appearanceDelay?: number) {
-        const isCreation = event.kind === 'creation'
-        const isBooster = event.kind === 'booster'
-        const cascadeDelay = isCreation || isBooster ? 0 : Math.min(cascadeCursor * cascadeStagger, cascadeMaxDelay)
-        if (!isCreation && !isBooster) cascadeCursor++
-        // Explicit causal delays already encode combo/conversion/booster order; do not stack
-        // the generic in-update cascade stagger on top of them.
-        let effectDelay = causalDelay > 0 || event.kind === 'combo' || isBooster ? causalDelay : cascadeDelay
+      showEffect(event: PresentationEffectEvent, onComplete, delay = 0, appearanceDelay?: number, cellDelays?: ReadonlyMap<number, number>) {
+        const effectDelay = delay
+        const ownedTimelines = new Set<gsap.core.Timeline>()
+        const ownedRemovals: PendingRemoval[] = []
+        const ownedLayerTokens: symbol[] = []
+        let removalTimeline: gsap.core.Timeline | null = null
+        let layerTimeline: gsap.core.Timeline | null = null
+        let appearanceTween: gsap.core.Tween | null = null
+        let ownedPending: PendingAppearance | null = null
+        let ownedOccupantId: number | null = null
+        let playedContainer: Container | null = null
+        let finished = false
+
+        const scheduleRemoval = (occupantId: number, cell: number, impactDelay: number, impactScale: number): void => {
+          const sprite = sprites.get(occupantId)
+          if (!sprite || sprite.pendingRemoval) return
+          const token = Symbol(`hold-${occupantId}`)
+          acquireCellHold(cell, token)
+          const record: PendingRemoval = { occupantId, cell, sprite, token, impactScale, started: false, cancelled: false }
+          sprite.pendingRemoval = record
+          pendingRemovals.add(record)
+          ownedRemovals.push(record)
+          if (impactDelay <= 0) {
+            triggerRemoval(record)
+            return
+          }
+          let activeTimeline = removalTimeline
+          if (!activeTimeline) {
+            activeTimeline = gsap.timeline({ onUpdate: scheduleRender })
+            activeTimeline.eventCallback('onComplete', () => { scheduleTimelines.delete(activeTimeline!) })
+            scheduleTimelines.add(activeTimeline)
+            ownedTimelines.add(activeTimeline)
+            removalTimeline = activeTimeline
+          }
+          activeTimeline.call(() => triggerRemoval(record), undefined, impactDelay)
+        }
+        // Board blocker layers (jelly/frosting/chocolate/overlay) follow damage
+        // impact times; HUD score/objectives stay authoritative and immediate.
+        // This is a presentation boundary only, never gameplay gating.
+        const stageLayers = (layers: readonly Readonly<{ index: number; jelly: number; frosting: number; chocolate: boolean; overlay: number }>[]): void => {
+          for (const layer of layers) {
+            const index = layer.index
+            if (!Number.isInteger(index) || index < 0 || index >= size * size) continue
+            const impactDelay = effectDelay + (cellDelays?.get(index) ?? 0)
+            const values: LayerOverride = { jelly: layer.jelly, frosting: layer.frosting, chocolate: layer.chocolate, overlay: layer.overlay }
+            if (impactDelay <= 0) {
+              if (pendingLayerCells.has(index)) {
+                layerOverrides.set(index, values)
+                if (latestSnapshot) syncCells(latestSnapshot)
+              } else {
+                layerOverrides.delete(index)
+              }
+              continue
+            }
+            if (!layerOverrides.has(index)) {
+              const current = currentCellLayers[index] ?? EMPTY_CELL_LAYERS
+              layerOverrides.set(index, { jelly: current.jelly, frosting: current.frosting, chocolate: current.chocolate, overlay: current.overlay })
+            }
+            const token = Symbol(`layer-${index}`)
+            layerTokens.set(token, index)
+            let set = pendingLayerCells.get(index)
+            if (!set) {
+              set = new Set()
+              pendingLayerCells.set(index, set)
+            }
+            set.add(token)
+            ownedLayerTokens.push(token)
+            let activeTimeline = layerTimeline
+            if (!activeTimeline) {
+              activeTimeline = gsap.timeline({ onUpdate: scheduleRender })
+              activeTimeline.eventCallback('onComplete', () => { scheduleTimelines.delete(activeTimeline!) })
+              scheduleTimelines.add(activeTimeline)
+              ownedTimelines.add(activeTimeline)
+              layerTimeline = activeTimeline
+            }
+            activeTimeline.call(() => {
+              if (layerTokens.get(token) === undefined) return
+              layerOverrides.set(index, values)
+              releaseLayerToken(token)
+              if (latestSnapshot) syncCells(latestSnapshot)
+              scheduleRender()
+            }, undefined, impactDelay)
+          }
+        }
+
         if (event.kind === 'creation') pendingCreationDelays.set(event.occupantId, effectDelay)
         if (event.kind === 'damage') {
-          for (const cell of event.cells) {
-            const impact = fishImpacts.get(cell)
-            if (impact) effectDelay = Math.max(effectDelay, impact.delay)
-          }
-          const cause: Readonly<{ anchor: number; special: 'horizontal' | 'vertical' }> | null = event.cause && (event.cause.special === 'horizontal' || event.cause.special === 'vertical')
-            ? { anchor: event.cause.anchor, special: event.cause.special }
-            : null
+          const impactScale = event.cause
+            ? event.cause.special === 'bomb' ? 1.35 : event.cause.special === 'wrapped' ? 1.22 : 1.12
+            : 1
           for (const occupantId of event.removedIds) {
             const cell = spriteCells.get(occupantId)
-            const stripeOffset = cause && cell !== undefined ? stripeImpactSeconds(cause.anchor, cell, cause.special, size) : 0
-            const baseDelay = effectDelay + stripeOffset
-            const impact = cell === undefined ? undefined : fishImpacts.get(cell)
-            const crushDelay = impact && (impact.occupantId === null || impact.occupantId === occupantId) ? Math.max(baseDelay, impact.delay) : baseDelay
-            const impactScale = event.cause
-              ? event.cause.special === 'bomb' ? 1.35 : event.cause.special === 'wrapped' ? 1.22 : 1.12
-              : 1
-            crushOccupant(occupantId, crushDelay, impactScale)
+            if (cell === undefined) continue
+            scheduleRemoval(occupantId, cell, effectDelay + (cellDelays?.get(cell) ?? 0), impactScale)
           }
-          for (const cell of event.cells) fishImpacts.delete(cell)
-        } else if (event.kind === 'special' && event.special === 'fish' && event.target !== undefined) {
-          let occupantId: number | null = null
-          for (const [id, cell] of spriteCells) if (cell === event.target && sprites.has(id)) { occupantId = id; break }
-          fishImpacts.set(event.target, { delay: effectDelay + FISH_TRAVEL_DURATION, occupantId })
+          if (event.layers?.length) stageLayers(event.layers)
         }
-        let appearanceHandle: gsap.core.Tween | null = null
-        let pendingAppearance: PendingAppearance | null = null
         if (event.kind === 'conversion') {
-          // Appearance is its own milestone. Color Bomb targets become visible as their
-          // converted special at swap completion while the conversion bubble/flash starts
-          // later; other conversions default to their effect onset.
-          const key = appearanceKey({ color: event.color, special: event.special })
-          pendingAppearance = { key, color: event.color, special: event.special }
-          pendingAppearances.set(event.occupantId, pendingAppearance)
-          const delay = Math.max(0, appearanceDelay ?? effectDelay)
-          const appearance = pendingAppearance
-          if (delay <= 0) applyConversionAppearance(event.occupantId, appearance)
-          else appearanceHandle = gsap.delayedCall(delay, () => applyConversionAppearance(event.occupantId, appearance))
+          const sprite = sprites.get(event.occupantId) ?? crushSprites.get(event.occupantId)
+          const boardCandy = latestSnapshot?.game.board.find(candy => candy?.id === event.occupantId)
+          const previous: ArtSpec = sprite
+            ? { ...sprite.displayed }
+            : boardCandy
+              ? { color: boardCandy.color, special: boardCandy.special, licorice: boardCandy.licorice, temporary: boardCandy.temporary }
+              : { color: event.color }
+          const target: ArtSpec = { color: event.color, special: event.special }
+          const pending: PendingAppearance = { previous, previousKey: appearanceKey(previous), target, targetKey: appearanceKey(target) }
+          pendingAppearances.set(event.occupantId, pending)
+          ownedPending = pending
+          ownedOccupantId = event.occupantId
+          const appearanceDelaySeconds = Math.max(0, appearanceDelay ?? effectDelay)
+          const apply = (): void => {
+            if (appearanceTween) {
+              appearanceHandles.delete(appearanceTween)
+              appearanceTween = null
+            }
+            applyConversionAppearance(event.occupantId, pending)
+          }
+          if (appearanceDelaySeconds <= 0) apply()
+          else {
+            appearanceTween = gsap.delayedCall(appearanceDelaySeconds, apply)
+            appearanceHandles.add(appearanceTween)
+          }
         }
-        let cleanup = () => {}
+
         const cellColor = new Map<number, number>()
         for (const [id, cell] of spriteCells) {
           const sprite = sprites.get(id) ?? crushSprites.get(id)
           if (!sprite) continue
-          const hex = crushColors[sprite.appearanceKey.split(':')[0] ?? '']
+          const hex = crushColors[sprite.displayed.color]
           if (hex !== undefined) cellColor.set(cell, hex)
         }
-        const playback = createBoardEffect(event, { extent, gridSize: size, center, colorAt: cell => cellColor.get(cell) }, scheduleRender, () => { cleanup(); onComplete() }, effectDelay)
-        cleanup = () => {
-          if (event.kind === 'creation') pendingCreationDelays.delete(event.occupantId)
-          if (event.kind === 'conversion' && pendingAppearance && pendingAppearances.get(event.occupantId) === pendingAppearance) {
-            pendingAppearances.delete(event.occupantId)
+        const finish = (): void => {
+          if (finished) return
+          finished = true
+          if (playedContainer) {
+            effectLayers.delete(playedContainer)
+            playedContainer.destroy({ children: true })
+            playedContainer = null
           }
-          appearanceHandle?.kill()
-          appearanceHandle = null
-          effectLayers.delete(playback.container)
-          playback.container.destroy({ children: true })
+          if (event.kind === 'creation' && pendingCreationDelays.get(event.occupantId) === effectDelay) pendingCreationDelays.delete(event.occupantId)
           scheduleRender()
+          onComplete()
         }
+        const playback = createBoardEffect(event, { extent, gridSize: size, center, colorAt: cell => cellColor.get(cell) }, scheduleRender, finish, effectDelay, cellDelays)
+        playedContainer = playback.container
         effectLayers.add(playback.container)
         app.stage.addChild(playback.container)
+        const pauseOwned = (): void => {
+          for (const timeline of ownedTimelines) timeline.pause()
+          appearanceTween?.pause()
+        }
+        const resumeOwned = (): void => {
+          for (const timeline of ownedTimelines) timeline.resume()
+          appearanceTween?.resume()
+        }
+        const cancelOwned = (): void => {
+          finished = true
+          if (playedContainer) {
+            effectLayers.delete(playedContainer)
+            playedContainer.destroy({ children: true })
+            playedContainer = null
+          }
+          if (event.kind === 'creation' && pendingCreationDelays.get(event.occupantId) === effectDelay) pendingCreationDelays.delete(event.occupantId)
+          if (appearanceTween) {
+            appearanceHandles.delete(appearanceTween)
+            appearanceTween.kill()
+            appearanceTween = null
+          }
+          if (ownedPending && ownedOccupantId !== null && pendingAppearances.get(ownedOccupantId) === ownedPending) pendingAppearances.delete(ownedOccupantId)
+          for (const timeline of ownedTimelines) {
+            timeline.kill()
+            scheduleTimelines.delete(timeline)
+          }
+          ownedTimelines.clear()
+          for (const record of ownedRemovals) if (!record.started) cancelPendingRemoval(record)
+          for (const token of ownedLayerTokens) releaseLayerToken(token)
+          if (latestSnapshot) syncCells(latestSnapshot)
+          scheduleRender()
+        }
         return {
-          pause: () => { playback.pause(); appearanceHandle?.pause() },
-          resume: () => { playback.resume(); appearanceHandle?.resume() },
-          cancel: () => { playback.cancel(); cleanup() },
+          pause: () => { playback.pause(); pauseOwned() },
+          resume: () => { playback.resume(); resumeOwned() },
+          cancel: () => { playback.cancel(); cancelOwned() },
         }
       },
       cueSound(sound, delay, onComplete) {
-        if (reducedMotion || lifecycle.disposed) {
+        if (lifecycle.disposed) {
           onComplete()
           return null
         }
+        let cancelled = false
+        let cue: gsap.core.Tween | null = null
         const play = (): void => {
-          if (lifecycle.disposed) {
-            onComplete()
+          if (cue) {
+            pendingSoundCues.delete(cue)
+            cue = null
+          }
+          if (cancelled || lifecycle.disposed) {
+            if (!cancelled) onComplete()
             return
           }
+          scheduleRender()
           try {
             latestRef.current.onPresentationSound?.(sound)
           } catch {
             /* Audio failure must never block presentation. */
           }
+          scheduleRender()
           onComplete()
         }
-        if (delay <= 0) {
-          queueMicrotask(play)
-          return null
+        cue = gsap.delayedCall(Math.max(0, delay), play)
+        pendingSoundCues.add(cue)
+        return {
+          pause: () => { cue?.pause() },
+          resume: () => { cue?.resume() },
+          cancel: () => {
+            cancelled = true
+            if (cue) {
+              pendingSoundCues.delete(cue)
+              cue.kill()
+              cue = null
+            }
+          },
         }
-        const tween = gsap.delayedCall(delay, play)
-        return animationHandle(tween)
       },
       terminalPresented(attempt, status) {
         latestRef.current.onTerminalPresented(attempt, status)
@@ -775,6 +1053,14 @@ export function PixiBoard(props: Props) {
       const { game, moving } = latestRef.current
       const candy = game.board[index]
       if (game.status !== 'playing' || !candy || isTemporaryWrapped(candy) || moving.has(candy.id) || game.overlay[index]) return null
+      if (cellHolds.has(index) || columnHolds.has(index % size) || moves.has(candy.id) || swappingIds.has(candy.id)) return null
+      const sprite = sprites.get(candy.id)
+      if (!sprite || sprite.pendingRemoval || sprite.hiddenByColumn !== undefined || sprite.creationPending) return null
+      if (spriteCells.get(candy.id) !== index) return null
+      const container = sprite.art.container
+      if (!container.visible || !container.parent) return null
+      const { x, y } = center(index)
+      if (Math.hypot(container.x - x, container.y - y) > cellSize / 2) return null
       return { index, id: candy.id }
     }
     const unsubscribeArt = subscribeArt(() => updateRef.current?.())
@@ -833,7 +1119,6 @@ export function PixiBoard(props: Props) {
       setActivePresentationDriver(created)
       updateRef.current = () => {
         const current = latestRef.current
-        cascadeCursor = 0
         created.update({ generation: current.attempt, log: current.presentation, snapshot: { game: current.game, moving: current.moving, selected: current.selected } })
         scheduleHint()
       }
@@ -855,22 +1140,35 @@ export function PixiBoard(props: Props) {
         driver.dispose()
       }
       updateRef.current = null
+      for (const cue of pendingSoundCues) cue.kill()
+      pendingSoundCues.clear()
       for (const effect of effectLayers) effect.destroy({ children: true })
       effectLayers.clear()
-      for (const timeline of heldAnimations) timeline.kill()
-      heldAnimations.clear()
-      heldMoveIds.clear()
-      for (const queued of pendingHiddenCrushes.splice(0)) queued.container.destroy({ children: true })
-      for (const entry of crushEntries) { entry.timeline.kill(); entry.container.destroy({ children: true }) }
-      crushEntries.clear()
-      crushSprites.clear()
-      crushBlocks.clear()
+      for (const timeline of scheduleTimelines) timeline.kill()
+      scheduleTimelines.clear()
+      for (const tween of appearanceHandles) tween.kill()
+      appearanceHandles.clear()
+      for (const record of pendingRemovals) {
+        record.cancelled = true
+        if (record.sprite.pendingRemoval === record) record.sprite.pendingRemoval = undefined
+      }
+      pendingRemovals.clear()
+      cellHolds.clear()
+      columnHolds.clear()
+      for (const move of moves.values()) move.timeline.kill()
+      moves.clear()
+      for (const swap of activeSwaps) swap.timeline.kill()
+      activeSwaps.clear()
+      swappingIds.clear()
+      cancelCrushes()
+      layerOverrides.clear()
+      pendingLayerCells.clear()
+      layerTokens.clear()
       for (const sprite of sprites.values()) { cancelSpawn(sprite); cancelReveal(sprite); destroyBubble(sprite); sprite.art.destroy() }
       sprites.clear()
       spriteCells.clear()
       pendingCreationDelays.clear()
       pendingAppearances.clear()
-      fishImpacts.clear()
       if (initialized) app.destroy(true, { children: true })
       else { backdrop.destroy(); for (const art of cellArts) art.destroy() }
     }

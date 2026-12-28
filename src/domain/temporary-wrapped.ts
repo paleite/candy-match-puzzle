@@ -106,7 +106,8 @@ export function resolveStabilityTick(initial: Resolution): Resolution {
       const before = [...state.game.board]
       before[trigger.index] = { id: current.id, color: current.color }
       const targetCells = areaCells(8, trigger.index, trigger.radius).filter(index => state.game.level.topology.playable[index])
-      const executed = executeEffects({ ...state.game, board: before }, [{ cells: targetCells }], wave)
+      const source = { special: 'wrapped' as const, anchor: trigger.index, occupantId: trigger.sourceId }
+      const executed = executeEffects({ ...state.game, board: before }, [{ cells: targetCells, source }], wave)
       wave = executed.wave
       const scored = executed.removedIds.has(trigger.occupantId) ? awardScore(executed.game, scorePoints.specialRemoval - scorePoints.candyRemoval) : executed.game
       const moving = new Set([...state.moving].filter(id => !executed.removedIds.has(id)))

@@ -100,7 +100,7 @@ export function submitBooster(resolution: Resolution, command: BoosterCommand, i
         },
         { kind: 'booster', booster: 'hammer', phase: 'activate', anchor: index, occupantId: occupant.id },
         { kind: 'booster', booster: 'hammer', phase: 'impact', anchor: index, occupantId: occupant.id },
-        { kind: 'damage', cells: [index], removedIds: [...damage.removedIds] },
+        { kind: 'damage', cells: [index], removedIds: [...damage.removedIds], ...(damage.layers.length ? { layers: damage.layers } : {}) },
         { kind: 'booster', booster: 'hammer', phase: 'complete', anchor: index, occupantId: occupant.id },
       )
       return { accepted: true, resolution: advanceResolution(hammered, hammered.queue.tick, rules), reason: null }

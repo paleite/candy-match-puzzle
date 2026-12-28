@@ -39,6 +39,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     game = awardScore(converted, conversionPoints + scorePoints.specialActivation[left.special] + scorePoints.specialActivation[right.special])
     const bombIndex = left.special === 'bomb' ? second : right.special === 'bomb' ? first : undefined
     const bombPartner = bombIndex === undefined ? undefined : bombIndex === second ? right : left
+    const bombOccupant = bombIndex === undefined ? undefined : game.board[bombIndex]
     if (bombIndex !== undefined && bombPartner) {
       const targetCells = bombPartner.special === 'bomb'
         ? game.level.topology.playable.flatMap((playable, index) => playable ? [index] : [])
@@ -47,11 +48,14 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
         kind: 'special',
         special: 'bomb',
         anchor: bombIndex,
+        ...(bombOccupant ? { occupantId: bombOccupant.id } : {}),
         targetCells,
         ...(bombPartner.special === 'bomb' ? {} : { targetColor: bombPartner.color }),
       }
     }
-    const conversionSource = bombIndex === undefined ? undefined : { special: 'bomb' as const, anchor: bombIndex }
+    const conversionSource = bombIndex === undefined || !bombOccupant
+      ? undefined
+      : { special: 'bomb' as const, anchor: bombIndex, occupantId: bombOccupant.id }
     const retainedCells = new Set(game.board.flatMap((occupant, index) => occupant && conversions.has(occupant.id) ? [index] : []))
     const wrappedStripe = plan.wrappedStripe
     const wrappedCauses = wrappedStripe?.causes
@@ -60,6 +64,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
         kind: 'combo',
         combo: 'wrapped-stripe',
         anchor: wrappedStripe.anchor,
+        occupantId: wrappedStripe.occupantId,
         color: wrappedStripe.color,
         stripeColor: wrappedStripe.stripeColor,
         stripe: wrappedStripe.stripe,
@@ -70,10 +75,15 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     for (let footprintIndex = 0; footprintIndex < plan.footprints.length; footprintIndex++) {
       const cells = plan.footprints[footprintIndex]!
       const lineCause = wrappedCauses?.[footprintIndex]
+      const source = lineCause
+        ? { special: lineCause.orientation, anchor: lineCause.anchor, occupantId: lineCause.occupantId }
+        : footprintIndex === 0 && plan.wrappedWrapped
+          ? plan.wrappedWrapped
+          : conversionSource
       effects.push({
         cells: cells.filter(index => !retainedCells.has(index)),
         suppressActivation: suppressed,
-        ...(lineCause ? { source: { special: lineCause.orientation, anchor: lineCause.anchor } } : conversionSource ? { source: conversionSource } : {}),
+        ...(source ? { source } : {}),
       })
     }
     for (const conversion of plan.conversions) {
@@ -105,9 +115,10 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     const partner = left.special ? right : left
     if (special === 'bomb' && first !== second && !partner.licorice) {
       game = awardScore(game, scorePoints.specialActivation.bomb)
+      const bombOccupant = game.board[anchor]!
       const targetCells = specialCells(game, anchor, 'bomb', partner.color)
-      bombEvent = { kind: 'special', special: 'bomb', anchor, targetColor: partner.color, targetCells }
-      effects.push({ cells: targetCells, suppressActivation: new Set([game.board[anchor]!.id]), source: { special: 'bomb', anchor } })
+      bombEvent = { kind: 'special', special: 'bomb', anchor, occupantId: bombOccupant.id, targetColor: partner.color, targetCells }
+      effects.push({ cells: targetCells, suppressActivation: new Set([bombOccupant.id]), source: { special: 'bomb', anchor, occupantId: bombOccupant.id } })
     } else if (special === 'fish' && !matchGroups.some(group => group.cells.includes(anchor))) {
       effects.push({ cells: [anchor] })
     }

@@ -1,5 +1,5 @@
 import type { Color, Game, TemporaryWrappedRequest } from './core'
-import { applyDamage } from './damage'
+import { applyDamage, type CellLayerSnapshot } from './damage'
 import { areaCells, type DamageEffect } from './effects'
 import { canActivateDestructionEffect } from './eligibility'
 import type { MatchWave } from './match-wave'
@@ -8,12 +8,13 @@ import { awardScore, finalizeAttempt, scoreDamage, scorePoints } from './scoring
 import { bombTargetColor, fishCandidates, specialCells } from './special-effects'
 import type { Special } from './specials'
 
-export type PresentationCause = Readonly<{ special: Special; anchor: number }>
+export type { CellLayerSnapshot }
+export type PresentationCause = Readonly<{ special: Special; anchor: number; occupantId?: number }>
 export type CreationPresentationEvent = Readonly<{ kind: 'creation'; anchor: number; occupantId: number; color: Color; special: Special }>
 export type DamagePresentationEvent =
-  | Readonly<{ kind: 'damage'; cells: readonly number[]; removedIds: readonly number[]; cause?: PresentationCause }>
+  | Readonly<{ kind: 'damage'; cells: readonly number[]; removedIds: readonly number[]; layers?: readonly CellLayerSnapshot[]; cause?: PresentationCause }>
   | Readonly<{ kind: 'conversion'; anchor: number; occupantId: number; color: Color; special: Special; cause?: PresentationCause }>
-  | Readonly<{ kind: 'combo'; combo: 'wrapped-stripe'; anchor: number; color: Color; stripeColor: Color; stripe: 'horizontal' | 'vertical'; rows: readonly number[]; columns: readonly number[] }>
+  | Readonly<{ kind: 'combo'; combo: 'wrapped-stripe'; anchor: number; occupantId?: number; color: Color; stripeColor: Color; stripe: 'horizontal' | 'vertical'; rows: readonly number[]; columns: readonly number[] }>
   | CreationPresentationEvent
   | Readonly<{ kind: 'special'; special: 'wrapped'; anchor: number; occupantId: number; sourceOccupantId?: number; color?: Color; phase: 'first' | 'second'; targetCells: readonly number[]; cause?: PresentationCause }>
   | Readonly<{ kind: 'special'; special: Exclude<Special, 'wrapped'>; anchor: number; occupantId?: number; target?: number; color?: Color; targetColor?: Color; targetCells?: readonly number[]; impact?: 'horizontal' | 'vertical' | 'wrapped'; cause?: PresentationCause }>
@@ -71,7 +72,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
         ...(parentSource ? { cause: parentSource } : {}),
       })
       effect = targetCells ? { cells: targetCells } : { cells: [target] }
-      impactSource = { special: 'fish', anchor: target }
+      impactSource = { special: 'fish', anchor: target, ...(queued.occupantId !== undefined ? { occupantId: queued.occupantId } : {}) }
     } else effect = queued
     const effectSource = impactSource ?? parentSource
     for (const index of new Set(effect.cells)) {
@@ -85,7 +86,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
         pending.push({
           fish: true,
           excluded: new Set(effect.cells),
-          source: effectSource ?? { special, anchor: index },
+          source: effectSource ?? { special, anchor: index, occupantId: occupant.id },
           occupantId: occupant.id,
           origin: index,
           color: occupant.color,
@@ -95,19 +96,25 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
         const cells = specialCells(game, index, special)
         temporaryWrapped.push({ index, color: occupant.color, radius: 1, sourceId: occupant.id })
         presentation.push({ kind: 'special', special: 'wrapped', anchor: index, occupantId: occupant.id, phase: 'first', targetCells: cells.filter(cell => cell !== index), ...(effectSource ? { cause: effectSource } : {}) })
-        pending.push({ cells: cells.filter(cell => cell !== index), source: { special, anchor: index } })
+        pending.push({ cells: cells.filter(cell => cell !== index), source: { special, anchor: index, occupantId: occupant.id } })
       } else {
         const targetColor = special === 'bomb' ? bombTargetColor(game) : undefined
         const cells = specialCells(game, index, special, targetColor)
         presentation.push({ kind: 'special', special, anchor: index, occupantId: occupant.id, targetCells: cells, ...(targetColor ? { targetColor } : {}), ...(effectSource ? { cause: effectSource } : {}) })
-        pending.push({ cells: cells.filter(cell => cell !== index), source: { special, anchor: index } })
+        pending.push({ cells: cells.filter(cell => cell !== index), source: { special, anchor: index, occupantId: occupant.id } })
       }
     }
     const damageEffect: DamageEffect = effect.adjacent?.length ? { cells: effect.cells, adjacent: effect.adjacent } : { cells: effect.cells }
     const result = applyDamage(game, [damageEffect])
     const scored = scoreDamage(game, result.game, result.removedIds)
     game = scored
-    presentation.push({ kind: 'damage', cells: [...new Set([...effect.cells, ...(effect.adjacent ?? [])])], removedIds: [...result.removedIds], ...(effectSource ? { cause: effectSource } : {}) })
+    presentation.push({
+      kind: 'damage',
+      cells: [...new Set([...effect.cells, ...(effect.adjacent ?? [])])],
+      removedIds: [...result.removedIds],
+      ...(result.layers.length ? { layers: result.layers } : {}),
+      ...(effectSource ? { cause: effectSource } : {}),
+    })
     for (const id of result.removedIds) removedIds.add(id)
     chocolateRemoved ||= result.chocolateRemoved
   }

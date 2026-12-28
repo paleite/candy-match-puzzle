@@ -89,15 +89,21 @@ describe('[reference-conformance] Booster presentation scheduling', () => {
     const target = { index: fixture.index(0, 0), id: fixture.idAt(0, 0) }
     const submission = submitBooster(fixture.resolution, { booster: 'hammer', target }, inventory, gameplayRules)
     const shown: { event: PresentationEffectEvent; delay: number }[] = []
-    const driver = new PresentationDriver(captureHost(shown), PRESENTATION_TIMING, () => 0)
+    const cues: { sound: string; delay: number }[] = []
+    const driver = new PresentationDriver({
+      ...captureHost(shown),
+      cueSound: (sound, delay) => { cues.push({ sound, delay }); return null },
+    }, PRESENTATION_TIMING, () => 0)
     driver.update({ generation: 1, log: submission.resolution.presentation, snapshot: { game: submission.resolution.game, moving: new Set(), selected: null } })
     const hammer = shown.filter(entry => entry.event.kind === 'booster' && entry.event.booster === 'hammer')
     expect(hammer.map(entry => entry.event.kind === 'booster' ? entry.event.phase : '')).toEqual(['activate', 'impact', 'complete'])
-    expect(hammer[0]?.delay).toBeCloseTo(0)
-    expect(hammer[1]?.delay).toBeCloseTo(PRESENTATION_TIMING.hammerAnticipationSeconds)
-    expect(hammer[2]?.delay).toBeCloseTo(PRESENTATION_TIMING.hammerAnticipationSeconds + PRESENTATION_TIMING.hammerRecoverySeconds)
+    expect(hammer[0]?.delay).toBe(0)
+    expect(hammer[1]?.delay).toBeCloseTo(0.32, 8)
+    expect(hammer[2]?.delay).toBeCloseTo(0.58, 8)
     const damage = shown.find(entry => entry.event.kind === 'damage' && entry.event.cells.includes(target.index))
-    expect(damage?.delay).toBeCloseTo(PRESENTATION_TIMING.hammerAnticipationSeconds)
+    expect(damage?.delay).toBeCloseTo(0.32, 8)
+    expect(damage?.event).toMatchObject({ layers: [{ index: target.index, jelly: 0, frosting: 0, chocolate: false, overlay: 0 }] })
+    expect(cues).toEqual([{ sound: 'sfx-ui-click', delay: 0 }, { sound: 'sfx-match', delay: 0.32 }])
     driver.dispose()
   })
 
@@ -106,8 +112,10 @@ describe('[reference-conformance] Booster presentation scheduling', () => {
     const submission = submitBooster(fixture.resolution, { booster: 'shuffle' }, inventory, gameplayRules)
     const shown: { event: PresentationEffectEvent; delay: number }[] = []
     const moves: { occupantId: number; cell: number; duration: number }[] = []
+    const cues: { sound: string; delay: number }[] = []
     const host: PresentationHost = {
       ...captureHost(shown),
+      cueSound: (sound, delay) => { cues.push({ sound, delay }); return null },
       animateOccupant: (occupantId, cell, duration) => {
         if (duration !== PRESENTATION_TIMING.reshuffleSeconds) return null
         moves.push({ occupantId, cell, duration })
@@ -117,7 +125,8 @@ describe('[reference-conformance] Booster presentation scheduling', () => {
     const driver = new PresentationDriver(host, PRESENTATION_TIMING, () => 0)
     driver.update({ generation: 1, log: submission.resolution.presentation, snapshot: { game: submission.resolution.game, moving: new Set(), selected: null } })
     const moveEvent = shown.find(entry => entry.event.kind === 'booster' && entry.event.booster === 'shuffle' && entry.event.phase === 'move')
-    expect(moveEvent?.delay).toBeCloseTo(0)
+    expect(shown.map(entry => [entry.event.kind === 'booster' && entry.event.phase, entry.delay])).toEqual([['activate', 0], ['move', 0], ['complete', 0.42]])
+    expect(cues).toEqual([{ sound: 'sfx-ui-click', delay: 0 }, { sound: 'sfx-swap', delay: 0 }])
     if (!moveEvent || moveEvent.event.kind !== 'booster' || moveEvent.event.booster !== 'shuffle' || moveEvent.event.phase !== 'move') throw new Error('Expected shuffle move effect')
     expect(moves).toHaveLength(moveEvent.event.moves.length)
     expect(moves.every(move => move.duration === PRESENTATION_TIMING.reshuffleSeconds)).toBe(true)
@@ -128,11 +137,16 @@ describe('[reference-conformance] Booster presentation scheduling', () => {
     const fixture = createFixture({ layout: boardLayout() })
     const submission = submitBooster(fixture.resolution, { booster: 'extraMoves' }, inventory, gameplayRules)
     const shown: { event: PresentationEffectEvent; delay: number }[] = []
-    const driver = new PresentationDriver(captureHost(shown), PRESENTATION_TIMING, () => 0)
+    const cues: { sound: string; delay: number }[] = []
+    const driver = new PresentationDriver({
+      ...captureHost(shown),
+      cueSound: (sound, delay) => { cues.push({ sound, delay }); return null },
+    }, PRESENTATION_TIMING, () => 0)
     driver.update({ generation: 1, log: submission.resolution.presentation, snapshot: { game: submission.resolution.game, moving: new Set(), selected: null } })
     expect(shown).toHaveLength(1)
-    expect(shown[0]?.delay).toBeCloseTo(0)
+    expect(shown[0]?.delay).toBe(0)
     expect(shown[0]?.event).toMatchObject({ kind: 'booster', booster: 'extraMoves', phase: 'complete' })
+    expect(cues).toEqual([{ sound: 'sfx-ui-click', delay: 0 }])
     driver.dispose()
   })
 })

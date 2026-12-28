@@ -3,9 +3,10 @@ import { areaCells, type Axis, stripeCells } from './effects'
 import { isTemporaryWrapped } from './eligibility'
 import type { Special } from './specials'
 
-export type WrappedStripeCause = Readonly<{ orientation: Axis; anchor: number }>
+export type WrappedStripeCause = Readonly<{ orientation: Axis; anchor: number; occupantId: number }>
 export type WrappedStripePlan = Readonly<{
   anchor: number
+  occupantId: number
   color: Color
   stripeColor: Color
   stripe: Axis
@@ -13,6 +14,7 @@ export type WrappedStripePlan = Readonly<{
   columns: readonly number[]
   causes: readonly (WrappedStripeCause | undefined)[]
 }>
+export type WrappedWrappedCause = Readonly<{ special: 'wrapped'; anchor: number; occupantId: number }>
 
 export type CombinationPlan = Readonly<{
   footprints: readonly (readonly number[])[]
@@ -20,6 +22,7 @@ export type CombinationPlan = Readonly<{
   fish: readonly (Special | undefined)[]
   temporaryWrapped: readonly TemporaryWrappedRequest[]
   wrappedStripe?: WrappedStripePlan
+  wrappedWrapped?: WrappedWrappedCause
 }>
 
 /** Plan the immediate effects; the resolver owns damage, RNG and delayed execution. */
@@ -33,6 +36,7 @@ export function planCombination(game: Game, source: number, destination: number)
   const temporaryWrapped: TemporaryWrappedRequest[] = []
   const isStripe = (special: Special | undefined): special is Axis => special === 'horizontal' || special === 'vertical'
   let wrappedStripe: Omit<WrappedStripePlan, 'causes'> | undefined
+  let wrappedWrapped: WrappedWrappedCause | undefined
   if (left.special === 'bomb' && right.special === 'bomb') {
     footprints.push(game.level.topology.playable.flatMap((playable, index) => playable ? [index] : []))
     causes.push(undefined)
@@ -56,6 +60,7 @@ export function planCombination(game: Game, source: number, destination: number)
   } else if (left.special === 'wrapped' && right.special === 'wrapped') {
     footprints.push(areaCells(8, destination, 2))
     causes.push(undefined)
+    wrappedWrapped = { special: 'wrapped', anchor: destination, occupantId: right.id }
     temporaryWrapped.push({ index: destination, color: right.color, radius: 2, sourceId: right.id })
   } else if ((left.special === 'wrapped' && isStripe(right.special)) || (right.special === 'wrapped' && isStripe(left.special))) {
     const wrapped = left.special === 'wrapped' ? left : right
@@ -67,18 +72,18 @@ export function planCombination(game: Game, source: number, destination: number)
     const columns = [centerColumn - 1, centerColumn, centerColumn + 1].filter(column => column >= 0 && column < 8)
     const rowLines = rows.map(row => {
       const anchor = row * 8 + centerColumn
-      return { cells: stripeCells(game.board, 8, anchor, 'horizontal'), cause: { orientation: 'horizontal' as const, anchor } }
+      return { cells: stripeCells(game.board, 8, anchor, 'horizontal'), cause: { orientation: 'horizontal' as const, anchor, occupantId: wrapped.id } }
     })
     const columnLines = columns.map(column => {
       const anchor = centerRow * 8 + column
-      return { cells: stripeCells(game.board, 8, anchor, 'vertical'), cause: { orientation: 'vertical' as const, anchor } }
+      return { cells: stripeCells(game.board, 8, anchor, 'vertical'), cause: { orientation: 'vertical' as const, anchor, occupantId: wrapped.id } }
     })
     const ordered = stripeAxis === 'horizontal' ? [...rowLines, ...columnLines] : [...columnLines, ...rowLines]
     for (const line of ordered) {
       footprints.push(line.cells)
       causes.push(line.cause)
     }
-    wrappedStripe = { anchor: destination, color: wrapped.color, stripeColor: stripe.color, stripe: stripeAxis, rows, columns }
+    wrappedStripe = { anchor: destination, occupantId: wrapped.id, color: wrapped.color, stripeColor: stripe.color, stripe: stripeAxis, rows, columns }
   } else {
     const radius = 0
     for (let offset = -radius; offset <= radius; offset++) {
@@ -106,5 +111,6 @@ export function planCombination(game: Game, source: number, destination: number)
     fish,
     temporaryWrapped,
     ...(wrappedStripe ? { wrappedStripe: { ...wrappedStripe, causes } } : {}),
+    ...(wrappedWrapped ? { wrappedWrapped } : {}),
   }
 }

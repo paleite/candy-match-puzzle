@@ -262,25 +262,30 @@ export class AudioManager {
   }
 
   playEffect(id: EffectId): void {
-    if (!this.unlocked || this.muted || this.paused || document.hidden) return
-    const context = this.context
-    const categories = this.categories
-    if (!context || !categories) return
-    const buffer = this.buffers.get(id)
-    if (!buffer) return
-    const source = context.createBufferSource()
-    source.buffer = buffer
-    source.connect(categories[AUDIO_ASSETS[id].category])
-    this.effectSources.add(source)
-    source.onended = () => {
-      this.effectSources.delete(source)
-      source.disconnect()
-    }
     try {
-      source.start(0)
+      if (!this.unlocked || this.muted || this.paused || document.hidden) return
+      const context = this.context
+      const categories = this.categories
+      if (!context || !categories) return
+      const buffer = this.buffers.get(id)
+      if (!buffer) return
+      if (context.state === 'suspended') void context.resume().catch(() => undefined)
+      const source = context.createBufferSource()
+      source.buffer = buffer
+      source.connect(categories[AUDIO_ASSETS[id].category])
+      this.effectSources.add(source)
+      source.onended = () => {
+        this.effectSources.delete(source)
+        source.disconnect()
+      }
+      try {
+        source.start(0)
+      } catch {
+        this.effectSources.delete(source)
+        source.disconnect()
+      }
     } catch {
-      this.effectSources.delete(source)
-      source.disconnect()
+      /* Audio is presentation-only and must never throw into gameplay. */
     }
   }
 
