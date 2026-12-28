@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 150" role="img" aria-labelledby="title description">
+<title id="title">Presentation acceptance boundaries</title>
+<desc id="description">A recording feeds a pure planner, which produces a plan for the player. The player executes operations on the Pixi scene.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#334155"/></marker></defs>
+<rect width="760" height="150" rx="12" fill="#f1f5f9"/>
+<g fill="#fff" stroke="#64748b" stroke-width="1.5"><rect x="14" y="46" width="154" height="52" rx="8"/><rect x="204" y="46" width="154" height="52" rx="8"/><rect x="394" y="46" width="154" height="52" rx="8"/><rect x="584" y="46" width="162" height="52" rx="8"/></g>
+<g stroke="#334155" stroke-width="2" marker-end="url(#arrow)"><path d="M168 72 H200"/><path d="M358 72 H390"/><path d="M548 72 H580"/></g>
+<g font-family="system-ui,sans-serif" text-anchor="middle" fill="#0f172a" font-size="16"><text x="91" y="68">Recording</text><text x="91" y="87" font-size="12">Logical events</text><text x="281" y="68">Planner</text><text x="281" y="87" font-size="12">Timed operations</text><text x="471" y="68">Player</text><text x="471" y="87" font-size="12">Playback lifecycle</text><text x="665" y="68">Pixi scene</text><text x="665" y="87" font-size="12">Sprite operations</text><text x="380" y="128" font-size="12">Proposed contract · schematic</text></g>
+</svg>
