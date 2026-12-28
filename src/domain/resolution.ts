@@ -5,7 +5,7 @@ import { advance, emptyQueue, type EventQueue, schedule } from './event-queue'
 import { createSwapDescriptor, isFailedSwapAttempt, type SwapCommand, validateCommand } from './interaction'
 import { emptyMatchContext, type MatchContext } from './match-context'
 import { emptyWaveState, type WaveState } from './match-wave'
-import { appendPresentation, emptyPresentationLog, type PresentationLog, type PresentationPayload } from './presentation'
+import { appendPresentation, emptyPresentationLog, hudPresentation, type PresentationLog, type PresentationPayload } from './presentation'
 import { finalizeAttempt } from './scoring'
 import { applyTransport, planTransport } from './transport'
 
@@ -69,8 +69,10 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
         const inFlight = inFlightIds(state.moving, state.settling)
         const accepted = validateCommand(state.game, inFlight, payload.command, 8)
         if (state.game.status === 'playing' && payload.command.first.index !== payload.command.second.index && state.game.board[payload.command.first.index]?.id === payload.command.first.id && state.game.board[payload.command.second.index]?.id === payload.command.second.id) state = emitPresentation(state, { kind: 'swap', command: payload.command, accepted })
-        if (accepted) state = rules.accept({ ...state, chocolateCommands: [...state.chocolateCommands, false], activeCauses: [state.chocolateCommands.length] }, payload.command)
-        else if (isFailedSwapAttempt(state.game, inFlight, payload.command, 8)) state = { ...state, game: { ...state.game, lastSwap: createSwapDescriptor(payload.command, true) } }
+        if (accepted) {
+          state = rules.accept({ ...state, chocolateCommands: [...state.chocolateCommands, false], activeCauses: [state.chocolateCommands.length] }, payload.command)
+          state = emitPresentation(state, hudPresentation(state.game))
+        } else if (isFailedSwapAttempt(state.game, inFlight, payload.command, 8)) state = { ...state, game: { ...state.game, lastSwap: createSwapDescriptor(payload.command, true) } }
         break
       }
       case 'arrival': {
@@ -98,6 +100,7 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
           cellCauses.set(transfer.destination, mergeCauses(occupantCauses, vacancyCauses))
           pending = schedule(pending, event.tick + 1, 'arrival', { kind: 'arrival', occupantId: transfer.occupantId, destination: transfer.destination })
         }
+        if (transfers.length) state = emitPresentation(state, ...transfers.map(transfer => ({ kind: 'move' as const, occupantId: transfer.occupantId, from: transfer.source, to: transfer.destination, reason: 'transport' as const })))
         state = rules.spawn({ ...state, cellCauses, moving, settling: new Set(), queue: pending, game: { ...state.game, board: applyTransport(state.game.board, transfers) } })
         if (hadArrivals) state = scheduleMatchWakeup(state, event.tick)
         break
@@ -113,5 +116,8 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
     }
     return { state, queue: state.queue }
   })
-  return { ...result.state, queue: result.queue, game: result.exhausted ? finalizeAttempt(result.state.game, 'failed') : result.state.game }
+  if (!result.exhausted) return { ...result.state, queue: result.queue }
+  const failed = finalizeAttempt(result.state.game, 'failed')
+  const failedState = emitPresentation({ ...result.state, game: failed }, hudPresentation(failed))
+  return { ...failedState, queue: result.queue, game: failed }
 }

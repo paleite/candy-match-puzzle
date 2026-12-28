@@ -21,6 +21,7 @@ export type PresentationTiming = Readonly<{
   stripeAnticipationSeconds: number
   stripeRowCellSeconds: number
   stripeColumnCellSeconds: number
+  stripeTailSeconds: number
   wrappedFirstBlastSeconds: number
   wrappedFirstBlastImpactSeconds: number
   wrappedInterBlastAnticipationSeconds: number
@@ -35,10 +36,17 @@ export type PresentationTiming = Readonly<{
   bombConversionSeconds: number
   bombActivationHoldSeconds: number
   convertedActivationStaggerSeconds: number
+  bombTailSeconds: number
   hammerAnticipationSeconds: number
   hammerRecoverySeconds: number
   fishTravelSeconds: number
+  fishHitSeconds: number
+  fishMissSeconds: number
   reshuffleSeconds: number
+  shuffleActivateSeconds: number
+  shuffleCompleteSeconds: number
+  extraMovesBaseSeconds: number
+  extraMovesPerMoveSeconds: number
 }>
 
 export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
@@ -59,6 +67,7 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   stripeAnticipationSeconds: 0.04,
   stripeRowCellSeconds: 1 / (30 * 0.7), // Flash: 0.7 cells/tick at 30 ticks/s.
   stripeColumnCellSeconds: 1 / (30 * 0.5), // Flash: 0.5 cells/tick at 30 ticks/s.
+  stripeTailSeconds: 0.28,
   wrappedFirstBlastSeconds: 0.26,
   wrappedFirstBlastImpactSeconds: 0.10,
   wrappedInterBlastAnticipationSeconds: 0.3,
@@ -73,10 +82,17 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   bombConversionSeconds: 0.22,
   bombActivationHoldSeconds: 0.0833,
   convertedActivationStaggerSeconds: 0.2667,
+  bombTailSeconds: 0.4,
   hammerAnticipationSeconds: 0.32,
   hammerRecoverySeconds: 0.26,
   fishTravelSeconds: 0.5,
+  fishHitSeconds: 0.45,
+  fishMissSeconds: 0.05,
   reshuffleSeconds: 0.42,
+  shuffleActivateSeconds: 0.22,
+  shuffleCompleteSeconds: 0.24,
+  extraMovesBaseSeconds: 0.48,
+  extraMovesPerMoveSeconds: 0.055,
 })
 
 export function stripePropagationSeconds(

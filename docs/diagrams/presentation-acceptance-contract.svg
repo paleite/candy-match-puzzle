@@ -1,9 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 150" role="img" aria-labelledby="title description">
-<title id="title">Presentation acceptance boundaries</title>
-<desc id="description">A recording feeds a pure planner, which produces a plan for the player. The player executes operations on the Pixi scene.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 180" role="img" aria-labelledby="title description">
+<title id="title">Production presentation acceptance boundaries</title>
+<desc id="description">Domain resolution produces an immutable TurnRecording. A pure PresentationPlan planner turns it into timed operations and cues. PresentationPlayer executes the plan with generation-safe lifecycle control, and a passive PixiSceneRenderer applies operations to the real Pixi scene. The renderer never resolves gameplay or schedules itself.</desc>
 <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#334155"/></marker></defs>
-<rect width="760" height="150" rx="12" fill="#f1f5f9"/>
-<g fill="#fff" stroke="#64748b" stroke-width="1.5"><rect x="14" y="46" width="154" height="52" rx="8"/><rect x="204" y="46" width="154" height="52" rx="8"/><rect x="394" y="46" width="154" height="52" rx="8"/><rect x="584" y="46" width="162" height="52" rx="8"/></g>
-<g stroke="#334155" stroke-width="2" marker-end="url(#arrow)"><path d="M168 72 H200"/><path d="M358 72 H390"/><path d="M548 72 H580"/></g>
-<g font-family="system-ui,sans-serif" text-anchor="middle" fill="#0f172a" font-size="16"><text x="91" y="68">Recording</text><text x="91" y="87" font-size="12">Logical events</text><text x="281" y="68">Planner</text><text x="281" y="87" font-size="12">Timed operations</text><text x="471" y="68">Player</text><text x="471" y="87" font-size="12">Playback lifecycle</text><text x="665" y="68">Pixi scene</text><text x="665" y="87" font-size="12">Sprite operations</text><text x="380" y="128" font-size="12">Proposed contract · schematic</text></g>
+<rect width="900" height="180" rx="12" fill="#f1f5f9"/>
+<g fill="#fff" stroke="#64748b" stroke-width="1.5">
+  <rect x="14" y="48" width="142" height="62" rx="8"/>
+  <rect x="194" y="48" width="142" height="62" rx="8"/>
+  <rect x="374" y="48" width="142" height="62" rx="8"/>
+  <rect x="554" y="48" width="150" height="62" rx="8"/>
+  <rect x="742" y="48" width="144" height="62" rx="8"/>
+</g>
+<g stroke="#334155" stroke-width="2" marker-end="url(#arrow)">
+  <path d="M156 79 H190"/>
+  <path d="M336 79 H370"/>
+  <path d="M516 79 H550"/>
+  <path d="M704 79 H738"/>
+</g>
+<g font-family="system-ui,sans-serif" text-anchor="middle" fill="#0f172a">
+  <text x="85" y="72" font-size="15">Domain resolution</text>
+  <text x="85" y="91" font-size="11">turn resolved synchronously</text>
+  <text x="265" y="72" font-size="15">TurnRecording</text>
+  <text x="265" y="91" font-size="11">immutable events + states</text>
+  <text x="445" y="72" font-size="15">PresentationPlan</text>
+  <text x="445" y="91" font-size="11">pure timed operations + cues</text>
+  <text x="629" y="72" font-size="15">PresentationPlayer</text>
+  <text x="629" y="91" font-size="11">GSAP clock · generation guards</text>
+  <text x="814" y="72" font-size="15">Pixi scene</text>
+  <text x="814" y="91" font-size="11">passive renderer operations</text>
+  <text x="450" y="145" font-size="12">Production contract · schematic · no animation callback advances domain state</text>
+</g>
 </svg>

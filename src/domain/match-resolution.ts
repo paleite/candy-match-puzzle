@@ -13,6 +13,7 @@ import {
   reconcileContext,
 } from './match-context'
 import { startWave, storeWave } from './match-wave'
+import { hudPresentation } from './presentation'
 import { emitPresentation, type MatchRequest, type Resolution, scheduleMatchWakeup } from './resolution'
 import { awardScore, scorePoints } from './scoring'
 import { matchDamageEffect } from './special-effects'
@@ -171,7 +172,7 @@ function executeReadyPlans(
     createdPoints += scorePoints.specialCreation[creation.special]
   }
   const game = awardScore({ ...next.game, board, nextId }, createdPoints)
-  let placed = emitPresentation({ ...next, game, cellCauses }, ...creationEvents)
+  let placed = emitPresentation({ ...next, game, cellCauses }, ...creationEvents, ...(creationEvents.length ? [hudPresentation(game)] : []))
   if (temporaryRequests.length) placed = insertTemporaryWrapped(placed, temporaryRequests)
   placed = ensureStabilityTick(placed)
   const queue = schedule(placed.queue, placed.queue.tick, 'transport', { kind: 'transport' })

@@ -1,7 +1,7 @@
 import './game.css'
 
 import { useMachine } from '@xstate/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { type ImageId, imageUrl } from './assets/manifest'
 import { SpriteIcon } from './assets/SpriteIcon'
@@ -16,13 +16,15 @@ import {
 } from './domain/boosters'
 import type { Game } from './domain/core'
 import { isTemporaryWrapped } from './domain/eligibility'
+import { findHint } from './domain/hint'
 import type { OccupantReference } from './domain/interaction'
 import { type AttemptResult, attemptResult, objectiveState } from './domain/scoring'
 import type { Level } from './levels/schema'
-import { isPageSuspended, setAttemptActive } from './lifecycle/page-lifecycle'
+import { setAttemptActive } from './lifecycle/page-lifecycle'
 import { gameMachine } from './machine/game-machine'
 import { PixiBoard } from './PixiBoard'
-import { PRESENTATION_TIMING } from './presentation/timing'
+import { buildPresentationPlan } from './presentation/plan'
+import { PRESENTATION_TIMING, type PresentationTiming } from './presentation/timing'
 import { ConfirmDialog } from './ui/ConfirmDialog'
 import { GameHud } from './ui/GameHud'
 import { JellyButton } from './ui/JellyButton'
@@ -30,6 +32,13 @@ import { StarRating } from './ui/StarRating'
 
 const boosterLabels: Record<BoosterId, string> = { hammer: 'Hammer', shuffle: 'Shuffle', extraMoves: '+3 Moves' }
 const boosterIcons: Record<Exclude<BoosterId, 'shuffle'>, ImageId> = { hammer: 'booster-hammer', extraMoves: 'booster-extra-moves' }
+
+function presentationTiming(): PresentationTiming {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) return PRESENTATION_TIMING
+  const timing = {} as Record<keyof PresentationTiming, number>
+  for (const key of Object.keys(PRESENTATION_TIMING) as (keyof PresentationTiming)[]) timing[key] = 0
+  return Object.freeze(timing)
+}
 
 function ShuffleIcon({ className }: { className?: string }) {
   return (
@@ -113,14 +122,15 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
 }) {
   const restoredGame = initialGame && initialGame.level.id === level.id && initialGame.status === 'playing' ? initialGame : undefined
   const [snapshot, send] = useMachine(gameMachine, { input: { level, boosters, game: restoredGame } })
-  const { resolution, selected, generation, boosterReceipts, boosterError } = snapshot.context
-  const { game, moving, queue } = resolution
-  const busy = moving.size > 0 || queue.pending.length > 0
+  const { game, recording, presenting, turn, selected, generation, boosterReceipts, boosterError } = snapshot.context
+  const busy = presenting
+  const timing = useMemo(() => presentationTiming(), [])
+  const plan = useMemo(() => recording ? buildPresentationPlan(recording, timing) : null, [recording, timing])
   const objectives = objectiveState(game)
   const result = attemptResult(game)
-  const [presented, setPresented] = useState<Readonly<{ attempt: number; status: Game['status'] }> | null>(null)
-  const terminalPresented = game.status === 'failed' || (presented !== null && presented.attempt === generation && presented.status === game.status)
+  const terminalPresented = game.status !== 'playing' && !presenting
   const [targeting, setTargeting] = useState<BoosterId | null>(null)
+  const hint = useMemo(() => !presenting && game.status === 'playing' && !selected && !targeting ? findHint(game) : null, [game, presenting, selected, targeting])
   const [muted, setMuted] = useState(audioManager.isMuted)
   const [muteWarning, setMuteWarning] = useState(false)
   const [attemptWarning, setAttemptWarning] = useState(false)
@@ -162,12 +172,6 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   }, [])
 
   useEffect(() => {
-    if (!busy || game.status !== 'playing') return
-    const timer = window.setInterval(() => { if (!document.hidden && !isPageSuspended()) send({ type: 'TICK' }) }, PRESENTATION_TIMING.domainTickMilliseconds)
-    return () => window.clearInterval(timer)
-  }, [busy, game.status, send, generation])
-
-  useEffect(() => {
     if (!terminalPresented || game.status === 'playing') return
     const key = `${generation}:${game.status}`
     if (lastTerminalRef.current === key) return
@@ -178,10 +182,10 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   }, [terminalPresented, game.status, generation])
 
   useEffect(() => {
-    if (game.status !== 'won' || reportedRef.current === generation) return
+    if (game.status !== 'won' || presenting || reportedRef.current === generation) return
     reportedRef.current = generation
     onWin(attemptResult(game))
-  }, [game, generation, onWin])
+  }, [game, generation, onWin, presenting])
 
   useEffect(() => {
     if (!persistAttempt || busy) return
@@ -301,13 +305,15 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     <div className="board-area">
       <div className="board-shell">
         <PixiBoard
-          presentation={resolution.presentation}
+          plan={plan}
           attempt={generation}
+          turn={turn}
           key={generation}
           game={game}
-          moving={moving}
+          hint={hint}
+          interactive={game.status === 'playing' && !presenting}
           selected={game.status === 'playing' && !targeting ? selected : null}
-          onSwap={command => { if (!targeting) send({ type: 'SWAP', command }) }}
+          onSwap={command => { if (!targeting && !presenting) send({ type: 'SWAP', command }) }}
           onPress={reference => {
             if (targeting === 'hammer') {
               if (!canUseBooster || snapshot.context.boosters.hammer <= 0) return
@@ -319,7 +325,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
               send({ type: 'PRESS', reference })
             }
           }}
-          onTerminalPresented={(attempt, presentedStatus) => setPresented({ attempt, status: presentedStatus })}
+          onPresentationComplete={(attempt, completedTurn) => send({ type: 'PRESENTATION_COMPLETE', attempt, turn: completedTurn })}
           onPresentationSound={sound => {
             try {
               audioManager.playEffect(sound)

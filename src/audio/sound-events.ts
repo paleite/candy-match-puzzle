@@ -21,7 +21,7 @@ export function swapFailureSound(): EffectId {
   return INVALID_SWAP_SOUND
 }
 
-/** Pure sound mapping. PresentationDriver schedules these at the matching visual milestone. */
+/** Pure sound mapping used by the presentation planner's cue schedule. */
 export function effectSound(event: PresentationEffectEvent): EffectId | null {
   if (event.kind === 'damage') return 'sfx-match'
   if (event.kind === 'conversion') return null

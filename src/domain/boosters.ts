@@ -3,7 +3,7 @@ import { applyDamage } from './damage'
 import { isTemporaryWrapped } from './eligibility'
 import { schedule } from './event-queue'
 import type { OccupantReference } from './interaction'
-import type { ShuffleMove } from './presentation'
+import { hudPresentation, type PresentationPayload, type ShuffleMove } from './presentation'
 import { advanceResolution, emitPresentation, type Resolution, type ResolutionRules } from './resolution'
 import { scoreDamage } from './scoring'
 import { shuffleEligible } from './shuffle'
@@ -56,7 +56,7 @@ export function submitBooster(resolution: Resolution, command: BoosterCommand, i
       const next = { ...resolution, game: { ...resolution.game, moves: movesAfter } }
       return {
         accepted: true,
-        resolution: emitPresentation(next, { kind: 'booster', booster: 'extraMoves', phase: 'complete', amount: EXTRA_MOVES, movesBefore, movesAfter }),
+        resolution: emitPresentation(next, { kind: 'booster', booster: 'extraMoves', phase: 'complete', amount: EXTRA_MOVES, movesBefore, movesAfter }, hudPresentation(next.game)),
         reason: null,
       }
     }
@@ -71,12 +71,14 @@ export function submitBooster(resolution: Resolution, command: BoosterCommand, i
         const from = previousCells.get(occupant.id)
         if (from !== undefined && from !== index) moves.push({ occupantId: occupant.id, from, to: index })
       })
+      const moveEvents: PresentationPayload[] = moves.map(move => ({ kind: 'move', occupantId: move.occupantId, from: move.from, to: move.to, reason: 'shuffle' }))
       return {
         accepted: true,
         resolution: emitPresentation(
           { ...resolution, game: shuffled.game },
           { kind: 'booster', booster: 'shuffle', phase: 'activate' },
           { kind: 'booster', booster: 'shuffle', phase: 'move', moves },
+          ...moveEvents,
           { kind: 'booster', booster: 'shuffle', phase: 'complete' },
         ),
         reason: null,
@@ -91,6 +93,12 @@ export function submitBooster(resolution: Resolution, command: BoosterCommand, i
       const causes = [resolution.chocolateCommands.length]
       const recorded = recordDamage(resolution, scored, causes)
       const moving = new Set([...resolution.moving].filter(id => !damage.removedIds.has(id)))
+      const removalEvents: PresentationPayload[] = [...damage.removedIds].map(occupantId => ({ kind: 'remove', occupantId, cell: index }))
+      const layerEvents: PresentationPayload[] = damage.layers.flatMap(layer => {
+        const before = { jelly: resolution.game.jelly[layer.index] ?? 0, frosting: resolution.game.frosting[layer.index] ?? 0, chocolate: resolution.game.chocolate[layer.index] ?? false, overlay: resolution.game.overlay[layer.index] ?? 0 }
+        if (before.jelly === layer.jelly && before.frosting === layer.frosting && before.chocolate === layer.chocolate && before.overlay === layer.overlay) return []
+        return [{ kind: 'layer' as const, index: layer.index, jelly: layer.jelly, frosting: layer.frosting, chocolate: layer.chocolate, overlay: layer.overlay }]
+      })
       const hammered = emitPresentation(
         {
           ...recorded,
@@ -101,6 +109,9 @@ export function submitBooster(resolution: Resolution, command: BoosterCommand, i
         { kind: 'booster', booster: 'hammer', phase: 'activate', anchor: index, occupantId: occupant.id },
         { kind: 'booster', booster: 'hammer', phase: 'impact', anchor: index, occupantId: occupant.id },
         { kind: 'damage', cells: [index], removedIds: [...damage.removedIds], ...(damage.layers.length ? { layers: damage.layers } : {}) },
+        ...removalEvents,
+        ...layerEvents,
+        hudPresentation(scored),
         { kind: 'booster', booster: 'hammer', phase: 'complete', anchor: index, occupantId: occupant.id },
       )
       return { accepted: true, resolution: advanceResolution(hammered, hammered.queue.tick, rules), reason: null }

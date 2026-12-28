@@ -5,6 +5,7 @@ import { isTemporaryWrapped } from './eligibility'
 import { schedule } from './event-queue'
 import { type DamagePresentationEvent, executeEffects } from './execute-effects'
 import { startWave, storeWave } from './match-wave'
+import { hudPresentation, type PresentationPayload } from './presentation'
 import { emitPresentation, type Resolution } from './resolution'
 import { awardScore, scorePoints } from './scoring'
 
@@ -23,10 +24,12 @@ export function insertTemporaryWrapped(
   if (!requests.length) return state
   let nextId = state.game.nextId
   const board = [...state.game.board]
+  const spawns: PresentationPayload[] = []
   for (const request of requests) {
     if (board[request.index] !== null) continue
+    const occupantId = nextId++
     board[request.index] = {
-      id: nextId++,
+      id: occupantId,
       color: request.color,
       temporary: {
         kind: 'wrapped',
@@ -37,8 +40,10 @@ export function insertTemporaryWrapped(
         causes: [...(request.causes ?? fallbackCauses)],
       },
     }
+    spawns.push({ kind: 'spawn', occupantId, cell: request.index, color: request.color, temporary: 'wrapped', source: 'temporary' })
   }
-  return { ...state, game: { ...state.game, board, nextId } }
+  const next: Resolution = { ...state, game: { ...state.game, board, nextId } }
+  return spawns.length ? emitPresentation(next, ...spawns) : next
 }
 
 /** Ensure the next stability boundary is evaluated while a temporary wrapped is on the board. */
@@ -125,7 +130,7 @@ export function resolveStabilityTick(initial: Resolution): Resolution {
         phase: 'second',
         targetCells: targetCells.filter(cell => cell !== trigger.index),
       }
-      state = emitPresentation(state, wrappedEvent, ...executed.presentation)
+      state = emitPresentation(state, wrappedEvent, ...executed.presentation, ...(scored !== executed.game ? [hudPresentation(scored)] : []))
       if (executed.temporaryWrapped.length) state = insertTemporaryWrapped(state, executed.temporaryWrapped, trigger.causes)
       changed = true
     }
