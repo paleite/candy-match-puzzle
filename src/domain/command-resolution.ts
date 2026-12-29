@@ -34,6 +34,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   if (first !== second && left.special && right.special) {
     const plan = planCombination(game, first, second)
     const suppressed = new Set([left.id, right.id])
+    const previousSpecials = new Map(board.flatMap(occupant => occupant ? [[occupant.id, occupant.special] as const] : []))
     const conversions = new Map(plan.conversions.map(conversion => [conversion.occupantId, conversion.special]))
     const converted = { ...game, board: board.map(occupant => occupant && conversions.has(occupant.id) ? { id: occupant.id, color: occupant.color, special: conversions.get(occupant.id) } : occupant) }
     const conversionPoints = plan.conversions.reduce((total, conversion) => total + scorePoints.specialCreation[conversion.special], 0)
@@ -105,6 +106,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
         occupantId: occupant.id,
         color: occupant.color,
         special: conversion.special,
+        ...(previousSpecials.get(occupant.id) !== conversion.special ? { temporary: true as const } : {}),
         ...(conversionSource ? { cause: conversionSource } : {}),
       })
       effects.push({ cells: [anchor], ...(conversionSource ? { source: conversionSource } : {}) })

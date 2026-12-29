@@ -14,7 +14,7 @@ export type PresentationCause = Readonly<{ special: Special; anchor: number; occ
 export type CreationPresentationEvent = Readonly<{ kind: 'creation'; anchor: number; occupantId: number; color: Color; special: Special }>
 export type DamagePresentationEvent =
   | Readonly<{ kind: 'damage'; match?: true; cells: readonly number[]; removedIds: readonly number[]; layers?: readonly CellLayerSnapshot[]; cause?: PresentationCause }>
-  | Readonly<{ kind: 'conversion'; anchor: number; occupantId: number; color: Color; special: Special; cause?: PresentationCause }>
+  | Readonly<{ kind: 'conversion'; anchor: number; occupantId: number; color: Color; special: Special; temporary?: true; cause?: PresentationCause }>
   | Readonly<{ kind: 'combo'; combo: 'wrapped-stripe'; anchor: number; occupantId?: number; color: Color; stripeColor: Color; stripe: 'horizontal' | 'vertical'; rows: readonly number[]; columns: readonly number[] }>
   | CreationPresentationEvent
   | Readonly<{ kind: 'special'; special: 'wrapped'; anchor: number; occupantId: number; sourceOccupantId?: number; color?: Color; phase: 'first' | 'second'; targetCells: readonly number[]; cause?: PresentationCause }>
