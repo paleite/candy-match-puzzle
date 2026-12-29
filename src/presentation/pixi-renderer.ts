@@ -1,5 +1,5 @@
 import { gsap } from 'gsap'
-import { Application, Container, Rectangle } from 'pixi.js'
+import { Application, Container, Graphics, Rectangle } from 'pixi.js'
 
 import { preloadArt, subscribeArt } from '../assets/art-loader'
 import type { EffectId } from '../assets/manifest'
@@ -420,7 +420,7 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
   }
 
-  private pop(sprite: SpriteEntry, warning = 0): RendererHandle | null {
+  private pop(sprite: SpriteEntry, warning = 0, glowBeforeBlast = false): RendererHandle | null {
     if (this.disposed || sprite.removing) return null
     // Killing scale tweens alone leaves the parent timeline alive after teardown.
     sprite.popHandle?.cancel()
@@ -437,11 +437,22 @@ class PixiSceneRenderer implements PresentationRenderer {
       timeline.to(scale, { x: 1.14, y: 1.14, duration: PRESENTATION_TIMING.popRiseSeconds, ease: 'back.out(2)' })
       timeline.to(scale, { x: 1, y: 1, duration: PRESENTATION_TIMING.popSettleSeconds, ease: 'back.out(1.8)' })
     }
+    // Keep the conversion halo on the original sprite until its individual blast.
+    const halo = glowBeforeBlast ? new Graphics() : null
+    if (halo) {
+      for (let radius = 37; radius >= 23; radius -= 2) {
+        halo.circle(0, 0, radius).fill({ color: 0xffc333, alpha: 0.18 })
+      }
+      halo.circle(0, 0, 28).stroke({ color: 0xfff8bf, width: 3 })
+      sprite.art.container.addChildAt(halo, 0)
+      timeline.to(halo, { alpha: 0.48, duration: 0.18, repeat: -1, yoyo: true, ease: 'sine.inOut' }, 0)
+    }
     const handle = this.track({
       pause: () => { if (sprite.popHandle === handle) timeline.pause() },
       resume: () => { if (sprite.popHandle === handle) timeline.resume() },
       cancel: () => {
         timeline.kill()
+        if (halo && !halo.destroyed) halo.destroy()
         if (sprite.popHandle === handle) sprite.popHandle = null
       },
     })
@@ -654,7 +665,8 @@ class PixiSceneRenderer implements PresentationRenderer {
       current.appearance = { ...current.appearance, color: event.color, special: event.special }
       current.appearanceKey = appearanceKey(current.appearance)
       current.art.sync(toArtAppearance(current.appearance))
-      if (current.art.container.visible) pop = this.pop(current)
+      const glow = event.special === 'wrapped' && event.cause?.special === 'bomb' && operation.duration > 0
+      if (current.art.container.visible) pop = this.pop(current, 0, glow)
       this.scheduleRender()
     }
     if (sprite) {
