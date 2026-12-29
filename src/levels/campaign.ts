@@ -675,9 +675,717 @@ export const levels: readonly Level[] = [
       '00000000',
     ],
   }),
-  // Original campaign extension: levels 21–40.
-  // Edge excavation.
+  // Levels 21-40 continue the original 8x8 campaign with a second arc:
+  // 7 Order, 6 Light up and 7 Jelly Order levels; 17 five-color and 3
+  // four-color boards; 26-32 moves plus shaped boards, turtles and layered
+  // frosting. Layouts and layer placements are original designs.
+  // Order, 5 colors, rounded board with paired frosting bands.
   makeLevel(21, {
+    moves: 26,
+    colors: 5,
+    targetColor: 'purple',
+    targetCount: 32,
+    shape: [
+      '.######.',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '.######.',
+    ],
+    frosting: [
+      '00000000',
+      '00000000',
+      '01100110',
+      '00000000',
+      '00000000',
+      '01100110',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Light-up/jelly, 5 colors, stepped board with double-layer jelly heart.
+  makeLevel(22, {
+    moves: 26,
+    colors: 5,
+    targetColor: 'blue',
+    shape: [
+      '..####..',
+      '.######.',
+      '########',
+      '########',
+      '########',
+      '########',
+      '.######.',
+      '..####..',
+    ],
+    jelly: [
+      '00111100',
+      '01111110',
+      '01222210',
+      '01222210',
+      '01222210',
+      '01222210',
+      '01111110',
+      '00111100',
+    ],
+  }),
+  // Order, 5 colors, hourglass board with turtles on inner frosting.
+  makeLevel(23, {
+    moves: 28,
+    colors: 5,
+    targetColor: 'green',
+    targetCount: 24,
+    shape: [
+      '..####..',
+      '.######.',
+      '########',
+      '##.##.##',
+      '##.##.##',
+      '########',
+      '.######.',
+      '..####..',
+    ],
+    frosting: [
+      '00000000',
+      '00000000',
+      '01100110',
+      '02022020',
+      '01011010',
+      '01100110',
+      '00000000',
+      '00000000',
+    ],
+    turtles: [
+      '00000000',
+      '00000000',
+      '00000000',
+      '01011010',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Jelly order, 5 colors, rounded double-jelly ring with light blockers.
+  makeLevel(24, {
+    moves: 27,
+    colors: 5,
+    targetColor: 'yellow',
+    targetCount: 24,
+    shape: [
+      '.######.',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '.######.',
+    ],
+    jelly: [
+      '00111100',
+      '01122110',
+      '01222210',
+      '01222210',
+      '01222210',
+      '01222210',
+      '01122110',
+      '00111100',
+    ],
+    frosting: [
+      '00000000',
+      '00000000',
+      '01000010',
+      '00000000',
+      '00000000',
+      '01000010',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Order, 5 colors, courtyard board with layered frosting and turtles.
+  makeLevel(25, {
+    moves: 29,
+    colors: 5,
+    targetColor: 'red',
+    targetCount: 30,
+    shape: [
+      '########',
+      '########',
+      '########',
+      '###..###',
+      '###..###',
+      '########',
+      '########',
+      '########',
+    ],
+    frosting: [
+      '00000000',
+      '00111100',
+      '01111110',
+      '11200211',
+      '11200211',
+      '01111110',
+      '00111100',
+      '00000000',
+    ],
+    turtles: [
+      '00000000',
+      '00000000',
+      '00000000',
+      '00100100',
+      '00100100',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Light-up/jelly, 5 colors, notched board with a double-jelly core.
+  makeLevel(26, {
+    moves: 28,
+    colors: 5,
+    targetColor: 'purple',
+    shape: [
+      '.######.',
+      '########',
+      '########',
+      '..####..',
+      '..####..',
+      '########',
+      '########',
+      '.######.',
+    ],
+    jelly: [
+      '00111100',
+      '01122110',
+      '11222211',
+      '00222200',
+      '00222200',
+      '11222211',
+      '01122110',
+      '00111100',
+    ],
+  }),
+  // Jelly order, 5 colors, side vents with ordered turtles and jelly bands.
+  makeLevel(27, {
+    moves: 30,
+    colors: 5,
+    targetColor: 'blue',
+    targetCount: 24,
+    shape: [
+      '########',
+      '##.##.##',
+      '########',
+      '########',
+      '########',
+      '########',
+      '##.##.##',
+      '########',
+    ],
+    jelly: [
+      '11111111',
+      '11011011',
+      '11122111',
+      '11222211',
+      '11222211',
+      '11122111',
+      '11011011',
+      '11111111',
+    ],
+    frosting: [
+      '00000000',
+      '00000000',
+      '00000000',
+      '00022000',
+      '00022000',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+    turtles: [
+      '00000000',
+      '00000000',
+      '00000000',
+      '00011000',
+      '00011000',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Order, 4 colors, winged board with layered frosting and four turtles.
+  makeLevel(28, {
+    moves: 27,
+    colors: 4,
+    targetColor: 'yellow',
+    targetCount: 36,
+    shape: [
+      '..####..',
+      '.######.',
+      '########',
+      '########',
+      '########',
+      '########',
+      '.######.',
+      '..####..',
+    ],
+    frosting: [
+      '00000000',
+      '00100100',
+      '01100110',
+      '02200220',
+      '02200220',
+      '01100110',
+      '00100100',
+      '00000000',
+    ],
+    turtles: [
+      '00000000',
+      '00000000',
+      '00000000',
+      '01100000',
+      '00000110',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Light-up/jelly, 5 colors, rounded board with a double-jelly center.
+  makeLevel(29, {
+    moves: 27,
+    colors: 5,
+    targetColor: 'green',
+    shape: [
+      '.######.',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '.######.',
+    ],
+    jelly: [
+      '01111110',
+      '11122111',
+      '11122111',
+      '11222211',
+      '11222211',
+      '11122111',
+      '11122111',
+      '01111110',
+    ],
+  }),
+  // Jelly order, 5 colors, diamond board with light turtle corner posts.
+  makeLevel(30, {
+    moves: 30,
+    colors: 5,
+    targetColor: 'purple',
+    targetCount: 30,
+    shape: [
+      '..####..',
+      '.######.',
+      '########',
+      '########',
+      '########',
+      '########',
+      '.######.',
+      '..####..',
+    ],
+    jelly: [
+      '00111100',
+      '01111110',
+      '01122110',
+      '11222211',
+      '11222211',
+      '01122110',
+      '01111110',
+      '00111100',
+    ],
+    frosting: [
+      '00000000',
+      '00000000',
+      '02000020',
+      '00000000',
+      '00000000',
+      '02000020',
+      '00000000',
+      '00000000',
+    ],
+    turtles: [
+      '00000000',
+      '00000000',
+      '01000010',
+      '00000000',
+      '00000000',
+      '01000010',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Order, 5 colors, vented board with heavy banded frosting.
+  makeLevel(31, {
+    moves: 29,
+    colors: 5,
+    targetColor: 'yellow',
+    targetCount: 36,
+    shape: [
+      '########',
+      '###..###',
+      '########',
+      '########',
+      '########',
+      '########',
+      '###..###',
+      '########',
+    ],
+    frosting: [
+      '00000000',
+      '20000002',
+      '02200220',
+      '00000000',
+      '00000000',
+      '02200220',
+      '20000002',
+      '00000000',
+    ],
+    turtles: [
+      '00000000',
+      '10000001',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '10000001',
+      '00000000',
+    ],
+  }),
+  // Light-up/jelly, 5 colors, central vents with double-jelly flanks.
+  makeLevel(32, {
+    moves: 30,
+    colors: 5,
+    targetColor: 'red',
+    shape: [
+      '########',
+      '.######.',
+      '########',
+      '##.##.##',
+      '##.##.##',
+      '########',
+      '.######.',
+      '########',
+    ],
+    jelly: [
+      '01111110',
+      '01222210',
+      '11222211',
+      '11022011',
+      '11022011',
+      '11222211',
+      '01222210',
+      '01111110',
+    ],
+  }),
+  // Jelly order, 5 colors, ring board with layered edges and turtle posts.
+  makeLevel(33, {
+    moves: 31,
+    colors: 5,
+    targetColor: 'green',
+    targetCount: 28,
+    shape: [
+      '.######.',
+      '##.##.##',
+      '########',
+      '########',
+      '########',
+      '########',
+      '##.##.##',
+      '.######.',
+    ],
+    jelly: [
+      '01111110',
+      '11022011',
+      '11222211',
+      '12222221',
+      '12222221',
+      '11222211',
+      '11022011',
+      '01111110',
+    ],
+    frosting: [
+      '00000000',
+      '20000002',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '20000002',
+      '00000000',
+    ],
+    turtles: [
+      '00000000',
+      '10000001',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '10000001',
+      '00000000',
+    ],
+  }),
+  // Order, 4 colors, vented diamond with layered inner frosting.
+  makeLevel(34, {
+    moves: 28,
+    colors: 4,
+    targetColor: 'blue',
+    targetCount: 38,
+    shape: [
+      '..####..',
+      '.######.',
+      '########',
+      '###..###',
+      '###..###',
+      '########',
+      '.######.',
+      '..####..',
+    ],
+    frosting: [
+      '00000000',
+      '00000000',
+      '01100110',
+      '12200221',
+      '12200221',
+      '01100110',
+      '00000000',
+      '00000000',
+    ],
+    turtles: [
+      '00000000',
+      '00000000',
+      '00000000',
+      '01100000',
+      '00000110',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Light-up/jelly, 5 colors, wing-shaped board with a double-jelly band.
+  makeLevel(35, {
+    moves: 29,
+    colors: 5,
+    targetColor: 'yellow',
+    shape: [
+      '..####..',
+      '..####..',
+      '########',
+      '########',
+      '########',
+      '########',
+      '..####..',
+      '..####..',
+    ],
+    jelly: [
+      '00111100',
+      '00222200',
+      '11222211',
+      '12222221',
+      '12222221',
+      '11222211',
+      '00222200',
+      '00111100',
+    ],
+  }),
+  // Jelly order, 5 colors, rounded board with turtle islands.
+  makeLevel(36, {
+    moves: 31,
+    colors: 5,
+    targetColor: 'purple',
+    targetCount: 34,
+    shape: [
+      '..####..',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '########',
+      '..####..',
+    ],
+    jelly: [
+      '00111100',
+      '01122110',
+      '12222221',
+      '12222221',
+      '12222221',
+      '12222221',
+      '01122110',
+      '00111100',
+    ],
+    frosting: [
+      '00000000',
+      '02000020',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '02000020',
+      '00000000',
+    ],
+    turtles: [
+      '00000000',
+      '01000010',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '01000010',
+      '00000000',
+    ],
+  }),
+  // Order, 5 colors, notched frame with turtles and layered frosting.
+  makeLevel(37, {
+    moves: 30,
+    colors: 5,
+    targetColor: 'red',
+    targetCount: 34,
+    shape: [
+      '..####..',
+      '##.##.##',
+      '########',
+      '########',
+      '########',
+      '########',
+      '##.##.##',
+      '..####..',
+    ],
+    frosting: [
+      '00000000',
+      '20000002',
+      '01100110',
+      '02200220',
+      '02200220',
+      '01100110',
+      '20000002',
+      '00000000',
+    ],
+    turtles: [
+      '00000000',
+      '00000000',
+      '00000000',
+      '01100000',
+      '00000110',
+      '00000000',
+      '00000000',
+      '00000000',
+    ],
+  }),
+  // Light-up/jelly, 5 colors, T-shaped board with a double-jelly spine.
+  makeLevel(38, {
+    moves: 30,
+    colors: 5,
+    targetColor: 'yellow',
+    shape: [
+      '########',
+      '########',
+      '########',
+      '.######.',
+      '.######.',
+      '########',
+      '########',
+      '########',
+    ],
+    jelly: [
+      '11111111',
+      '11122111',
+      '11222211',
+      '01122110',
+      '01122110',
+      '11222211',
+      '11122111',
+      '11111111',
+    ],
+  }),
+  // Jelly order, 4 colors, lane board with dense double-jelly rows.
+  makeLevel(39, {
+    moves: 29,
+    colors: 4,
+    targetColor: 'green',
+    targetCount: 36,
+    shape: [
+      '###..###',
+      '########',
+      '########',
+      '###..###',
+      '###..###',
+      '########',
+      '########',
+      '###..###',
+    ],
+    jelly: [
+      '11100111',
+      '12222221',
+      '12222221',
+      '11100111',
+      '11100111',
+      '12222221',
+      '12222221',
+      '11100111',
+    ],
+  }),
+  // Jelly order, 5 colors, final frame board with turtle posts and dense jelly.
+  makeLevel(40, {
+    moves: 32,
+    colors: 5,
+    targetColor: 'purple',
+    targetCount: 42,
+    shape: [
+      '.######.',
+      '########',
+      '########',
+      '###..###',
+      '###..###',
+      '########',
+      '########',
+      '.######.',
+    ],
+    jelly: [
+      '01111110',
+      '11122111',
+      '11222211',
+      '11100111',
+      '11100111',
+      '11222211',
+      '11122111',
+      '01111110',
+    ],
+    frosting: [
+      '00000000',
+      '02000020',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '02000020',
+      '00000000',
+    ],
+    turtles: [
+      '00000000',
+      '01000010',
+      '00000000',
+      '00000000',
+      '00000000',
+      '00000000',
+      '01000010',
+      '00000000',
+    ],
+  }),
+  // Original campaign extension: levels 41–60.
+  // Edge excavation.
+  makeLevel(41, {
     moves: 26,
     colors: 4,
     targetColor: 'red',
@@ -704,7 +1412,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Twin channels.
-  makeLevel(22, {
+  makeLevel(42, {
     moves: 27,
     colors: 5,
     targetColor: 'blue',
@@ -730,7 +1438,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Turtle nursery.
-  makeLevel(23, {
+  makeLevel(43, {
     moves: 26,
     colors: 4,
     targetColor: 'green',
@@ -757,7 +1465,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Frosted core.
-  makeLevel(24, {
+  makeLevel(44, {
     moves: 30,
     colors: 5,
     targetColor: 'purple',
@@ -784,7 +1492,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Diamond clearing.
-  makeLevel(25, {
+  makeLevel(45, {
     moves: 22,
     colors: 4,
     targetColor: 'yellow',
@@ -810,7 +1518,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Frost pillars.
-  makeLevel(26, {
+  makeLevel(46, {
     moves: 29,
     colors: 5,
     targetColor: 'red',
@@ -827,7 +1535,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Twin bays.
-  makeLevel(27, {
+  makeLevel(47, {
     moves: 28,
     colors: 5,
     targetColor: 'green',
@@ -853,7 +1561,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Turtle terrace.
-  makeLevel(28, {
+  makeLevel(48, {
     moves: 27,
     colors: 4,
     targetColor: 'blue',
@@ -890,7 +1598,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Split fortress.
-  makeLevel(29, {
+  makeLevel(49, {
     moves: 30,
     colors: 5,
     targetColor: 'yellow',
@@ -917,7 +1625,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Jelly perimeter.
-  makeLevel(30, {
+  makeLevel(50, {
     moves: 25,
     colors: 5,
     targetColor: 'purple',
@@ -933,7 +1641,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Color bridge.
-  makeLevel(31, {
+  makeLevel(51, {
     moves: 24,
     colors: 4,
     targetColor: 'red',
@@ -950,7 +1658,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Lower jelly field.
-  makeLevel(32, {
+  makeLevel(52, {
     moves: 28,
     colors: 5,
     targetColor: 'green',
@@ -976,7 +1684,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Turtle garden.
-  makeLevel(33, {
+  makeLevel(53, {
     moves: 29,
     colors: 5,
     targetColor: 'blue',
@@ -1003,7 +1711,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Hourglass jelly.
-  makeLevel(34, {
+  makeLevel(54, {
     moves: 26,
     colors: 4,
     targetColor: 'yellow',
@@ -1029,7 +1737,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Frosted basin.
-  makeLevel(35, {
+  makeLevel(55, {
     moves: 32,
     colors: 5,
     targetColor: 'purple',
@@ -1056,7 +1764,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Recovery terrace.
-  makeLevel(36, {
+  makeLevel(56, {
     moves: 24,
     colors: 4,
     targetColor: 'green',
@@ -1083,7 +1791,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Turtle mosaic.
-  makeLevel(37, {
+  makeLevel(57, {
     moves: 29,
     colors: 5,
     targetColor: 'red',
@@ -1119,7 +1827,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Side ramparts.
-  makeLevel(38, {
+  makeLevel(58, {
     moves: 30,
     colors: 5,
     targetColor: 'yellow',
@@ -1146,7 +1854,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Jelly blanket.
-  makeLevel(39, {
+  makeLevel(59, {
     moves: 30,
     colors: 5,
     targetColor: 'blue',
@@ -1173,7 +1881,7 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Finale.
-  makeLevel(40, {
+  makeLevel(60, {
     moves: 32,
     colors: 5,
     targetColor: 'purple',

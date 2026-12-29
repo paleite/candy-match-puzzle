@@ -77,7 +77,7 @@ Other schema fields include mine/candy spawn controls (`luckyCandy*`, `mysteryCa
 | Ingredients / Drop down | `ingredients` on 36.4%; Drop down modes total 8,657 levels | No ingredient model, no drop-down objective | **Gap** |
 | Cannons / gates | `cannons` on 33.6%; `gates` on 33.4% | `topology.dispensers` and transport edges only; no cannons/gates | **Gap** |
 | Blockers / layers | Composite `tileMap` tokens plus side fields (`licoriceSpawn`, `orlocks`, `fallingIcing*`, `shield*`, etc.) | Explicit arrays: jelly 0–2, frosting 0–5, chocolate boolean, overlay 0–2, licorice boolean | **Partial** — some blocker concepts exist; tile-code mapping and other blocker/spawner types are missing |
-| Level catalogue | 23,765 bundled definitions | 20 original 8×8 opening levels in `src/levels/campaign.ts` | **Adapted** — inspired objective/color/move/blocker distribution; original layouts, not parity fixtures |
+| Level catalogue | 23,765 bundled definitions | 40 original 8×8 levels in `src/levels/campaign.ts` (20 opening reference-inspired + 20 second-arc levels) | **Adapted** — inspired objective/color/move/blocker distribution; original layouts, not parity fixtures |
 
 ## Applied to the opening 20-level campaign
 
@@ -97,6 +97,15 @@ The first 20 reference levels use three mode families: 10 `Order`, 7 `Light up`,
   - Order levels 10 and 17 use 82 and 83 combined target/frosting units rather than the reference 88/82 pure blocker layers: the project engine lacks reference special spawners, and a pure blocker-layer approximation collapsed to about 1–4% greedy wins.
   - Level 14 uses 40 combined units (24 target + 16 frosting) with the hourglass board; pure 24-layer frosting plus target produced a 32–36% outlier.
 - **Difficulty profile after alignment (100 calibration / 100 evaluation greedy runs):** most levels sit at 84–100% win rates; deliberate spikes remain at Level 10 (52%/54%), Level 14 (68%/69%), Level 17 (45%/42%) and Level 19 (55%/55%). These are advisory measurements, not King parity claims.
+
+## Second arc: levels 21–40
+
+The campaign now continues with 20 original second-arc levels (`level-21` through `level-40`) in `src/levels/campaign.ts`. They use only implemented 8×8 mechanics and remain original designs inspired by the campaign’s progression rather than copied tile maps:
+
+- **Objectives:** 7 Order levels (`21`, `23`, `25`, `28`, `31`, `34`, `37`), 6 Light-up levels (`22`, `26`, `29`, `32`, `35`, `38`) and 7 Jelly Order levels (`24`, `27`, `30`, `33`, `36`, `39`, `40`).
+- **Distribution:** 17 five-color levels and 3 four-color breathers (`28`, `34`, `39`); moves range from 26 to 32; shaped boards include hourglass, courtyard, notched, vented, winged, T-shaped and lane layouts; turtles and layered frosting reuse the existing blocker rules.
+- **Validation:** all 40 levels pass `LevelSchema`, topology reachability/DAG validation and opening-board generation. `analyzeLevelStructure` reports one connected component, every playable cell on a normal match line, and no jelly or frosting cell requiring specials for levels 21–40.
+- **Difficulty profile (20 calibration / 20 evaluation greedy runs on levels 21–40):** most levels sit at 70–100% win rates; deliberate spikes remain at Level 25 (35%/55%), Level 27 (50%/55%), Level 32 (50%/50%), Level 33 (50%/50%), Level 37 (45%/50%) and final Level 40 (50%/45%). These are advisory measurements, not King parity claims.
 
 ## What this means for parity checking
 
