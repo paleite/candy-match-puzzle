@@ -174,6 +174,7 @@ class PlanBuilder {
   readonly creationReady = new Map<number, PlanOperation>()
   readonly specialOps = new Map<string, PlanOperation>()
   readonly wrappedOps = new Map<string, Readonly<{ op: PlanOperation; impact: number }>>()
+  readonly pendingWrapped = new Map<number, PlanOperation>()
   readonly wrappedFirstBySource = new Map<number, PlanOperation>()
   readonly fishOps = new Map<string, PlanOperation>()
   readonly bombOps = new Map<string, PlanOperation>()
@@ -461,7 +462,10 @@ class PlanBuilder {
     const deps: DepCandidate[] = [...this.baseDeps]
     const empty = this.cellEmptyOp.get(event.cell)
     if (empty) deps.push({ op: empty, milestone: 'end', offset: 0 })
-    const op = this.operation(event, { kind: 'spawn', event, occupantId: event.occupantId, cell: event.cell }, deps, this.baseTime, 0)
+    // Let gravity run during the warning. Only the second blast waits for it.
+    const warning = event.temporary === 'wrapped' ? this.timing.wrappedInterBlastAnticipationSeconds : 0
+    const op = this.operation(event, { kind: 'spawn', event, occupantId: event.occupantId, cell: event.cell }, deps, this.baseTime, 0, { warning })
+    if (warning > 0) this.pendingWrapped.set(event.occupantId, op)
     this.emit(op)
     this.occupantCell.set(event.occupantId, event.cell)
     this.cellOccupant.set(event.cell, event.occupantId)
@@ -647,6 +651,8 @@ class PlanBuilder {
         }
         const temporaryId = event.sourceOccupantId
         if (temporaryId !== undefined) {
+          const pending = this.pendingWrapped.get(temporaryId)
+          if (pending) deps.push({ op: pending, milestone: 'warning', offset: 0 })
           const last = this.occupantLastOp.get(temporaryId)
           if (last) {
             deps.push({ op: last, milestone: 'end', offset: 0 })

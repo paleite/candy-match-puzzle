@@ -422,15 +422,23 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
   }
 
-  private pop(sprite: SpriteEntry): RendererHandle | null {
+  private pop(sprite: SpriteEntry, warning = 0): RendererHandle | null {
     if (this.disposed || sprite.removing) return null
     // Killing scale tweens alone leaves the parent timeline alive after teardown.
     sprite.popHandle?.cancel()
     const scale = sprite.art.container.scale
     scale.set(0.55, 0.55)
     const timeline = gsap.timeline({ onUpdate: this.scheduleRender })
-    timeline.to(scale, { x: 1.14, y: 1.14, duration: PRESENTATION_TIMING.popRiseSeconds, ease: 'back.out(2)' })
-    timeline.to(scale, { x: 1, y: 1, duration: PRESENTATION_TIMING.popSettleSeconds, ease: 'back.out(1.8)' })
+    if (warning > 0) {
+      // The sprite owns the pulse even while its position changes during gravity.
+      timeline.to(scale, { x: 1.16, y: 1.16, duration: warning * 0.4, ease: 'power2.out' })
+      timeline.to(scale, { x: 0.93, y: 0.93, duration: warning * 0.3, ease: 'sine.inOut' })
+      timeline.to(scale, { x: 1.23, y: 1.23, duration: warning * 0.3, ease: 'sine.inOut' })
+      timeline.to(scale, { x: 0.98, y: 0.98, duration: warning * 0.24, ease: 'sine.inOut', repeat: -1, yoyo: true })
+    } else {
+      timeline.to(scale, { x: 1.14, y: 1.14, duration: PRESENTATION_TIMING.popRiseSeconds, ease: 'back.out(2)' })
+      timeline.to(scale, { x: 1, y: 1, duration: PRESENTATION_TIMING.popSettleSeconds, ease: 'back.out(1.8)' })
+    }
     const handle = this.track({
       pause: () => { if (sprite.popHandle === handle) timeline.pause() },
       resume: () => { if (sprite.popHandle === handle) timeline.resume() },
@@ -581,7 +589,7 @@ class PixiSceneRenderer implements PresentationRenderer {
     const sprite = this.createSprite(occupant, true)
     this.syncCells()
     this.scheduleRender()
-    return this.pop(sprite)
+    return this.pop(sprite, operation.milestones.warning)
   }
 
   private executeCreation(operation: Extract<PlanOperation, { kind: 'creation' }>): RendererHandle | null {
