@@ -426,8 +426,8 @@ class PixiSceneRenderer implements PresentationRenderer {
     gsap.killTweensOf(container.scale)
     container.scale.set(strong ? 0.55 : 0.7, strong ? 0.55 : 0.7)
     const timeline = gsap.timeline({ onUpdate: this.scheduleRender, onComplete: () => { container.scale.set(1, 1); this.scheduleRender() } })
-    timeline.to(container.scale, { x: strong ? 1.14 : 1.08, y: strong ? 1.14 : 1.08, duration: 0.1, ease: 'back.out(2)' }, 0)
-    timeline.to(container.scale, { x: 1, y: 1, duration: 0.12, ease: 'back.out(1.8)' }, 0.1)
+    timeline.to(container.scale, { x: strong ? 1.14 : 1.08, y: strong ? 1.14 : 1.08, duration: PRESENTATION_TIMING.popRiseSeconds, ease: 'back.out(2)' }, 0)
+    timeline.to(container.scale, { x: 1, y: 1, duration: PRESENTATION_TIMING.popSettleSeconds, ease: 'back.out(1.8)' }, PRESENTATION_TIMING.popRiseSeconds)
   }
 
   private updateOccupantCell(occupantId: number, cell: number): void {
@@ -579,7 +579,8 @@ class PixiSceneRenderer implements PresentationRenderer {
       appearance: { color: event.color, special: event.special },
     }
     this.stateData.occupants.set(occupant.id, occupant)
-    this.createSprite(occupant, operation.duration <= 0)
+    const revealAt = operation.milestones.reveal ?? operation.duration
+    this.createSprite(occupant, revealAt <= 0)
     this.syncCells()
     let revealTask: gsap.core.Tween | null = null
     const reveal = (): void => {
@@ -590,8 +591,8 @@ class PixiSceneRenderer implements PresentationRenderer {
       this.pop(current, true)
       this.scheduleRender()
     }
-    if (operation.duration > 0) {
-      revealTask = gsap.delayedCall(operation.duration, reveal)
+    if (revealAt > 0) {
+      revealTask = gsap.delayedCall(revealAt, reveal)
     }
     const effect = this.playEffect(event)
     const handle = this.track({
@@ -670,6 +671,7 @@ class PixiSceneRenderer implements PresentationRenderer {
       onUpdate: this.scheduleRender,
       onComplete: destroy,
     })
+    gsap.killTweensOf(container.scale)
     const peak = 1.05 * Math.min(1.15, operation.impactScale)
     const windup = operation.duration * 0.375
     const collapse = Math.max(0, operation.duration - windup)

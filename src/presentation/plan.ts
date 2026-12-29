@@ -424,7 +424,12 @@ class PlanBuilder {
       if (this.shuffleActivate) deps.push({ op: this.shuffleActivate, milestone: 'start', offset: 0 })
     } else {
       const empty = this.cellEmptyOp.get(event.to)
-      if (empty) deps.push({ op: empty, milestone: 'end', offset: 0 })
+      if (empty) {
+        // Equal-speed vertical neighbors keep their spacing when they leave together.
+        const followsFall = empty.kind === 'move' && empty.reason === 'transport'
+          && empty.to - empty.from === size && event.to - event.from === size
+        deps.push({ op: empty, milestone: followsFall ? 'start' : 'end', offset: 0 })
+      }
       const last = this.occupantLastOp.get(event.occupantId)
       if (last) deps.push({ op: last, milestone: 'end', offset: 0 })
     }
@@ -464,8 +469,9 @@ class PlanBuilder {
     const deps: DepCandidate[] = [...this.baseDeps]
     const empty = this.cellEmptyOp.get(event.anchor)
     if (empty) deps.push({ op: empty, milestone: 'end', offset: 0 })
-    const duration = event.special === 'bomb' ? this.timing.bombCreationSeconds : this.timing.specialCreationSeconds
-    const op = this.operation(event, { kind: 'creation', event, occupantId: event.occupantId, cell: event.anchor }, deps, this.baseTime, duration, { ready: duration })
+    const reveal = event.special === 'bomb' ? this.timing.bombCreationSeconds : this.timing.specialCreationSeconds
+    const duration = reveal + this.timing.popRiseSeconds + this.timing.popSettleSeconds
+    const op = this.operation(event, { kind: 'creation', event, occupantId: event.occupantId, cell: event.anchor }, deps, this.baseTime, duration, { reveal, ready: duration })
     this.emit(op)
     this.occupantCell.set(event.occupantId, event.anchor)
     this.cellOccupant.set(event.anchor, event.occupantId)
@@ -480,9 +486,10 @@ class PlanBuilder {
     const feedback = schedule?.feedbackOffset ?? 0
     const effectDuration = schedule ? this.timing.bombConversionSeconds : 0
     const deps: DepCandidate[] = [...this.baseDeps]
-    this.creationDeps(event.occupantId, deps)
+    this.involvedReadyDeps([event.occupantId], deps)
     const op = this.operation(event, { kind: 'conversion', event, occupantId: event.occupantId, cell: event.anchor }, deps, this.baseTime, feedback + effectDuration, { appearance: 0, feedback })
     this.emit(op)
+    this.occupantLastOp.set(event.occupantId, op)
     this.occupantCell.set(event.occupantId, event.anchor)
   }
 

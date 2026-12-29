@@ -16,6 +16,8 @@ export type PresentationTiming = Readonly<{
   crushWindupSeconds: number
   crushCollapseSeconds: number
   crushDebrisSeconds: number
+  popRiseSeconds: number
+  popSettleSeconds: number
   specialCreationSeconds: number
   bombCreationSeconds: number
   stripeAnticipationSeconds: number
@@ -62,6 +64,8 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   crushWindupSeconds: 0.045,
   crushCollapseSeconds: 0.075,
   crushDebrisSeconds: 0.48,
+  popRiseSeconds: 0.1,
+  popSettleSeconds: 0.12,
   specialCreationSeconds: 0.32,
   bombCreationSeconds: 0.42,
   stripeAnticipationSeconds: 0.04,
