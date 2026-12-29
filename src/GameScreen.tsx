@@ -123,6 +123,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const restoredGame = initialGame && initialGame.level.id === level.id && initialGame.status === 'playing' ? initialGame : undefined
   const [snapshot, send] = useMachine(gameMachine, { input: { level, boosters, game: restoredGame } })
   const { game, recording, presenting, turn, selected, generation, boosterReceipts, boosterError } = snapshot.context
+  const [splash, setSplash] = useState<{ attempt: number; turn: number; text: string } | null>(null)
   const busy = presenting
   const timing = useMemo(() => presentationTiming(), [])
   const plan = useMemo(() => recording ? buildPresentationPlan(recording, timing) : null, [recording, timing])
@@ -325,7 +326,14 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
               send({ type: 'PRESS', reference })
             }
           }}
-          onPresentationComplete={(attempt, completedTurn) => send({ type: 'PRESENTATION_COMPLETE', attempt, turn: completedTurn })}
+          onPresentationComplete={(attempt, completedTurn) => {
+            if (attempt === generation && completedTurn === turn && game.status === 'playing') {
+              const cleared = recording?.events.filter(event => event.kind === 'remove').length ?? 0
+              const text = cleared >= 24 ? 'Spectacular!' : cleared >= 12 ? 'Tasty!' : cleared >= 6 ? 'Sweet!' : ''
+              setSplash(text ? { attempt, turn: completedTurn, text } : null)
+            }
+            send({ type: 'PRESENTATION_COMPLETE', attempt, turn: completedTurn })
+          }}
           onPresentationSound={sound => {
             try {
               audioManager.playEffect(sound)
@@ -334,6 +342,11 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
             }
           }}
         />
+        {!presenting && splash?.attempt === generation && splash.turn === turn && (
+          <span className="combo-splash" aria-hidden="true" onAnimationEnd={() => setSplash(null)}>
+            {splash.text}
+          </span>
+        )}
         {terminalPresented && game.status === 'won' && <section className="victory victory-won" role="status" aria-label="Level complete" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
           <SpriteIcon id="ui-victory" className="victory-art" />
           <h2>Level complete!</h2>

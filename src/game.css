@@ -32,6 +32,7 @@ html.game-active #root { height: 100%; min-height: 0; overflow: hidden; }
 .game a { color: var(--plum); font-weight: 600; text-underline-offset: 3px; }
 .game a:hover { color: #a450d7; }
 
+button { flex-shrink: 0; }
 .jelly-button { position: relative; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transform-origin: center bottom; transition: transform 0.18s var(--jelly-ease), background 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease; }
 .jelly-button:not(:disabled) { cursor: pointer; }
 .jelly-button:disabled { cursor: not-allowed; }
@@ -82,12 +83,12 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
 /* Level play screen: one viewport, board owns the remaining height. */
 .game-screen { position: fixed; top: 0; left: 0; right: 0; width: min(100%, 560px); height: 100vh; height: 100dvh; max-height: 100dvh; margin: 0 auto; padding: max(clamp(6px, 1.1vh, 12px), env(safe-area-inset-top)) clamp(8px, 2.2vw, 16px) max(clamp(6px, 1.1vh, 12px), env(safe-area-inset-bottom)); overflow: hidden; overscroll-behavior: none; display: flex; flex-direction: column; gap: clamp(4px, 0.8vh, 8px); text-align: center; }
 .game-topbar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: clamp(34px, 5vh, 42px); }
-.top-actions { display: flex; align-items: center; gap: 6px; }
-.level-title { font-family: var(--font-display); font-size: clamp(1.18rem, 3.4vh, 1.7rem); font-weight: 800; line-height: 1; margin: 0; letter-spacing: -0.02em; color: #5a2a66; text-shadow: 0 2px 0 #ffffff, 0 3px 0 #e9c4f2; white-space: nowrap; }
+.top-actions { flex: none; display: flex; align-items: center; gap: 6px; }
+.level-title { min-width: 0; overflow-wrap: anywhere; font-family: var(--font-display); font-size: clamp(1.18rem, 3.4vh, 1.7rem); font-weight: 800; line-height: 1; margin: 0; letter-spacing: -0.02em; color: #5a2a66; text-shadow: 0 2px 0 #ffffff, 0 3px 0 #e9c4f2; text-wrap: balance; }
 .icon-button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: clamp(34px, 5vh, 42px); height: clamp(34px, 5vh, 42px); padding: 0 8px; border-radius: 13px; border: 2px solid #cfa0df; background: linear-gradient(#ffffff, #f4e1ff); color: var(--ink); font: inherit; font-weight: 800; box-shadow: inset 0 2px 0 #ffffff, 0 3px 0 #b98ac9, 0 6px 12px #48234426; }
 .icon-button:hover:not(:disabled) { background: linear-gradient(#ffffff, #fff3ff); transform: translateY(-1px); box-shadow: inset 0 2px 0 #ffffff, 0 4px 0 #b98ac9, 0 8px 14px #4823442e; }
 .icon-button:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 0 #ffffff, 0 1px 0 #b98ac9, 0 3px 8px #48234424; }
-.campaign-button { padding: 0 9px 0 7px; }
+.campaign-button { width: max-content; white-space: nowrap; padding: 0 9px 0 7px; }
 .icon-button-label { font-size: 0.68rem; letter-spacing: 0.01em; }
 .button-glyph { font-family: var(--font-display); font-size: 1.25rem; line-height: 1; }
 .sound-icon { display: block; width: clamp(22px, 3.3vh, 27px); height: clamp(22px, 3.3vh, 27px); }
@@ -246,3 +247,35 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
 .editor-report { text-align: left; overflow-x: auto; }
 .editor-report table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .editor-report th, .editor-report td { border: 1px solid #79577e80; padding: 4px; }
+
+.combo-splash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  font: 900 min(12cqmin, 62px)/1 var(--font-display);
+  letter-spacing: -0.035em;
+  color: #fff3a7;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.13em #87265d;
+  text-shadow: 0 0.07em #ff8a40, 0 0.13em #87265d, 0 0.2em 0.18em #42163a99;
+  animation: combo-splash 1.05s both;
+}
+.combo-splash::before, .combo-splash::after {
+  content: '✦';
+  position: absolute;
+  font-size: 0.55em;
+  color: white;
+}
+.combo-splash::before { left: 18%; top: 31%; }
+.combo-splash::after { right: 18%; bottom: 30%; }
+@keyframes combo-splash {
+  0% { opacity: 0; transform: scale(0.55) rotate(-10deg); }
+  20% { opacity: 1; transform: scale(1.08) rotate(-4deg); }
+  34%, 72% { opacity: 1; transform: scale(1) rotate(-4deg); }
+  100% { opacity: 0; transform: translateY(-10%) rotate(-4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .combo-splash { transform: none !important; }
+}
