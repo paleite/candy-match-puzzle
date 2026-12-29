@@ -54,6 +54,7 @@ type SpriteEntry = {
   appearance: RecordedAppearance
   appearanceKey: string
   removing: boolean
+  popHandle: RendererHandle | null
 }
 
 export type PixiStageHost = Readonly<{
@@ -204,7 +205,7 @@ class PixiSceneRenderer implements PresentationRenderer {
     switch (operation.kind) {
       case 'swap': return this.executeSwap(operation)
       case 'move': return this.executeMove(operation)
-      case 'spawn': this.executeSpawn(operation); return null
+      case 'spawn': return this.executeSpawn(operation)
       case 'creation': return this.executeCreation(operation)
       case 'conversion': return this.executeConversion(operation)
       case 'clear': return this.executeClear(operation)
@@ -367,6 +368,7 @@ class PixiSceneRenderer implements PresentationRenderer {
       appearance: { ...occupant.appearance },
       appearanceKey: appearanceKey(occupant.appearance),
       removing: false,
+      popHandle: null,
     }
     this.sprites.set(occupant.id, sprite)
     return sprite
@@ -420,14 +422,25 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
   }
 
-  private pop(sprite: SpriteEntry, strong = false): void {
-    if (this.disposed) return
-    const container = sprite.art.container
-    gsap.killTweensOf(container.scale)
-    container.scale.set(strong ? 0.55 : 0.7, strong ? 0.55 : 0.7)
-    const timeline = gsap.timeline({ onUpdate: this.scheduleRender, onComplete: () => { container.scale.set(1, 1); this.scheduleRender() } })
-    timeline.to(container.scale, { x: strong ? 1.14 : 1.08, y: strong ? 1.14 : 1.08, duration: PRESENTATION_TIMING.popRiseSeconds, ease: 'back.out(2)' }, 0)
-    timeline.to(container.scale, { x: 1, y: 1, duration: PRESENTATION_TIMING.popSettleSeconds, ease: 'back.out(1.8)' }, PRESENTATION_TIMING.popRiseSeconds)
+  private pop(sprite: SpriteEntry): RendererHandle | null {
+    if (this.disposed || sprite.removing) return null
+    // Killing scale tweens alone leaves the parent timeline alive after teardown.
+    sprite.popHandle?.cancel()
+    const scale = sprite.art.container.scale
+    scale.set(0.55, 0.55)
+    const timeline = gsap.timeline({ onUpdate: this.scheduleRender })
+    timeline.to(scale, { x: 1.14, y: 1.14, duration: PRESENTATION_TIMING.popRiseSeconds, ease: 'back.out(2)' })
+    timeline.to(scale, { x: 1, y: 1, duration: PRESENTATION_TIMING.popSettleSeconds, ease: 'back.out(1.8)' })
+    const handle = this.track({
+      pause: () => { if (sprite.popHandle === handle) timeline.pause() },
+      resume: () => { if (sprite.popHandle === handle) timeline.resume() },
+      cancel: () => {
+        timeline.kill()
+        if (sprite.popHandle === handle) sprite.popHandle = null
+      },
+    })
+    sprite.popHandle = handle
+    return handle
   }
 
   private updateOccupantCell(occupantId: number, cell: number): void {
@@ -552,7 +565,7 @@ class PixiSceneRenderer implements PresentationRenderer {
     })
   }
 
-  private executeSpawn(operation: Extract<PlanOperation, { kind: 'spawn' }>): void {
+  private executeSpawn(operation: Extract<PlanOperation, { kind: 'spawn' }>): RendererHandle | null {
     const event = operation.event
     const occupant: RecordedOccupant = {
       id: event.occupantId,
@@ -566,9 +579,9 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
     this.stateData.occupants.set(occupant.id, occupant)
     const sprite = this.createSprite(occupant, true)
-    this.pop(sprite, true)
     this.syncCells()
     this.scheduleRender()
+    return this.pop(sprite)
   }
 
   private executeCreation(operation: Extract<PlanOperation, { kind: 'creation' }>): RendererHandle | null {
@@ -582,13 +595,14 @@ class PixiSceneRenderer implements PresentationRenderer {
     const revealAt = operation.milestones.reveal ?? operation.duration
     this.createSprite(occupant, revealAt <= 0)
     this.syncCells()
+    let pop: RendererHandle | null = null
     let revealTask: gsap.core.Tween | null = null
     const reveal = (): void => {
       revealTask = null
       if (this.disposed || !this.sprites.has(occupant.id)) return
       const current = this.sprites.get(occupant.id)!
       current.art.container.visible = true
-      this.pop(current, true)
+      pop = this.pop(current)
       this.scheduleRender()
     }
     if (revealAt > 0) {
@@ -596,10 +610,11 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
     const effect = this.playEffect(event)
     const handle = this.track({
-      pause: () => { revealTask?.pause(); effect?.pause() },
-      resume: () => { revealTask?.resume(); effect?.resume() },
+      pause: () => { revealTask?.pause(); pop?.pause(); effect?.pause() },
+      resume: () => { revealTask?.resume(); pop?.resume(); effect?.resume() },
       cancel: () => {
         revealTask?.kill()
+        pop?.cancel()
         revealTask = null
         effect?.cancel()
       },
@@ -614,6 +629,7 @@ class PixiSceneRenderer implements PresentationRenderer {
     if (occupant) occupant.appearance = { ...occupant.appearance, color: event.color, special: event.special }
     const appearanceOffset = operation.milestones.appearance ?? 0
     const sprite = this.sprites.get(event.occupantId)
+    let pop: RendererHandle | null = null
     let appearanceTask: gsap.core.Tween | null = null
     const applyAppearance = (): void => {
       appearanceTask = null
@@ -623,7 +639,7 @@ class PixiSceneRenderer implements PresentationRenderer {
       current.appearance = { ...current.appearance, color: event.color, special: event.special }
       current.appearanceKey = appearanceKey(current.appearance)
       current.art.sync(toArtAppearance(current.appearance))
-      if (current.art.container.visible) this.pop(current, true)
+      if (current.art.container.visible) pop = this.pop(current)
       this.scheduleRender()
     }
     if (sprite) {
@@ -632,12 +648,12 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
     const feedbackDelay = operation.milestones.feedback ?? 0
     const effect = this.playEffect(event, feedbackDelay)
-    if (!effect && !appearanceTask) return null
     return this.track({
-      pause: () => { appearanceTask?.pause(); effect?.pause() },
-      resume: () => { appearanceTask?.resume(); effect?.resume() },
+      pause: () => { appearanceTask?.pause(); pop?.pause(); effect?.pause() },
+      resume: () => { appearanceTask?.resume(); pop?.resume(); effect?.resume() },
       cancel: () => {
         appearanceTask?.kill()
+        pop?.cancel()
         appearanceTask = null
         effect?.cancel()
       },
@@ -653,6 +669,7 @@ class PixiSceneRenderer implements PresentationRenderer {
       this.scheduleRender()
       return null
     }
+    sprite.popHandle?.cancel()
     sprite.removing = true
     this.busy.add(event.occupantId)
     const container = sprite.art.container
