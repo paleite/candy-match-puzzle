@@ -176,7 +176,7 @@ class PlanBuilder {
   readonly wrappedOps = new Map<string, Readonly<{ op: PlanOperation; impact: number }>>()
   readonly pendingWrapped = new Map<number, PlanOperation>()
   readonly wrappedFirstBySource = new Map<number, PlanOperation>()
-  readonly fishOps = new Map<string, PlanOperation>()
+  readonly fishOps = new Map<string, { op: PlanOperation; delays: Record<number, number> }>()
   readonly bombOps = new Map<string, PlanOperation>()
   readonly bombSchedules = new Map<string, BombSchedule>()
   readonly comboLines = new Map<string, Readonly<{ opId: string; offset: number }>>()
@@ -323,8 +323,8 @@ class PlanBuilder {
     if (cause.special === 'fish') {
       const source = this.fishOps.get(specialKey('fish', cause.occupantId, cause.anchor))
       if (!source) return null
-      const offset = this.timing.fishTravelSeconds
-      return { deps: [{ op: source, milestone: 'start', offset }], minStart: source.start + offset }
+      const offset = this.timing.fishTravelSeconds + (source.delays[target] ?? 0)
+      return { deps: [{ op: source.op, milestone: 'start', offset }], minStart: source.op.start + offset }
     }
     const schedule = this.bombSchedules.get(causeKey(cause))
     if (!schedule) return null
@@ -587,7 +587,9 @@ class PlanBuilder {
           minStart = absolute
         }
       } else {
-        const trigger = this.triggerForCause(cause, event.cells[0] ?? 0)
+        const fish = cause.special === 'fish' ? this.fishOps.get(causeKey(cause)) : undefined
+        if (fish) cellDelays = fish.delays
+        const trigger = this.triggerForCause(cause, fish ? cause.anchor : event.cells[0] ?? 0)
         if (trigger) {
           deps.push(...trigger.deps)
           minStart = trigger.minStart
@@ -636,6 +638,7 @@ class PlanBuilder {
     if ('sourceOccupantId' in event && event.sourceOccupantId !== undefined) involvedIds.push(event.sourceOccupantId)
     this.cellAndOccupantReadyDeps(targetCells, involvedIds, deps)
     this.creationDeps(event.occupantId, deps)
+    const fishDelays: Record<number, number> = {}
     let duration = visualDuration(event, this.timing)
     let milestones: Record<string, number> = {}
     if (event.special === 'bomb') {
@@ -671,7 +674,13 @@ class PlanBuilder {
     } else if (event.special === 'horizontal' || event.special === 'vertical') {
       duration = stripeDuration(event as StripeSpecialEvent, this.timing)
     } else {
-      duration = this.timing.fishTravelSeconds + (event.target === undefined ? this.timing.fishMissSeconds : this.timing.fishHitSeconds)
+      if (event.impact === 'horizontal' || event.impact === 'vertical') {
+        for (const cell of event.targetCells ?? []) {
+          const travel = stripePropagationSeconds(event.target ?? event.anchor, cell, event.impact, size, this.timing)
+          fishDelays[cell] = travel
+          duration = Math.max(duration, this.timing.fishTravelSeconds + travel + this.timing.stripeTailSeconds)
+        }
+      }
     }
     const op = this.operation(event, { kind: 'effect', event }, deps, minStart, duration, milestones)
     this.emit(op)
@@ -685,7 +694,7 @@ class PlanBuilder {
       this.bombOps.set(key, op)
     } else if (event.special === 'fish') {
       const target = event.target ?? event.anchor
-      this.fishOps.set(specialKey('fish', event.occupantId, target), op)
+      this.fishOps.set(specialKey('fish', event.occupantId, target), { op, delays: fishDelays })
     }
     let cueOffset = 0
     if (event.special === 'fish' && event.target !== undefined) cueOffset = this.timing.fishTravelSeconds

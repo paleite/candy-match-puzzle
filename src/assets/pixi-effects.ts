@@ -811,33 +811,34 @@ export function createBoardEffect(
           addSparkle(to.x + Math.cos(angle) * (28 + (index % 2) * 14), to.y + Math.sin(angle) * (28 + (index % 2) * 14), 38, impactStart + index * 0.015, angle)
         }
       } else {
-        const horizontal = event.impact === 'horizontal'
-        const impactTravel = Math.max(0.14, stripePropagationSeconds(0, gridSize - 1, horizontal ? 'horizontal' : 'vertical', gridSize, timing))
-        const beam = addSprite('effect-beam', horizontal ? extent / 2 : to.x, horizontal ? to.y : extent / 2, extent, 88, 1)
-        if (beam) {
-          if (!horizontal) beam.sprite.rotation = Math.PI / 2
-          beam.sprite.scale.set(beam.baseScaleX * 0.05, beam.baseScaleY * 0.55)
-          showSprite(beam, impactStart, 1)
-          timeline.to(beam.sprite.scale, { x: beam.baseScaleX, y: beam.baseScaleY, duration: 0.14, ease: 'power2.out' }, impactStart)
-          timeline.to(beam.sprite, { alpha: 0, duration: impactTravel * 0.75, ease: 'power1.in' }, impactStart + 0.05)
-          const core = addSprite('effect-beam', horizontal ? extent / 2 : to.x, horizontal ? to.y : extent / 2, extent, 44, 1)
-          if (core) {
-            if (!horizontal) core.sprite.rotation = Math.PI / 2
-            core.sprite.scale.set(core.baseScaleX * 0.05, core.baseScaleY * 0.6)
-            showSprite(core, impactStart, 1)
-            timeline.to(core.sprite.scale, { x: core.baseScaleX, y: core.baseScaleY, duration: 0.14, ease: 'power2.out' }, impactStart)
-            timeline.to(core.sprite, { alpha: 0, duration: impactTravel * 0.75, ease: 'power1.in' }, impactStart + 0.05)
+        const axis = event.impact
+        const target = event.target ?? event.anchor
+        const coordinate = (cell: number) => axis === 'horizontal' ? cell % gridSize : Math.floor(cell / gridSize)
+        // Each ray grows from the landing point, stopping at its own last affected cell.
+        for (const sign of [-1, 1]) {
+          const reach = Math.max(0, ...cells.map(cell => sign * (coordinate(cell) - coordinate(target))))
+          if (!reach) continue
+          const end = target + sign * reach * (axis === 'horizontal' ? 1 : gridSize)
+          const rayDuration = stripePropagationSeconds(target, end, axis, gridSize, timing)
+          const length = reach * cellExtent
+          const ray = new Graphics()
+          ray.position.set(to.x, to.y)
+          ray.rotation = axis === 'vertical' ? Math.PI / 2 : 0
+          for (const [width, color, alpha] of [[22, 0x68ddff, 0.3], [12, 0x90eeff, 0.7], [5, 0xffffff, 1]] as const) {
+            ray.rect(0, -width / 2, length, width).fill({ color, alpha })
           }
-        } else {
-          if (horizontal) fallback.rect(0, to.y - 10, extent, 20).fill({ color: 0xffffff, alpha: 0.82 })
-          else fallback.rect(to.x - 10, 0, 20, extent).fill({ color: 0xffffff, alpha: 0.82 })
-          showFallback(impactStart, 1, impactTravel)
+          ray.circle(length, 0, 7).fill(0xffffff)
+          ray.scale.x = 0
+          container.addChild(ray)
+          timeline.to(ray.scale, { x: sign, duration: rayDuration, ease: 'none' }, impactStart)
+          timeline.to(ray, { alpha: 0, duration: timing.stripeTailSeconds, ease: 'power2.out' }, impactStart + rayDuration)
         }
         for (const [index, cell] of cells.entries()) {
           const point = center(cell)
-          addCellFlash(point.x, point.y, 38, impactStart, 0xffffff, 0.24)
-          if (!compact || index % 2 === 0) addFragmentBurst(point.x, point.y, [0xfff2cf, 0xffffff], 1, impactStart + 0.02, 28, 16, 0.34, event.sequence + cell)
-          if (!compact || index % 2 === 0) addSparkle(point.x, point.y, 28, impactStart + 0.02, (randomAt(event.sequence, cell, 3) - 0.5) * 0.8)
+          const arrival = impactStart + stripePropagationSeconds(target, cell, axis, gridSize, timing)
+          addCellFlash(point.x, point.y, 38, arrival, 0xffffff, 0.24)
+          if (!compact || index % 2 === 0) addFragmentBurst(point.x, point.y, [0xfff2cf, 0xffffff], 1, arrival + 0.02, 28, 16, 0.34, event.sequence + cell)
+          if (!compact || index % 2 === 0) addSparkle(point.x, point.y, 28, arrival + 0.02, (randomAt(event.sequence, cell, 3) - 0.5) * 0.8)
         }
       }
     }
