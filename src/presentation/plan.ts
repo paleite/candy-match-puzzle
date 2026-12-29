@@ -461,10 +461,13 @@ class PlanBuilder {
   spawn(event: SpawnEvent): void {
     const deps: DepCandidate[] = [...this.baseDeps]
     const empty = this.cellEmptyOp.get(event.cell)
-    if (empty) deps.push({ op: empty, milestone: 'end', offset: 0 })
+    const entersFromTop = event.source === 'dispenser' && event.cell < size
+    const followsFall = entersFromTop && empty?.kind === 'move' && empty.reason === 'transport'
+      && empty.to - empty.from === size
+    if (empty) deps.push({ op: empty, milestone: followsFall ? 'start' : 'end', offset: 0 })
     // Let gravity run during the warning. Only the second blast waits for it.
     const warning = event.temporary === 'wrapped' ? this.timing.wrappedInterBlastAnticipationSeconds : 0
-    const op = this.operation(event, { kind: 'spawn', event, occupantId: event.occupantId, cell: event.cell }, deps, this.baseTime, 0, { warning })
+    const op = this.operation(event, { kind: 'spawn', event, occupantId: event.occupantId, cell: event.cell }, deps, this.baseTime, entersFromTop ? this.timing.moveSeconds : 0, { warning })
     if (warning > 0) this.pendingWrapped.set(event.occupantId, op)
     this.emit(op)
     this.occupantCell.set(event.occupantId, event.cell)

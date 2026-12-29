@@ -380,7 +380,6 @@ class PixiSceneRenderer implements PresentationRenderer {
     const selected = this.host.getSelected()
     const selectedOccupant = selected ? this.stateData.occupants.get(selected.id) : undefined
     const selectedBombColor = selected && selectedOccupant?.appearance.special === 'bomb' ? bombTargetColor(game) : null
-    const dispensers = new Set(topology.dispensers)
     const entrances = new Set<number>()
     const exits = new Set<number>()
     for (const edge of topology.edges) {
@@ -404,7 +403,6 @@ class PixiSceneRenderer implements PresentationRenderer {
       let marker: BoardMarker = 'none'
       if (entrances.has(index)) marker = 'portal-entrance'
       else if (exits.has(index)) marker = 'portal-exit'
-      else if (dispensers.has(index) && !occupant) marker = 'dispenser'
       const state: CellLayerState = {
         playable: true,
         marker,
@@ -540,19 +538,23 @@ class PixiSceneRenderer implements PresentationRenderer {
       this.scheduleRender()
       return null
     }
-    const destination = center(operation.to)
+    return this.animateMove(sprite, operation.to, operation.duration, operation.reason === 'shuffle')
+  }
+
+  private animateMove(sprite: SpriteEntry, cell: number, duration: number, shuffle: boolean): RendererHandle | null {
+    const destination = center(cell)
     const container = sprite.art.container
-    if (operation.duration <= 0) {
+    if (duration <= 0) {
       container.position.set(destination.x, destination.y)
       this.scheduleRender()
       return null
     }
-    this.busy.add(operation.occupantId)
+    this.busy.add(sprite.occupantId)
     const falling = destination.y > container.y + 1
     const timeline = gsap.timeline({
       onUpdate: this.scheduleRender,
       onComplete: () => {
-        this.busy.delete(operation.occupantId)
+        this.busy.delete(sprite.occupantId)
         container.position.set(destination.x, destination.y)
         this.scheduleRender()
       },
@@ -560,15 +562,15 @@ class PixiSceneRenderer implements PresentationRenderer {
     timeline.to(container, {
       x: destination.x,
       y: destination.y,
-      duration: operation.duration,
-      ease: operation.reason === 'shuffle' ? 'power2.inOut' : falling ? 'none' : 'power2.out',
+      duration,
+      ease: shuffle ? 'power2.inOut' : falling ? 'none' : 'power2.out',
     }, 0)
     return this.track({
       pause: () => { timeline.pause() },
       resume: () => { timeline.resume() },
       cancel: () => {
         timeline.kill()
-        this.busy.delete(operation.occupantId)
+        this.busy.delete(sprite.occupantId)
       },
     })
   }
@@ -589,6 +591,11 @@ class PixiSceneRenderer implements PresentationRenderer {
     const sprite = this.createSprite(occupant, true)
     this.syncCells()
     this.scheduleRender()
+    if (event.source === 'dispenser' && event.cell < size) {
+      // The board-sized Pixi canvas clips the incoming full-size candy.
+      sprite.art.container.y -= cellSize
+      return this.animateMove(sprite, event.cell, operation.duration, false)
+    }
     return this.pop(sprite, operation.milestones.warning)
   }
 
