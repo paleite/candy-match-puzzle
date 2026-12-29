@@ -327,7 +327,13 @@ class PlanBuilder {
       return { deps: [{ op: source.op, milestone: 'start', offset }], minStart: source.op.start + offset }
     }
     const schedule = this.bombSchedules.get(causeKey(cause))
-    if (!schedule) return null
+    if (!schedule) {
+      // Chained bombs have no conversion schedule. Their beams start on activation.
+      const op = this.bombOps.get(causeKey(cause))
+      if (op?.kind !== 'effect' || op.event.kind !== 'special' || !op.event.cause) return null
+      const offset = this.timing.bombAnticipationSeconds + this.timing.bombBeamSeconds
+      return { deps: [{ op, milestone: 'start', offset }], minStart: op.start + offset }
+    }
     const order = schedule.order.get(target)
     const offset = order === undefined
       ? schedule.beamStartOffset + this.timing.bombBeamSeconds
@@ -571,7 +577,7 @@ class PlanBuilder {
         for (const cell of event.cells) cellDelays[cell] = stripeImpactSeconds(cause.anchor, cell, cause.special, size, this.timing)
       }
     } else if (cause) {
-      if (cause.special === 'bomb') {
+      if (cause.special === 'bomb' && this.bombSchedules.has(causeKey(cause))) {
         const schedule = this.bombSchedules.get(causeKey(cause))
         if (schedule) {
           let order: number | undefined
