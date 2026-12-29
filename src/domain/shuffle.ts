@@ -1,19 +1,11 @@
 import type { Game } from './core'
 import { isTemporaryWrapped } from './eligibility'
-import { validateCommand } from './interaction'
+import { findHint } from './hint'
 import { nextRandom } from './random'
 import { groups } from './specials'
 
 export function hasLegalCommand(game: Game): boolean {
-  const moving = new Set<number>()
-  return game.board.some((occupant, index) => {
-    if (!occupant) return false
-    const first = { index, id: occupant.id }
-    return [index, index + 1, index + 8].some(target => {
-      const other = game.board[target]
-      return !!other && validateCommand(game, moving, { first, second: { index: target, id: other.id } }, 8)
-    })
-  })
+  return findHint(game) !== null
 }
 
 export type ShuffleResult = Readonly<{ game: Game | null; seed: number }>

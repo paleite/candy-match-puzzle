@@ -3,7 +3,7 @@ import { validateCommand } from './interaction'
 
 const idle = new Set<number>()
 
-/** Pure hint lookup for the UI; never affects authoritative resolution. */
+/** Shared settled-board search for hints and automatic shuffle detection. */
 export function findHint(game: Game): readonly [number, number] | null {
   if (game.status !== 'playing' || game.moves <= 0) return null
   for (let index = 0; index < game.board.length; index++) {
@@ -14,7 +14,7 @@ export function findHint(game: Game): readonly [number, number] | null {
       if (second < 0) continue
       const other = game.board[second]
       if (!other) continue
-      if (validateCommand(game, idle, { first: { index, id: first.id }, second: { index, id: other.id } }, size)) return [index, second]
+      if (validateCommand(game, idle, { first: { index, id: first.id }, second: { index: second, id: other.id } }, size)) return [index, second]
     }
   }
   return null
