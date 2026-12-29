@@ -85,6 +85,11 @@ const RED_SCATTER = {
 
 const horizontalStripedBoard = makeBoard({
   ...RED_SCATTER,
+  // Give the orange stripe beside the bomb ordinary targets in both orientations.
+  '0,3': { color: 'orange' },
+  '2,7': { color: 'orange' },
+  '4,0': { color: 'orange' },
+  '7,6': { color: 'orange' },
   '1,1': { color: 'blue', special: 'horizontal' },
   '1,2': { color: 'purple', special: 'wrapped' },
   '1,5': { color: 'orange', special: 'horizontal' },

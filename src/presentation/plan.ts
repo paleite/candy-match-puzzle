@@ -264,7 +264,11 @@ class PlanBuilder {
     const bombStartOffset = this.timing.bombConversionHoldSeconds
     const beamStartOffset = bombStartOffset + this.timing.bombAnticipationSeconds
     const feedbackOffset = beamStartOffset + this.timing.bombConversionFeedbackDelaySeconds
-    const activationBaseOffset = beamStartOffset + this.timing.bombBeamSeconds + this.timing.bombActivationHoldSeconds
+    // Keep converted artwork readable after both beam and conversion flashes fade.
+    const activationBaseOffset = Math.max(
+      beamStartOffset + this.timing.bombBeamSeconds,
+      feedbackOffset + this.timing.bombConversionSeconds,
+    ) + this.timing.bombActivationHoldSeconds
     for (const [key, anchors] of groups) {
       const order = new Map<number, number>()
       for (const anchor of [...anchors].sort((first, second) => first - second)) {

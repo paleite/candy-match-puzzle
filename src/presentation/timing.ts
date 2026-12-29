@@ -84,7 +84,7 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   bombBeamSeconds: 0.14,
   bombConversionFeedbackDelaySeconds: 0,
   bombConversionSeconds: 0.22,
-  bombActivationHoldSeconds: 0.0833,
+  bombActivationHoldSeconds: 0.32,
   convertedActivationStaggerSeconds: 0.2667,
   bombTailSeconds: 0.4,
   hammerAnticipationSeconds: 0.32,
