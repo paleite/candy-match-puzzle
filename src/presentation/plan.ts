@@ -265,11 +265,14 @@ class PlanBuilder {
     const bombStartOffset = this.timing.bombConversionHoldSeconds
     const beamStartOffset = bombStartOffset + this.timing.bombAnticipationSeconds
     const feedbackOffset = beamStartOffset + this.timing.bombConversionFeedbackDelaySeconds
-    // Keep converted artwork readable after both beam and conversion flashes fade.
+    // Flash StripedColorBombSwap schedules the first converted target at 27 ticks
+    // after swap completion and increments the slot by 8 ticks. Keep the visual
+    // beam/conversion tail as a lower bound for scaled or shortened profiles.
     const activationBaseOffset = Math.max(
+      this.timing.bombFirstActivationSeconds,
       beamStartOffset + this.timing.bombBeamSeconds,
       feedbackOffset + this.timing.bombConversionSeconds,
-    ) + this.timing.bombActivationHoldSeconds
+    )
     for (const [key, anchors] of groups) {
       const order = new Map<number, number>()
       for (const anchor of [...anchors].sort((first, second) => first - second)) {
@@ -562,10 +565,11 @@ class PlanBuilder {
     const cause = event.cause
     if (this.activeHammer && event.cells.includes(this.activeHammer.anchor)) {
       const impact = this.activeHammer.impactOp
+      const removalOffset = this.timing.hammerRemovalDelaySeconds
       deps.push(impact
-        ? { op: impact, milestone: 'start', offset: 0 }
-        : { op: this.activeHammer.activateOp, milestone: 'start', offset: this.timing.hammerAnticipationSeconds })
-      minStart = impact ? impact.start : this.activeHammer.activateOp.start + this.timing.hammerAnticipationSeconds
+        ? { op: impact, milestone: 'start', offset: removalOffset }
+        : { op: this.activeHammer.activateOp, milestone: 'start', offset: this.timing.hammerAnticipationSeconds + removalOffset })
+      minStart = impact ? impact.start + removalOffset : this.activeHammer.activateOp.start + this.timing.hammerAnticipationSeconds + removalOffset
       suppressCue = true
       this.hammerDamageEvents.add(event.id)
     } else if (cause && (cause.special === 'horizontal' || cause.special === 'vertical')) {

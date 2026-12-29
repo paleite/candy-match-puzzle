@@ -195,7 +195,7 @@ export function createBoardEffect(
         hammer.alpha = 0
         container.addChild(hammer)
         timeline.to(hammer, { alpha: 1, duration: 0.06, ease: 'power1.out' }, 0)
-        // Contact lands exactly at hammerAnticipationSeconds where impact/damage begin.
+        // Contact lands at hammerAnticipationSeconds; board damage/clear follows hammerRemovalDelaySeconds later.
         timeline.to(hammer, { x, y: y - 14, rotation: 0, duration: anticipation, ease: 'power2.in' }, 0)
         timeline.to(hammer, { rotation: 0.12, duration: 0.06, ease: 'power2.out' }, anticipation)
         timeline.to(hammer, { alpha: 0, duration: 0.08, ease: 'power1.in' }, anticipation + 0.02)

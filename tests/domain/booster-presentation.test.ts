@@ -31,7 +31,7 @@ describe('booster presentation plans', () => {
     expect(completeOp.start).toBeCloseTo(impactOp.start + timing.hammerRecoverySeconds, 6)
     const clear = plan.operations.find(operation => operation.kind === 'clear' && operation.event.cell === 0)
     expect(clear).toBeDefined()
-    expect(clear!.start).toBeCloseTo(impactOp.start, 6)
+    expect(clear!.start).toBeCloseTo(impactOp.start + timing.hammerRemovalDelaySeconds, 6)
     const spawn = plan.operations.find(operation => operation.kind === 'spawn' && operation.event.cell === 0)
     expect(spawn).toBeDefined()
     expect(spawn!.start + 1e-8).toBeGreaterThanOrEqual(endOf(clear!))

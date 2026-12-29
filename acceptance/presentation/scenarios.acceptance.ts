@@ -76,7 +76,8 @@ describe('Color Bomb + striped conversion', () => {
     const uniqueStarts = [...new Set(activations.map(operation => Number(operation.start.toFixed(6))))].sort((first, second) => first - second)
     expect(uniqueStarts.length).toBeGreaterThan(1)
     const beamEnd = end(swapOp) + timing.bombConversionHoldSeconds + timing.bombAnticipationSeconds + timing.bombBeamSeconds
-    expect(uniqueStarts[0]! + 1e-8).toBeGreaterThanOrEqual(beamEnd + timing.bombActivationHoldSeconds)
+    expect(uniqueStarts[0]! + 1e-8).toBeGreaterThanOrEqual(end(swapOp) + timing.bombFirstActivationSeconds)
+    expect(uniqueStarts[0]! + 1e-8).toBeGreaterThanOrEqual(beamEnd)
     expect(uniqueStarts[1]! - uniqueStarts[0]!).toBeCloseTo(timing.convertedActivationStaggerSeconds, 5)
     for (const operation of activations) {
       expect(operation.start).toBeGreaterThanOrEqual(bombOp.start)
@@ -191,7 +192,7 @@ describe('fish and boosters', () => {
     expect(completeOp.start).toBeCloseTo(impactOp.start + timing.hammerRecoverySeconds, 6)
     const clear = clears(plan).find(operation => operation.cell === 0)
     expect(clear).toBeDefined()
-    expect(clear!.start).toBeCloseTo(impactOp.start, 6)
+    expect(clear!.start).toBeCloseTo(impactOp.start + timing.hammerRemovalDelaySeconds, 6)
     const spawn = plan.operations.find(operation => operation.kind === 'spawn' && operation.event.cell === 0)
     expect(spawn).toBeDefined()
     expect(spawn!.start + 1e-8).toBeGreaterThanOrEqual(end(clear!))

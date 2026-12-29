@@ -102,7 +102,8 @@ describe('presentation plan sequencing from turn recordings', () => {
       .map(event => operationFor(plan, event.id))
       .sort((first, second) => first.start - second.start)
     expect(activations.length).toBeGreaterThan(2)
-    expect(activations[0]!.start + 1e-8).toBeGreaterThanOrEqual(bombOp.start + timing.bombAnticipationSeconds + timing.bombBeamSeconds + timing.bombActivationHoldSeconds)
+    expect(activations[0]!.start + 1e-8).toBeGreaterThanOrEqual(swapEnd + timing.bombFirstActivationSeconds)
+    expect(activations[0]!.start + 1e-8).toBeGreaterThanOrEqual(bombOp.start + timing.bombAnticipationSeconds + timing.bombBeamSeconds)
     expect(activations[1]!.start - activations[0]!.start).toBeCloseTo(timing.convertedActivationStaggerSeconds, 5)
   })
 

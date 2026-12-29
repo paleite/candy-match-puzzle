@@ -8,7 +8,7 @@ The audited `53e8994` presentation layer had these confirmed problems:
 
 1. **Conversion appearance was a renderer side effect.** `PixiBoard` repainted converted sprites during snapshot reconciliation, while the conversion effect had a separate delay. Later snapshots could overwrite the delayed appearance.
 2. **Timing was distributed and globally serialized.** A single visual cursor and whole-board update queue prevented unrelated effects and gravity from overlapping, yet later cascades could still overtake delayed effects that were not represented by the cursor.
-3. **Color Bomb timing was anchored incorrectly.** Flash sets the first temporary target removal at `15 + 12 = 27` ticks after swap completion, not swap start. The old project added extra pre/post-beam holds around a separate appearance effect.
+3. **Color Bomb timing was anchored incorrectly.** Flash sets the first temporary target removal at 27 ticks (0.90 s) after swap completion, not swap start. The old project added extra pre/post-beam holds around a separate appearance effect.
 4. **Renderer state mixed ownership.** Bubbles, holds, pending appearances, queued snapshots, input selection and domain queries lived in `PixiBoard`/`PresentationDriver`, so a later snapshot or callback could change visible state outside an explicit milestone.
 5. **Booster and audio milestones were incomplete or consumed in raw log order.** Shuffle and Extra Moves had no structural presentation payloads, and sound playback followed event-arrival order rather than visual onset.
 
@@ -46,11 +46,11 @@ flowchart LR
 - Dependencies are derived from recorded causes and anchored state:
   - creation/conversion/special/damage/clear operations wait for involved-cell occupants and target readiness;
   - a wrapped second blast waits for the temporary wrapped settlement, its source occupant and target readiness, preserving the recorded original wrapped anchor in tests;
-  - hammer activate/impact/complete follow the timing profile; bomb conversion feedback, beam and stagger follow the conversion schedule;
+  - hammer activate/impact/complete follow the timing profile, with target damage and clear delayed from contact by `hammerRemovalDelaySeconds`; bomb conversion feedback, beam and stagger follow the conversion schedule;
   - shuffle activate/move/complete is planned, and the shuffle barrier waits for all prior presentation operations except booster shuffle phase operations so reshuffle does not overlap clear/gravity work;
   - HUD waits for the latest prior operation; terminal HUD/status is not applied early;
   - local gravity depends on the destination clear release and the moving occupant's prior operation. Horizontal/vertical stripes allow early column gravity before distant clear cells finish.
-- `src/presentation/timing.ts` owns every planner tail as a `PresentationTiming` field (`stripeTailSeconds`, `bombTailSeconds`, `fishHitSeconds`, `fishMissSeconds`, `shuffleActivateSeconds`, `shuffleCompleteSeconds`, `extraMovesBaseSeconds`, `extraMovesPerMoveSeconds`, and others). No renderer callback invents missing delay.
+- `src/presentation/timing.ts` owns every planner tail as a `PresentationTiming` field (`stripeTailSeconds`, `bombTailSeconds`, `fishHitSeconds`, `fishMissSeconds`, `shuffleActivateSeconds`, `shuffleCompleteSeconds`, `extraMovesBaseSeconds`, `extraMovesPerMoveSeconds`, and others). `src/presentation/action-script-timing.ts` ports the Flash 30 Hz tick primitives (`Ticks.as`, `TickedSprite.as`, `TickedMovieClip.as`, `BitmapSprite.as`) and fixed tick schedules used to derive tick-based fields. No renderer callback invents missing delay.
 
 ### 3. Passive player
 
@@ -90,28 +90,51 @@ Reduced motion uses zero timing rather than bypassing playback: all operations e
 
 ## Timing calibration
 
-Reference evidence remains the Flash decompilation (`Ticks.as`, `Board.as`, `Item.as`, `ItemFactory.as`, `Fx_Mix_ColorLine.as`, `ItemView.as`, `GameView.as`) plus the visible recordings. Flash confirms tick ordering and propagation rates; the values below are project calibration, not exact modern parity.
+Reference evidence remains the Flash decompilation (`Ticks.as`, `Board.as`, `Item.as`, `ItemFactory.as`, `Fx_Mix_ColorLine.as`, `ItemView.as`, `GameView.as`) plus the visible recordings. Flash confirms tick ordering and propagation rates; the values below are project calibration, not exact modern parity. Tick-derived constants use exact `ticksToSeconds` fractions from `action-script-timing.ts` rather than rounded decimals.
 
 | Stage | Timing |
 |---|---|
-| Domain tick (logical) | 0.10 s nominal; presentation does not drive logical ticks |
+| Domain tick (logical) | 0.10 s nominal (3 Flash ticks); presentation does not drive logical ticks |
 | Accepted swap | 0.14 s; rejected nudge 0.08 s, return 0.18 s |
 | Move | 0.12 s |
-| Converted target appearance / conversion feedback | 0.0333 s hold, feedback delay 0, `bombConversionSeconds` 0.22 s |
-| Bomb beam/activation | beam 0.14 s, activation hold 0.0833 s |
-| First converted activation | ~0.4299 s after swap start (~0.29 s after swap completion) |
-| Converted activation stagger | 0.2667 s (8 Flash ticks), row-major over converted anchors |
+| Converted target appearance / conversion feedback | appearance at swap completion; hold 5 Flash ticks (0.1667 s), anticipation 5 ticks (0.1667 s); feedback starts at +10 ticks, duration 14 ticks (0.4667 s) |
+| Bomb beam | 14 Flash ticks (0.4667 s), from +10 to +24 ticks after swap completion |
+| First converted activation | 27 Flash ticks = 0.90 s after swap completion (exact) |
+| Converted activation stagger | 8 Flash ticks = 0.2667 s exact, row-major over converted anchors |
 | Stripe propagation | row 0.7 cells/tick, column 0.5 cells/tick at 30 ticks/s, plus 0.04 s anticipation; tail 0.28 s |
 | Wrapped first blast | 0.26 s duration, 0.10 s impact |
 | Wrapped second blast | 0.30 s inter-blast anticipation, 0.32 s duration, 0.11 s impact |
 | Wrapped + Striped | merge 0.45 s, phase stagger 0.60 s |
 | Creation / Color Bomb creation | 0.32 s / 0.42 s |
 | Fish | travel 0.50 s, hit 0.45 s, miss 0.05 s |
-| Hammer | anticipation 0.32 s, recovery/impact 0.26 s |
+| Hammer | contact/impact 15 Flash ticks = 0.50 s; damage/clear +5 ticks = 0.6667 s; fade/recovery 10 ticks = 0.3333 s; complete = 0.8333 s |
 | Shuffle | activate 0.22 s, moves 0.42 s, complete 0.24 s |
 | Extra Moves | 0.48 s base + 0.055 s per move |
-| Hint idle | 5 s |
+| Hint idle | 5 s (150 Flash ticks) |
 | Bomb tail / stripe tail | 0.40 s / 0.28 s |
+
+### ActionScript timing audit
+
+`src/presentation/action-script-timing.ts` is the dependency-free TypeScript port of the Flash tick model: `TicksPerSecond = 30`, truncating `sec2Ticks`, `ticks2Sec`, `TickedSprite.getWantedFrame(fps, offset, add)`, `TickedMovieClip` frame advancement, `BitmapSprite` frame animator (default 25 fps), and the fixed schedules below. **Fixed** items are now derived from that port; **calibrated** items remain intentional visible-clip project choices under rule ledger S06.
+
+| Area | ActionScript source timing | Project timing | Decision |
+|---|---|---|---|
+| Clock and frame stepping | 30 Hz; `int(x * 30)` truncation; ticks accumulate `fps / 30` or `SecondsPerTick * fps` | Wall-clock seconds; exact tick fractions for tick-derived fields | Ported; logical resolution stays independent |
+| Color Bomb conversion activation | First target at 27 ticks (0.90 s) after swap completion, then +8 ticks (0.2667 s) row-major | `bombFirstActivationSeconds` = 0.90 s, stagger = 8 ticks exact | **Fixed** (previously derived from visual holds, ~0.61 s) |
+| Color Bomb partner blanks | Swap partners become `Temp_Blank` for 48 ticks and destroy with `destroyTicks = 5` | Partners clear on their normal damage/clear path; no separate 48-tick blank | Calibrated/not modeled as a delayed blank |
+| Color Bomb FX (`Fx_Mix_ColorLine`) | Rotate 0–5 ticks, converge 5–11, black-hole 20 fps offset 5, lightning 24 fps offset 10; done ~24 ticks | Hold 5 ticks + anticipation 5 ticks puts beam and feedback at +10 ticks; beam/conversion run 14 ticks to +24 ticks; 0.40 s tail covers renderer sparks | **Fixed** interaction window; spark tail calibrated |
+| Hammer | View contact/effect at 15 ticks; removal request `addForRemoval(..., 20)`; fade 10 ticks | Contact 15 ticks; damage/clear +5 ticks (20 total); fade/recovery 10 ticks | **Fixed** from 0.32/0.26 s calibrated values |
+| Stripe propagation | Plan ticks 1..31 (`_ticks > 30`); speed 0.7 row / 0.5 column cells per tick | Cell duration exact from rates; anticipation 0.04 s; tail 0.28 s | Speeds **fixed**; tail/plan lifetime calibrated |
+| Wrapped + Striped | Merge 12 ticks; row frames offset 16, column frames offset 48; column plan gated at 30 ticks, plan done after 64; rows always precede columns in `DPlan_3x3` | Merge 0.45 s, phase stagger 0.60 s; phase order follows striped partner orientation | Calibrated; domain order pinned by rule ledger/combinations tests |
+| Wrapped temporary | 5 reasonably stable ticks; second destroy 10 ticks | Domain countdown 5 stable ticks; presentation inter-blast 0.30 s hold | Domain **match**; presentation hold calibrated |
+| Wrapped + Wrapped FX | Explosion 24 fps × 13 frames (16.25 ticks); shockwave 100 fps × 95 frames (28.5 ticks) | Reuses wrapped first/second timings; no dedicated combo payload | Calibrated/unsupported combo presentation |
+| Swap / failed swap | Accepted move 8 ticks (0.2667 s); failed swap reverses after another 8 (16 ticks total) | 0.14 s; nudge 0.08 s + return 0.18 s | Calibrated abstracted feedback (PACE-04) |
+| Falling | Acceleration 0.0185/tick², max velocity 0.4/tick; spawn offsets −0.51 / −1.01 cells | Uniform 0.12 s move tween | Calibrated; logical gravity unchanged |
+| Creation views | Striped tween 3 ticks, doubled alpha 6, temp striped delay 20; wrapped 3+3; bomb fade 10 | Creation 0.32 s / bomb 0.42 s plus 0.10/0.12 pop | Calibrated visual creation |
+| Fish | Normal travel clamp(distance × 0.005, 1.4, 1.6) + random × 0.1 s; mixed trigger delay `(removalTicks − 1) / 30` for line/wrap/bomb 30/20/30 ticks | Travel 0.50 s, hit 0.45 s, miss 0.05 s | Calibrated modern clip cadence |
+| Shuffle | Collect 15 + 0..9 ticks, shake 20, deal 44 + 12..21, fade 50, done 80 (~2.67 s) | Activate 0.22 s, moves 0.42 s, complete 0.24 s (~0.88 s) | Calibrated manual-booster cadence |
+| Hint | Check every 150 ticks (5 s); visible animation 41 ticks (~1.37 s) | Idle 5 s; pulse endpoint is activity-driven | Idle **exact**; visible pulse calibrated |
+| FX misc (`Fx_Mix_ColorColor`) | Color+Color done >90 ticks; blast delays 7/5 or 10/0 ticks | Generic tail/duration fields | Calibrated visuals; not exact frame mapping |
 
 ## Booster presentation contract
 

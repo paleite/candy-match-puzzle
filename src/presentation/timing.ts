@@ -1,8 +1,11 @@
 /**
  * Wall-clock presentation pacing, calibrated to visible reference clips.
- * Flash ordering and stripe propagation rates inform individual milestones;
- * these values do not imply timing parity or delay logical resolution.
+ * Flash ordering, tick-derived milestones and stripe propagation rates come
+ * from `action-script-timing.ts`; calibrated fields keep their visible-clip
+ * values and still do not imply timing parity or delay logical resolution.
  */
+import { ACTION_SCRIPT_TIMING, ticksToSeconds } from './action-script-timing'
+
 export type PresentationTiming = Readonly<{
   domainTickMilliseconds: number
   moveSeconds: number
@@ -36,10 +39,11 @@ export type PresentationTiming = Readonly<{
   bombBeamSeconds: number
   bombConversionFeedbackDelaySeconds: number
   bombConversionSeconds: number
-  bombActivationHoldSeconds: number
+  bombFirstActivationSeconds: number
   convertedActivationStaggerSeconds: number
   bombTailSeconds: number
   hammerAnticipationSeconds: number
+  hammerRemovalDelaySeconds: number
   hammerRecoverySeconds: number
   fishTravelSeconds: number
   fishHitSeconds: number
@@ -57,7 +61,7 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   swapSeconds: 0.14,
   invalidSwapNudgeSeconds: 0.08,
   invalidSwapReturnSeconds: 0.18,
-  hintIdleSeconds: 5,
+  hintIdleSeconds: ticksToSeconds(ACTION_SCRIPT_TIMING.hint.checkIntervalTicks),
   cascadeStaggerSeconds: 0.2,
   cascadeMaxDelaySeconds: 1.2,
   damageSeconds: 0.4,
@@ -69,8 +73,8 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   specialCreationSeconds: 0.32,
   bombCreationSeconds: 0.42,
   stripeAnticipationSeconds: 0.04,
-  stripeRowCellSeconds: 1 / (30 * 0.7), // Flash: 0.7 cells/tick at 30 ticks/s.
-  stripeColumnCellSeconds: 1 / (30 * 0.5), // Flash: 0.5 cells/tick at 30 ticks/s.
+  stripeRowCellSeconds: ticksToSeconds(1 / ACTION_SCRIPT_TIMING.striped.lineCellsPerTick),
+  stripeColumnCellSeconds: ticksToSeconds(1 / ACTION_SCRIPT_TIMING.striped.columnCellsPerTick),
   stripeTailSeconds: 0.28,
   wrappedFirstBlastSeconds: 0.26,
   wrappedFirstBlastImpactSeconds: 0.10,
@@ -79,16 +83,17 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   wrappedSecondBlastImpactSeconds: 0.11,
   wrappedStripeMergeSeconds: 0.45,
   wrappedStripePhaseStaggerSeconds: 0.6,
-  bombConversionHoldSeconds: 0.0333,
-  bombAnticipationSeconds: 0.0333,
-  bombBeamSeconds: 0.14,
+  bombConversionHoldSeconds: ticksToSeconds(ACTION_SCRIPT_TIMING.colorBomb.sourceRotateTicks),
+  bombAnticipationSeconds: ticksToSeconds(ACTION_SCRIPT_TIMING.colorBomb.lightningOffsetTicks - ACTION_SCRIPT_TIMING.colorBomb.sourceRotateTicks),
+  bombBeamSeconds: ticksToSeconds(ACTION_SCRIPT_TIMING.effects.mixLineDoneTicks - ACTION_SCRIPT_TIMING.colorBomb.lightningOffsetTicks),
   bombConversionFeedbackDelaySeconds: 0,
-  bombConversionSeconds: 0.22,
-  bombActivationHoldSeconds: 0.32,
-  convertedActivationStaggerSeconds: 0.2667,
+  bombConversionSeconds: ticksToSeconds(ACTION_SCRIPT_TIMING.effects.mixLineDoneTicks - ACTION_SCRIPT_TIMING.colorBomb.lightningOffsetTicks),
+  bombFirstActivationSeconds: ticksToSeconds(ACTION_SCRIPT_TIMING.colorBomb.firstActivationTicks),
+  convertedActivationStaggerSeconds: ticksToSeconds(ACTION_SCRIPT_TIMING.colorBomb.activationStaggerTicks),
   bombTailSeconds: 0.4,
-  hammerAnticipationSeconds: 0.32,
-  hammerRecoverySeconds: 0.26,
+  hammerAnticipationSeconds: ticksToSeconds(ACTION_SCRIPT_TIMING.hammer.impactTicks),
+  hammerRemovalDelaySeconds: ticksToSeconds(ACTION_SCRIPT_TIMING.hammer.removalTicks - ACTION_SCRIPT_TIMING.hammer.impactTicks),
+  hammerRecoverySeconds: ticksToSeconds(ACTION_SCRIPT_TIMING.hammer.markerFadeTicks),
   fishTravelSeconds: 0.5,
   fishHitSeconds: 0.45,
   fishMissSeconds: 0.05,
