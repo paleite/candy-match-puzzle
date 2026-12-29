@@ -25,6 +25,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   let game: Game = { ...state.game, board, moves: state.game.moves - 1, lastSwap }
   const matchGroups = eligibleGroups(game.board, inFlightIds(state.moving, state.settling), 8)
   const effects: Effect[] = []
+  const crossEvents: DamagePresentationEvent[] = []
   const firstWrappedEvents: DamagePresentationEvent[] = []
   const conversionEvents: DamagePresentationEvent[] = []
   let bombEvent: DamagePresentationEvent | undefined
@@ -74,7 +75,15 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     }
     for (let footprintIndex = 0; footprintIndex < plan.footprints.length; footprintIndex++) {
       const cells = plan.footprints[footprintIndex]!
-      const lineCause = wrappedCauses?.[footprintIndex]
+      const cross = plan.stripeCross?.[footprintIndex]
+      if (cross) {
+        crossEvents.push({
+          kind: 'special', special: cross.orientation, anchor: cross.anchor,
+          occupantId: cross.occupantId, targetCells: cells,
+          color: left.special === cross.orientation ? left.color : right.color,
+        })
+      }
+      const lineCause = cross ?? wrappedCauses?.[footprintIndex]
       const source = lineCause
         ? { special: lineCause.orientation, anchor: lineCause.anchor, occupantId: lineCause.occupantId }
         : footprintIndex === 0 && plan.wrappedWrapped
@@ -138,7 +147,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     ...combinationTemporary.map(request => ({ ...request, causes: state.activeCauses })),
     ...damage.temporaryWrapped.map(request => ({ ...request, causes: state.activeCauses })),
   ]
-  let next: Resolution = emitPresentation({ ...stored, moving, settling }, ...(bombEvent ? [bombEvent] : []), ...(wrappedStripeEvent ? [wrappedStripeEvent] : []), ...firstWrappedEvents, ...conversionEvents, ...damage.presentation)
+  let next: Resolution = emitPresentation({ ...stored, moving, settling }, ...(bombEvent ? [bombEvent] : []), ...(wrappedStripeEvent ? [wrappedStripeEvent] : []), ...crossEvents, ...firstWrappedEvents, ...conversionEvents, ...damage.presentation)
   next = scheduleMatchWakeup(next, next.queue.tick)
   if (temporaryRequests.length) next = insertTemporaryWrapped(next, temporaryRequests, state.activeCauses)
   next = ensureStabilityTick(next)

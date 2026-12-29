@@ -21,6 +21,7 @@ export type CombinationPlan = Readonly<{
   conversions: readonly { occupantId: number; special: Special }[]
   fish: readonly (Special | undefined)[]
   temporaryWrapped: readonly TemporaryWrappedRequest[]
+  stripeCross?: readonly (WrappedStripeCause | undefined)[]
   wrappedStripe?: WrappedStripePlan
   wrappedWrapped?: WrappedWrappedCause
 }>
@@ -35,6 +36,7 @@ export function planCombination(game: Game, source: number, destination: number)
   const fish: (Special | undefined)[] = []
   const temporaryWrapped: TemporaryWrappedRequest[] = []
   const isStripe = (special: Special | undefined): special is Axis => special === 'horizontal' || special === 'vertical'
+  let stripeCross = false
   let wrappedStripe: Omit<WrappedStripePlan, 'causes'> | undefined
   let wrappedWrapped: WrappedWrappedCause | undefined
   if (left.special === 'bomb' && right.special === 'bomb') {
@@ -85,18 +87,10 @@ export function planCombination(game: Game, source: number, destination: number)
     }
     wrappedStripe = { anchor: destination, occupantId: wrapped.id, color: wrapped.color, stripeColor: stripe.color, stripe: stripeAxis, rows, columns }
   } else {
-    const radius = 0
-    for (let offset = -radius; offset <= radius; offset++) {
-      const row = Math.floor(destination / 8) + offset
-      const column = destination % 8 + offset
-      if (row >= 0 && row < 8) {
-        footprints.push(stripeCells(game.board, 8, row * 8 + destination % 8, 'horizontal'))
-        causes.push(undefined)
-      }
-      if (column >= 0 && column < 8) {
-        footprints.push(stripeCells(game.board, 8, Math.floor(destination / 8) * 8 + column, 'vertical'))
-        causes.push(undefined)
-      }
+    stripeCross = true
+    for (const orientation of ['horizontal', 'vertical'] as const) {
+      footprints.push(stripeCells(game.board, 8, destination, orientation))
+      causes.push({ orientation, anchor: destination, occupantId: right.id })
     }
   }
   const covered = new Set(footprints.flat())
@@ -110,6 +104,7 @@ export function planCombination(game: Game, source: number, destination: number)
     conversions,
     fish,
     temporaryWrapped,
+    ...(stripeCross ? { stripeCross: causes } : {}),
     ...(wrappedStripe ? { wrappedStripe: { ...wrappedStripe, causes } } : {}),
     ...(wrappedWrapped ? { wrappedWrapped } : {}),
   }

@@ -83,13 +83,17 @@ const RED_SCATTER = {
   '7,2': { color: 'red' as const },
 }
 
-const horizontalStripedBoard = makeBoard({
-  ...RED_SCATTER,
-  // Give the orange stripe beside the bomb ordinary targets in both orientations.
+// Plain targets let bomb pairings visibly convert candies on the partner boards.
+const ORANGE_SCATTER = {
   '0,3': { color: 'orange' },
   '2,7': { color: 'orange' },
   '4,0': { color: 'orange' },
   '7,6': { color: 'orange' },
+} as const
+
+const horizontalStripedBoard = makeBoard({
+  ...RED_SCATTER,
+  ...ORANGE_SCATTER,
   '1,1': { color: 'blue', special: 'horizontal' },
   '1,2': { color: 'purple', special: 'wrapped' },
   '1,5': { color: 'orange', special: 'horizontal' },
@@ -104,6 +108,7 @@ const horizontalStripedBoard = makeBoard({
 
 const verticalStripedBoard = makeBoard({
   ...RED_SCATTER,
+  ...ORANGE_SCATTER,
   '1,1': { color: 'blue', special: 'vertical' },
   '1,2': { color: 'purple', special: 'wrapped' },
   '1,5': { color: 'orange', special: 'vertical' },
@@ -118,6 +123,7 @@ const verticalStripedBoard = makeBoard({
 
 const wrappedBoard = makeBoard({
   ...RED_SCATTER,
+  ...ORANGE_SCATTER,
   '1,1': { color: 'orange', special: 'wrapped' },
   '1,2': { color: 'red', special: 'bomb' },
   '1,5': { color: 'blue', special: 'wrapped' },
@@ -131,6 +137,8 @@ const wrappedBoard = makeBoard({
 })
 
 const colorBombBoard = makeBoard({
+  '2,0': { color: 'purple' },
+  '4,3': { color: 'purple' },
   '0,1': { color: 'red' },
   '0,3': { color: 'orange' },
   '0,6': { color: 'red' },
