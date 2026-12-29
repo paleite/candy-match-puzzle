@@ -13,7 +13,7 @@ export type { CellLayerSnapshot }
 export type PresentationCause = Readonly<{ special: Special; anchor: number; occupantId?: number }>
 export type CreationPresentationEvent = Readonly<{ kind: 'creation'; anchor: number; occupantId: number; color: Color; special: Special }>
 export type DamagePresentationEvent =
-  | Readonly<{ kind: 'damage'; cells: readonly number[]; removedIds: readonly number[]; layers?: readonly CellLayerSnapshot[]; cause?: PresentationCause }>
+  | Readonly<{ kind: 'damage'; match?: true; cells: readonly number[]; removedIds: readonly number[]; layers?: readonly CellLayerSnapshot[]; cause?: PresentationCause }>
   | Readonly<{ kind: 'conversion'; anchor: number; occupantId: number; color: Color; special: Special; cause?: PresentationCause }>
   | Readonly<{ kind: 'combo'; combo: 'wrapped-stripe'; anchor: number; occupantId?: number; color: Color; stripeColor: Color; stripe: 'horizontal' | 'vertical'; rows: readonly number[]; columns: readonly number[] }>
   | CreationPresentationEvent
@@ -116,6 +116,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
     game = scored
     presentation.push({
       kind: 'damage',
+      ...(wave.origin === 'match' && cursor === 0 ? { match: true as const } : {}),
       cells: [...new Set([...effect.cells, ...(effect.adjacent ?? [])])],
       removedIds: [...result.removedIds],
       ...(result.layers.length ? { layers: result.layers } : {}),

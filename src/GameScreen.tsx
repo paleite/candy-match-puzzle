@@ -23,6 +23,7 @@ import type { Level } from './levels/schema'
 import { setAttemptActive } from './lifecycle/page-lifecycle'
 import { gameMachine } from './machine/game-machine'
 import { PixiBoard } from './PixiBoard'
+import { celebrationText } from './presentation/celebration'
 import { buildPresentationPlan } from './presentation/plan'
 import { PRESENTATION_TIMING, type PresentationTiming } from './presentation/timing'
 import { ConfirmDialog } from './ui/ConfirmDialog'
@@ -328,8 +329,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
           }}
           onPresentationComplete={(attempt, completedTurn) => {
             if (attempt === generation && completedTurn === turn && game.status === 'playing') {
-              const cleared = recording?.events.filter(event => event.kind === 'remove').length ?? 0
-              const text = cleared >= 24 ? 'Spectacular!' : cleared >= 12 ? 'Tasty!' : cleared >= 6 ? 'Sweet!' : ''
+              const text = recording ? celebrationText(recording) : ''
               setSplash(text ? { attempt, turn: completedTurn, text } : null)
             }
             send({ type: 'PRESENTATION_COMPLETE', attempt, turn: completedTurn })
