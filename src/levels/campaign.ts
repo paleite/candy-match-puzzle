@@ -83,8 +83,8 @@ function makeLevel(index: number, spec: CampaignSpec): Level {
   const weights: Level['weights'] = spec.colors === 4 ? [1, 1, 1, 1, 0, 0] : [1, 1, 1, 1, 1, 0]
   const baseScore = 900 + spec.moves * 30 + targetCount * 25 + jellyTotal * 20 + frostingTotal * 30
   // Provisional bonus allowances keep the old thresholds meaningful after Sugar Crush.
-  // Light up does not convert moves. Recalibrate against campaign playtest distributions.
-  const bonusAllowance = spec.mode === 'light-up' ? [0, 0] : [
+  // All modes, including Light up, convert remaining moves into scoring specials.
+  const bonusAllowance = [
     3000 * Math.ceil(spec.moves * 0.1),
     3000 * Math.ceil(spec.moves * 0.2),
   ]

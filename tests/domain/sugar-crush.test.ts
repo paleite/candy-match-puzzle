@@ -49,11 +49,17 @@ describe('Sugar Crush', () => {
     expect(result.game.result?.movesRemaining).toBe(0)
   })
 
-  it('keeps Light up moves without awarding move points', () => {
+  it('creates and detonates stripes from unused moves in Light up', () => {
     const result = resolveBonus(bonusFixture('light-up', 4))
-    expect(result.game.score).toBe(100)
+    const events = result.presentation.events
+    const moves = events.filter(event => event.kind === 'sugarCrush' && event.phase === 'move')
+    expect(moves).toHaveLength(4)
+    expect(moves.map(event => event.moves)).toEqual([3, 2, 1, 0])
+    expect(events.some(event => event.kind === 'conversion')).toBe(true)
+    expect(events.some(event => event.kind === 'special')).toBe(true)
+    expect(result.game.score).toBeGreaterThanOrEqual(12100)
     expect(result.game.result?.movesRemaining).toBe(4)
-    expect(result.presentation.events.some(event => event.kind === 'conversion')).toBe(false)
+    expect(result.game.status).toBe('won')
   })
 })
 

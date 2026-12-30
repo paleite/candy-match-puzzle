@@ -31,7 +31,7 @@ export function beginSugarCrush(state: Resolution): Resolution {
     const won = finalizeAttempt(state.game, 'won')
     return emitPresentation({ ...state, game: won }, hudPresentation(won))
   }
-  const conversions = state.game.level.mode === 'light-up' ? 0 : Math.ceil(Math.pow(moves, 0.85))
+  const conversions = Math.ceil(Math.pow(moves, 0.85))
   const next = emitPresentation({
     ...state,
     sugarCrush: { phase: 'intro', movesBeforeBonus: moves, conversionsLeft: conversions, movesAwarded: 0 },
@@ -60,7 +60,7 @@ export function advanceSugarCrush(initial: Resolution): Resolution {
       state = ensureStabilityTick(state)
       return { ...state, queue: schedule(state.queue, state.queue.tick, 'transport', { kind: 'transport' }) }
     }
-    if (bonus.movesAwarded < bonus.movesBeforeBonus && state.game.level.mode !== 'light-up') {
+    if (bonus.movesAwarded < bonus.movesBeforeBonus) {
       state = { ...state, sugarCrush: { ...bonus, phase: 'moves' } }
       return wakeAt(state, state.queue.tick + SUGAR_CRUSH.conversionIntervalTicks)
     }
