@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { SpriteIcon } from '../assets/SpriteIcon'
 import type { StarCount } from '../domain/scoring'
 import type { StarThresholds } from '../levels/schema'
+import { VICTORY_STAR_LAYOUT, victoryStarStyle } from './victory-star-layout'
 
 const SCORE_COUNT_START_MS = 260
 const SCORE_COUNT_DURATION_MS = 1400
@@ -73,11 +74,12 @@ export function VictoryAward({ score, stars, thresholds }: {
 
   return <>
     <div className="victory-stars" role="img" aria-label={`Stars: ${stars} of 3`}>
-      {[0, 1, 2].map(index => (
+      {VICTORY_STAR_LAYOUT.map((slot, index) => (
         <span
           key={index}
           className={`victory-star victory-star-${index + 1}${index < litStars ? ' is-lit' : ''}`}
           data-star={index + 1}
+          style={victoryStarStyle(slot)}
         >
           <SpriteIcon id={index < litStars ? 'ui-star-filled' : 'ui-star-empty'} />
         </span>
