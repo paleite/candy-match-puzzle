@@ -130,6 +130,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const plan = useMemo(() => recording ? buildPresentationPlan(recording, timing) : null, [recording, timing])
   const objectives = objectiveState(game)
   const result = attemptResult(game)
+  const defeatTitle = game.status === 'failed' ? 'Board unavailable' : 'Out of moves'
   const terminalPresented = game.status !== 'playing' && !presenting
   const [targeting, setTargeting] = useState<BoosterId | null>(null)
   const hint = useMemo(() => !presenting && game.status === 'playing' && !selected && !targeting ? findHint(game) : null, [game, presenting, selected, targeting])
@@ -358,9 +359,9 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
             {splash.text}
           </span>
         )}
-        {presenting && (game.status === 'won' || game.status === 'lost') && (
-          <div className={`victory-pending${game.status === 'lost' ? ' defeat' : ''}`} role="status" aria-live="polite">
-            {game.status === 'won' ? 'Level complete!' : 'Out of moves'}
+        {presenting && game.status !== 'playing' && (
+          <div className={`victory-pending${game.status === 'won' ? '' : ' defeat'}`} role="status" aria-live="polite">
+            {game.status === 'won' ? 'Level complete!' : defeatTitle}
           </div>
         )}
         {terminalPresented && game.status === 'won' && <section ref={resultRef} className="victory victory-won" role="status" aria-label="Level complete" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
@@ -379,13 +380,13 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
             </div>
           </div>
         </section>}
-        {terminalPresented && game.status === 'lost' && <section ref={resultRef} className="victory defeat" role="status" aria-label="Out of moves">
+        {terminalPresented && (game.status === 'lost' || game.status === 'failed') && <section ref={resultRef} className="victory defeat" role="status" aria-label={defeatTitle}>
           <SpriteIcon id="ui-failure" className="victory-art" />
-          <h2>Out of moves</h2>
-          <p>The objectives remain. Try this level again.</p>
+          <h2>{defeatTitle}</h2>
+          <p>{game.status === 'failed' ? 'The board could not continue. Retry to start a new board.' : 'The objectives remain. Try this level again.'}</p>
           <div className="victory-actions">
-              <JellyButton className="next-level retry-level" onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Retry</JellyButton>
-              <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
+            <JellyButton className="next-level retry-level" onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Retry</JellyButton>
+            <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
           </div>
         </section>}
       </div>
