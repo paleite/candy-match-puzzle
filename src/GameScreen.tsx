@@ -138,6 +138,10 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const [attemptWarning, setAttemptWarning] = useState(false)
   const [pending, setPending] = useState<PendingAction | null>(null)
   const pendingRef = useRef<PendingAction | null>(null)
+  const resultRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (terminalPresented) resultRef.current?.querySelector<HTMLButtonElement>('.next-level')?.focus({ preventScroll: true })
+  }, [terminalPresented, game.status, generation])
   const lastReceiptRef = useRef(0)
   const syncedBoostersRef = useRef(boosters)
   const reportedRef = useRef<number | null>(null)
@@ -235,6 +239,10 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   }
   const requestAction = (action: PendingAction) => {
     if (pendingRef.current) return
+    if (game.status !== 'playing' && (action.kind === 'restart' || action.kind === 'exit')) {
+      runAction(action)
+      return
+    }
     pendingRef.current = action
     setPending(action)
   }
@@ -355,7 +363,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
             {game.status === 'won' ? 'Level complete!' : 'Out of moves'}
           </div>
         )}
-        {terminalPresented && game.status === 'won' && <section className="victory victory-won" role="status" aria-label="Level complete" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
+        {terminalPresented && game.status === 'won' && <section ref={resultRef} className="victory victory-won" role="status" aria-label="Level complete" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
           <SpriteIcon id="ui-victory" className="victory-art" />
           <h2>Level complete!</h2>
           <p className="victory-subtitle">All objectives completed</p>
@@ -366,20 +374,18 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
           <div className="victory-actions">
             {onNext && <JellyButton className="next-level" onClick={advanceLevel}>Next level</JellyButton>}
             <div className="result-secondary">
-              <JellyButton onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Replay</JellyButton>
+              <JellyButton className={!onNext ? 'next-level' : undefined} onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Retry</JellyButton>
               <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
             </div>
           </div>
         </section>}
-        {terminalPresented && game.status === 'lost' && <section className="victory defeat" role="status" aria-label="Out of moves">
+        {terminalPresented && game.status === 'lost' && <section ref={resultRef} className="victory defeat" role="status" aria-label="Out of moves">
           <SpriteIcon id="ui-failure" className="victory-art" />
           <h2>Out of moves</h2>
           <p>The objectives remain. Try this level again.</p>
           <div className="victory-actions">
-            <div className="result-secondary">
-              <JellyButton className="next-level retry-level" onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Replay</JellyButton>
+              <JellyButton className="next-level retry-level" onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Retry</JellyButton>
               <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
-            </div>
           </div>
         </section>}
       </div>

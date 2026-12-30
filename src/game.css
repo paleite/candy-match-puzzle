@@ -155,6 +155,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
 .victory button:hover { background: linear-gradient(#ffffff, #fff3ff); transform: translateY(-1px); box-shadow: inset 0 2px 0 #ffffff, 0 4px 0 #b98ac9, 0 8px 14px #4823442e; }
 .victory .next-level { background: linear-gradient(#8f4c9d, var(--plum)); color: white; font-weight: 700; border-color: #6b3575; box-shadow: inset 0 2px 0 #ffffff40, 0 3px 0 #53285c, 0 8px 14px #48234440; }
 .victory .next-level:hover { background: linear-gradient(#9b55aa, #85428f); }
+.victory .retry-level { min-width: 120px; }
 
 .confirm-dialog { max-width: min(92vw, 380px); width: 100%; padding: 0; border: 0; background: transparent; color: var(--ink); overflow: visible; }
 .confirm-dialog::backdrop { background: #2a163080; backdrop-filter: blur(3px); animation: backdrop-in 0.18s ease both; }
