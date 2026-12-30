@@ -12,12 +12,18 @@
 // levels. No selection flag (or `--all`) assesses every campaign level.
 
 import { createHash } from 'node:crypto'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { availableParallelism } from 'node:os'
+import { resolve as resolvePath } from 'node:path'
 import process from 'node:process'
+import { Worker } from 'node:worker_threads'
 
 import { createServer } from 'vite'
+import { z } from 'zod'
 
 const DEFAULT_BASELINE = 'docs/research/level-difficulty-baseline.json'
+const ACCEPTANCE_RUNS = 100
+const MIN_WIN_RATE = 0.2
 const MAX_WIN_RATE = 0.9
 
 function parseInteger(value, label) {
@@ -34,7 +40,7 @@ function usage() {
     '  --old                     assess unchanged levels recorded in the baseline',
     '  --all                     assess every campaign level (default when no selection flag is given)',
     '  --baseline <file>         baseline manifest (default: ' + DEFAULT_BASELINE + ')',
-    '  --update-baseline         record selected levels in the baseline after they pass',
+    '  --update-baseline         record passing results (requires 100 runs per split)',
     '',
     'Runs and output:',
     '  --runs N                  set calibration and evaluation runs per level',
@@ -123,27 +129,66 @@ function levelFingerprint(level) {
   return createHash('sha256').update(JSON.stringify(difficultyFields)).digest('hex')
 }
 
+const criteria = { minWinRate: MIN_WIN_RATE, maxWinRate: MAX_WIN_RATE }
+const hash = z.string().regex(/^[0-9a-f]{64}$/)
+const wins = z.int().min(0).max(ACCEPTANCE_RUNS)
+const manifest = z.object({
+  version: z.literal(2),
+  engine: hash,
+  runsPerSplit: z.literal(ACCEPTANCE_RUNS),
+  criteria: z.object({ minWinRate: z.number(), maxWinRate: z.number() }),
+  levels: z.record(z.string(), z.object({
+    fingerprint: hash,
+    calibrationWins: wins,
+    evaluationWins: wins,
+  })),
+})
+
+async function engineFingerprint() {
+  const digest = createHash('sha256')
+  const files = ['src/levels/schema.ts', 'tools/difficulty-worker.mjs']
+  for (const dir of ['src/domain', 'src/simulation']) {
+    for (const name of await readdir(dir, { recursive: true })) {
+      if (name.endsWith('.ts')) files.push(dir + '/' + name)
+    }
+  }
+  for (const path of files.sort()) digest.update(path).update('\0').update(await readFile(path)).update('\0')
+  return digest.digest('hex')
+}
+
 async function loadBaseline(path) {
   let raw
   try {
-    raw = await readFile(path, 'utf8')
+    raw = JSON.parse(await readFile(path, 'utf8'))
   } catch (error) {
-    if (error && error.code === 'ENOENT') return { exists: false, levels: {} }
+    if (error.code === 'ENOENT') return null
     throw error
   }
-  let parsed
-  try {
-    parsed = JSON.parse(raw)
-  } catch (error) {
-    throw new Error(`Invalid baseline JSON at ${path}: ${error instanceof Error ? error.message : String(error)}`, { cause: error })
+  // Old manifests have no simulation evidence. Require reassessment.
+  if (raw?.version === 1) {
+    z.record(z.string(), hash).parse(raw.levels)
+    return { levels: {} }
   }
-  if (!parsed || parsed.version !== 1 || typeof parsed.levels !== 'object' || parsed.levels === null || Array.isArray(parsed.levels)) {
-    throw new Error(`Invalid baseline file at ${path}`)
+  return manifest.parse(raw)
+}
+
+function progression(entries, scores) {
+  const groups = []
+  const jumps = []
+  for (let i = 0; i < entries.length; i += 10) {
+    const ids = entries.slice(i, i + 10).map(({ level }) => level.id)
+    if (!ids.every(id => scores.has(id))) continue
+    const mean = ids.reduce((sum, id) => sum + scores.get(id), 0) / ids.length
+    groups.push({ first: ids[0], last: ids.at(-1), meanEvaluationWinRate: mean })
   }
-  for (const [id, fingerprint] of Object.entries(parsed.levels)) {
-    if (typeof fingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(fingerprint)) throw new Error(`Invalid baseline fingerprint for ${id} in ${path}`)
+  for (let i = 1; i < entries.length; i++) {
+    const from = entries[i - 1].level.id
+    const to = entries[i].level.id
+    if (!scores.has(from) || !scores.has(to)) continue
+    const points = Math.round((scores.get(to) - scores.get(from)) * 1000) / 10
+    if (Math.abs(points) >= 30) jumps.push({ from, to, points })
   }
-  return { exists: true, levels: parsed.levels }
+  return { groups, jumps }
 }
 
 function structuralProblems(structure) {
@@ -162,7 +207,7 @@ function evaluateReport(report) {
   const e = report.evaluation
   return {
     problems: structuralProblems(report.structure),
-    solvable: c.wins > 0 && e.wins > 0,
+    aboveFloor: c.winRate >= MIN_WIN_RATE && e.winRate >= MIN_WIN_RATE,
     notTooEasy: c.winRate <= MAX_WIN_RATE && e.winRate <= MAX_WIN_RATE,
   }
 }
@@ -190,50 +235,64 @@ function orderedLevels(entries) {
 }
 
 const options = parseArgs(process.argv.slice(2))
-const server = await createServer({ configFile: false, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
+const server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false, watch: null }, optimizeDeps: { noDiscovery: true }, appType: 'custom', logLevel: 'error' })
 try {
-  const [{ levels }, { assessLevelDifficulty }, { MAX_RUNS_PER_SPLIT }] = await Promise.all([
+  const [{ levels }, { MAX_RUNS_PER_SPLIT }] = await Promise.all([
     server.ssrLoadModule('/src/levels/campaign.ts'),
-    server.ssrLoadModule('/src/simulation/difficulty.ts'),
     server.ssrLoadModule('/src/simulation/simulator.ts'),
   ])
   for (const [label, value] of [['Calibration runs', options.calibrationRuns], ['Evaluation runs', options.evaluationRuns]]) {
     if (!Number.isInteger(value) || value < 1 || value > MAX_RUNS_PER_SPLIT) throw new RangeError(`${label} must be an integer from 1 to ${MAX_RUNS_PER_SPLIT}`)
   }
+  if (options.out && resolvePath(options.out) === resolvePath(options.baseline)) throw new Error('Report and baseline paths must differ')
+  if (options.updateBaseline && (options.calibrationRuns !== ACCEPTANCE_RUNS || options.evaluationRuns !== ACCEPTANCE_RUNS)) {
+    throw new Error('Baseline updates require --runs 100')
+  }
   const baseline = await loadBaseline(options.baseline)
-  if (options.selection === 'old' && !baseline.exists) {
-    throw new Error(`Baseline file not found at ${options.baseline}; run --all --update-baseline first`)
-  }
-  if (options.selection === 'new' && !baseline.exists) {
-    console.log(`Baseline ${options.baseline} not found; treating every campaign level as new.`)
-  }
-  const entries = levels.map(level => ({ level, fingerprint: levelFingerprint(level) }))
-  const selectedEntries = options.selection === 'all'
-    ? entries
-    : entries.filter(entry => options.selection === 'old'
-      ? baseline.levels[entry.level.id] === entry.fingerprint
-      : baseline.levels[entry.level.id] !== entry.fingerprint)
+  const engine = await engineFingerprint()
+  const current = baseline?.engine === engine && baseline.criteria.minWinRate === MIN_WIN_RATE && baseline.criteria.maxWinRate === MAX_WIN_RATE
+  if (options.selection === 'old' && !current) throw new Error('Missing or stale baseline. Run --all --runs 100 --update-baseline first.')
+  if (!current) console.log('Missing or stale baseline. All levels require assessment.')
+  const entries = levels.map(level => {
+    const fingerprint = levelFingerprint(level)
+    const previous = baseline && Object.hasOwn(baseline.levels, level.id) ? baseline.levels[level.id] : undefined
+    return { level, fingerprint, previous, unchanged: current && previous?.fingerprint === fingerprint }
+  })
+  if (new Set(levels.map(level => level.id)).size !== levels.length) throw new Error('Duplicate campaign level id')
+  const selectedEntries = entries.filter(entry => options.selection === 'all' || entry.unchanged === (options.selection === 'old'))
 
-  const reports = []
-  for (const entry of selectedEntries) {
-    const level = entry.level
-    const report = assessLevelDifficulty(level, {
-      calibrationRuns: options.calibrationRuns,
-      evaluationRuns: options.evaluationRuns,
+  const runs = { calibrationRuns: options.calibrationRuns, evaluationRuns: options.evaluationRuns }
+  const count = Math.min(6, availableParallelism(), selectedEntries.length)
+  const results = new Map()
+  await Promise.all(Array.from({ length: count }, (_, index) => new Promise((resolve, reject) => {
+    const batch = selectedEntries.filter((_, i) => i % count === index).map(entry => entry.level)
+    const worker = new Worker(new URL('./difficulty-worker.mjs', import.meta.url), {
+      workerData: { levels: batch, runs },
     })
-    reports.push({
-      id: level.id,
-      title: level.title,
-      ...report,
+    worker.on('message', report => {
+      results.set(report.id, report)
+      console.error(`Assessed ${report.id} (${results.size}/${selectedEntries.length})`)
     })
-  }
+    worker.on('error', reject)
+    worker.on('exit', code => code === 0 ? resolve() : reject(new Error(`Worker exited with code ${code}`)))
+  })))
+  const reports = selectedEntries.map(({ level, fingerprint, previous }) => {
+    const report = results.get(level.id)
+    if (!report) throw new Error(`Missing worker result for ${level.id}`)
+    const delta = (split, priorWins) => Math.round((split.winRate - priorWins / ACCEPTANCE_RUNS) * 1000) / 10
+    const deltaPoints = previous ? {
+      calibration: delta(report.calibration, previous.calibrationWins),
+      evaluation: delta(report.evaluation, previous.evaluationWins),
+    } : null
+    return { ...report, fingerprint, deltaPoints }
+  })
   const evaluations = reports.map(report => ({ report, ...evaluateReport(report) }))
 
   console.log(`Difficulty report: ${options.calibrationRuns} calibration / ${options.evaluationRuns} evaluation runs per level (visible-state greedy agent)`)
   console.log(`Selection: ${selectionLabel(options.selection)} (${reports.length} of ${entries.length} levels)`)
   console.log('')
   if (reports.length === 0) {
-    console.log(`No ${selectionLabel(options.selection)} selected; baseline is up to date at ${options.baseline}.`)
+    console.log(`No ${selectionLabel(options.selection)} selected.`)
   } else {
     console.log([
       pad('Level', 10),
@@ -266,25 +325,46 @@ try {
     console.log('Components = disconnected playable regions; smallest component size is shown in parentheses.')
     console.log('Run with --runs 100 for stronger estimates; calibration and evaluation use separate seed ranges.')
     const structuralOk = evaluations.filter(evaluation => evaluation.problems.length === 0)
-    const solvable = evaluations.filter(evaluation => evaluation.solvable)
+    const aboveFloor = evaluations.filter(evaluation => evaluation.aboveFloor)
     const notTooEasy = evaluations.filter(evaluation => evaluation.notTooEasy)
     console.log('')
-    console.log(`Assessment criteria: structural warnings 0; solvable = wins > 0 in both splits; not too easy = win rate <= ${(MAX_WIN_RATE * 100).toFixed(0)}% in both splits.`)
-    console.log(`Pass summary: structural ${structuralOk.length}/${reports.length}; solvable ${solvable.length}/${reports.length}; not too easy ${notTooEasy.length}/${reports.length}.`)
+    console.log(`Assessment criteria: structural warnings 0; win rate >= ${percent(MIN_WIN_RATE)} in both splits; not too easy = win rate <= ${(MAX_WIN_RATE * 100).toFixed(0)}% in both splits.`)
+    console.log(`Pass summary: structural ${structuralOk.length}/${reports.length}; above floor ${aboveFloor.length}/${reports.length}; not too easy ${notTooEasy.length}/${reports.length}.`)
     const structuralFailures = evaluations.filter(evaluation => evaluation.problems.length > 0).map(evaluation => `${evaluation.report.id} (${evaluation.problems.join(', ')})`)
-    const unsolvable = evaluations.filter(evaluation => !evaluation.solvable).map(evaluation => evaluation.report.id)
+    const belowFloor = evaluations.filter(evaluation => !evaluation.aboveFloor).map(evaluation => evaluation.report.id)
     const tooEasy = evaluations.filter(evaluation => !evaluation.notTooEasy).map(evaluation => `${evaluation.report.id} (${percent(evaluation.report.calibration.winRate)}/${percent(evaluation.report.evaluation.winRate)})`)
     if (structuralFailures.length) console.log(`Structural failures: ${structuralFailures.join(', ')}`)
-    if (unsolvable.length) console.log(`Not solvable in both splits: ${unsolvable.join(', ')}`)
+    if (belowFloor.length) console.log(`Below win-rate floor: ${belowFloor.join(', ')}`)
     if (tooEasy.length) console.log(`Too easy (>${(MAX_WIN_RATE * 100).toFixed(0)}%): ${tooEasy.join(', ')}`)
   }
 
   const summary = {
     selected: reports.length,
     structuralPass: evaluations.filter(evaluation => evaluation.problems.length === 0).length,
-    solvable: evaluations.filter(evaluation => evaluation.solvable).length,
+    aboveFloor: evaluations.filter(evaluation => evaluation.aboveFloor).length,
     notTooEasy: evaluations.filter(evaluation => evaluation.notTooEasy).length,
   }
+  const allPass = evaluations.every(evaluation => evaluation.problems.length === 0 && evaluation.aboveFloor && evaluation.notTooEasy)
+  if (!allPass) process.exitCode = 1
+  const scores = new Map()
+  // Include unchanged neighbors in incremental acceptance runs.
+  if (options.evaluationRuns === ACCEPTANCE_RUNS) {
+    for (const entry of entries) {
+      if (entry.unchanged) scores.set(entry.level.id, entry.previous.evaluationWins / ACCEPTANCE_RUNS)
+    }
+  }
+  const reusedIds = [...scores.keys()].filter(id => !results.has(id))
+  for (const report of reports) scores.set(report.id, report.evaluation.winRate)
+  for (const report of reports) {
+    const change = report.deltaPoints
+    if (change && (change.calibration || change.evaluation)) {
+      console.log(`${report.id} vs baseline (cal/eval): ${change.calibration}/${change.evaluation} percentage points`)
+    }
+  }
+  const curve = reports.length ? progression(entries, scores) : { groups: [], jumps: [] }
+  if (reports.length && reusedIds.length) console.log(`Progression uses ${reusedIds.length} unchanged baseline results.`)
+  for (const group of curve.groups) console.log(`${group.first} through ${group.last}: ${percent(group.meanEvaluationWinRate)} mean evaluation wins`)
+  for (const jump of curve.jumps) console.log(`Review ${jump.from} to ${jump.to}: ${jump.points} evaluation percentage points`)
   if (options.out) {
     await writeFile(options.out, JSON.stringify({
       calibrationRuns: options.calibrationRuns,
@@ -292,10 +372,14 @@ try {
       selection: {
         mode: options.selection,
         baseline: options.baseline,
-        baselineExists: baseline.exists,
+        baselineExists: Boolean(baseline),
+        baselineEngine: baseline?.engine ?? null,
         selectedIds: selectedEntries.map(entry => entry.level.id),
       },
-      criteria: { maxWinRate: MAX_WIN_RATE },
+      criteria,
+      engine,
+      progression: { ...curve, reusedIds: reports.length ? reusedIds : [] },
+      passed: allPass,
       summary,
       levels: reports,
     }, null, 2))
@@ -303,20 +387,25 @@ try {
   }
 
   if (options.updateBaseline) {
-    const allPass = evaluations.every(evaluation => evaluation.problems.length === 0 && evaluation.solvable && evaluation.notTooEasy)
     if (reports.length === 0) {
       console.log('Baseline unchanged: no selected levels.')
     } else if (!allPass) {
       console.log('Baseline not updated: selected levels have assessment failures. Fix them and rerun with --update-baseline.')
     } else {
-      const nextLevels = { ...baseline.levels }
-      for (const entry of selectedEntries) nextLevels[entry.level.id] = entry.fingerprint
+      if (engine !== await engineFingerprint()) throw new Error('Simulation sources changed during assessment')
+      const nextLevels = Object.fromEntries(entries.filter(entry => current && entry.previous).map(entry => [entry.level.id, entry.previous]))
+      for (const report of reports) {
+        nextLevels[report.id] = {
+          fingerprint: report.fingerprint,
+          calibrationWins: report.calibration.wins,
+          evaluationWins: report.evaluation.wins,
+        }
+      }
       const sorted = orderedLevels(nextLevels)
-      await writeFile(options.baseline, JSON.stringify({
-        version: 1,
-        note: 'Assessed campaign levels. Fingerprints cover difficulty-affecting fields; update after accepting new or tuned levels.',
-        levels: sorted,
-      }, null, 2) + '\n')
+      const next = manifest.parse({ version: 2, engine, runsPerSplit: ACCEPTANCE_RUNS, criteria, levels: sorted })
+      const temp = options.baseline + '.' + process.pid + '.tmp'
+      await writeFile(temp, JSON.stringify(next, null, 2) + '\n', { flag: 'wx' })
+      await rename(temp, options.baseline)
       console.log(`Updated baseline ${options.baseline} with ${selectedEntries.length} selected entries (${Object.keys(sorted).length} total).`)
     }
   }

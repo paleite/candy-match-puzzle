@@ -1,66 +1,311 @@
 {
-  "version": 1,
-  "note": "Assessed campaign levels. Fingerprints cover difficulty-affecting fields; update after accepting new or tuned levels.",
+  "version": 2,
+  "engine": "7daf8fc37095b86f3a5a66911fe96d2599b7c37ae7209d89aa7ee89a8264674a",
+  "runsPerSplit": 100,
+  "criteria": {
+    "minWinRate": 0.2,
+    "maxWinRate": 0.9
+  },
   "levels": {
-    "level-1": "eaaf14dfd83bdbe8238787c8b86c78c9813581b5894bfaf9262631899bd63ab3",
-    "level-2": "30556cfed9a02df8f1a260f60b034116d4307d007c89260097416cd5f99ac64e",
-    "level-3": "13736ddda3af3d81488a7d07502a50f3fd3b58012dc29b454d79c83592daea5c",
-    "level-4": "f9b4ea1aab9007ec69fc91e2fc1c562e39de53d90750ea1875c92eb7ba13d759",
-    "level-5": "80df7a7f83dcddeec247c182ade56f2a84781859b9cf0f5c92e17a3bc88409f7",
-    "level-6": "0b49493acd08be2db9d9554597944811f8a0bf1e8ba41c92ba608c5a30a64bb5",
-    "level-7": "d44340f1cc9bd218b835f9bf6692a15264c8c6010d38ee920fcc6c9890d7d38c",
-    "level-8": "f9d562b0a5c355b1acb32d8b39f83d956158030fedb2a8b044fac88926cc8030",
-    "level-9": "636c3261a12f2fb5b31f5265e0f94bb7c9510b5ea3979401bdc4d8baf28262ef",
-    "level-10": "f6bea9106b32def859266bee35c798ac904bdd1d241bab300fc69180e66710b3",
-    "level-11": "722b35315d1994c0a8e20729d46dd44ddcf37c9b0a5db2b60e4e087917fa4786",
-    "level-12": "949e0a680fd0edd2aa1d07ec4a6d3e633fe3a172f82bdb87d18ea65317d6f655",
-    "level-13": "7e173e64deb45d96a864c3c48a907eb1c1ca732b9dcc9e36db3b7095632d902c",
-    "level-14": "52dabf773d36aa8258ef10a11488906b20dcb94623b5e65360b901c5070317d6",
-    "level-15": "f189d3e6463b8462b6398afe4846bcd329a640dab285fbf7a993dd45a7a6761a",
-    "level-16": "db50d0d22220846478782e02a27ace453cb96eaf329a67227f2483447647243d",
-    "level-17": "14c993ce46932f0bf256a6578c835e75edb070a3b7265acff6406f069b986e98",
-    "level-18": "dd6c446ff54383ba7ab1d49dfa7aba3b4f492f245ad1e20d011d11636cb90fd4",
-    "level-19": "7b7181d79f86662ff748e2a0769481bcea33cb851c1fc1a18e0191b183a3a18b",
-    "level-20": "482bd3a329bbae5acc7cb70bb0c7d410d81db602e43928375ffc2442e5bbf178",
-    "level-21": "79613fb9dfa7b5af6da0bacc0b98742b321b8a189a3124f31e464c714db5029e",
-    "level-22": "be4191a07a4c6a5bc91aed18ba4c6b4f1a4c52d1ddadc9087243250bb61f4075",
-    "level-23": "21f57a55f1d94979b41d3bc6942f2a1c5178a91503808b154324bdd8c5a573c2",
-    "level-24": "a358c8b3eb279fc80e80638280a1b6a9a3033e97a931ec73c55dc8f9d0b52c5f",
-    "level-25": "efbdedebe049cd2b63b6b8b08c8a08a0cd1bcfa06c1e17cdb7b805a0e4092282",
-    "level-26": "49dcb1a685d92cba8be5f7876680c961c14b3e521282c1ea7890f8eafd1af5cb",
-    "level-27": "676e4f77fb83313f66827043cd73f8b0b377116275b5c39fc4e665b2e294a746",
-    "level-28": "746d3ab829d659c5e435269bc055ae6dec3824283645b6dd79013c23e5d057ef",
-    "level-29": "9a7b5c53341debf17ecc8e1d320beac83f270b055fd74bd74c6d5ff999b511a9",
-    "level-30": "9e9e7438e6ceb57f550775459481ed0827c549df2da161d5afa5d2ec66cd7760",
-    "level-31": "3bdee81658f62605fec2ecacf2a870f3451ef21ce2e76efd56f0eea43b40f796",
-    "level-32": "5e1f784d25162115106219d33d6c728167b473dca0a05b1685196c68f004f51d",
-    "level-33": "f8f5207898d1ffd95a15c2025ac67c84ca7846222f43056641caa7fe46076686",
-    "level-34": "572345ef3fff633c0df7861ec7e9ecb67354a784ce44558767fc4a4e7669c0bd",
-    "level-35": "7fd44ba99f00d01361da52966e3aa4c6de82dfc7639198778e2437b1f85880db",
-    "level-36": "4e1747d4f08e28f1a75e699e56f2b126278ff083166be28794255990604f23c3",
-    "level-37": "b8aa5b1a4a7c330f19bd3f4824545eb05b3412f890703856246a7880610f9db1",
-    "level-38": "c5506d44f04cb6a021d2461d2879c9390b01b8cfebdf208e6a2949086fe0f984",
-    "level-39": "912473baeaff740e0b8da185a015383eadb68e8ce17fb1f7bbe7781862575dd7",
-    "level-40": "02a8c99de1629eeba9a1ba4dd01a0c9a6aefa5154011a8d79bad7db4cc5a6022",
-    "level-41": "7df5021a8c947eebc2ed8213d34c49ce8984eeefea125e0f02c74eae66c99583",
-    "level-42": "c0cbea208104246ee14eafb30da847cadcd12cd5693a5a88e7056f88116bad11",
-    "level-43": "d4b176978cf63a0d7e9cfff4ddd9f245e9678d4bf1461ee43e131879a28a6265",
-    "level-44": "94d9cd7f2cad8a777063533befd04943bcd2109633f6fb8c7fd47b97abaa3a40",
-    "level-45": "0b65a2ecd83327547351781ce9177420d3a37e1a349dcfb1082217e7531840df",
-    "level-46": "54ada2006facf4513810c3db5a7a7427ab53b281ae1f8c962a51583e20012474",
-    "level-47": "2e8f0f8d3a36302a442cceb4b90683806416a706ac0ceaa8660efcf66397d67b",
-    "level-48": "5fe9a4c25376b2db638e123f4c0f3b3a3b7b52a073af0eead0d7580c3e5ecc0c",
-    "level-49": "fee6117130eedbc7eb0727e24869f6484620aa69268fcc635ec647d2509a5b39",
-    "level-50": "87d2152c47de049d9b4cf3f6f7fe229203a66e225081de7489174e08712f1847",
-    "level-51": "e31d66d3ffa7b70a16a245d1b8594629950f71433993ab85d3aa51f902aabadb",
-    "level-52": "c3d3569cd7befaf56577f23964408a86fb1271c783b27f29172222679c422515",
-    "level-53": "3e5f813e9465ff07cee27bf73e2797311c3cda6de1e814fb4259e568f4758726",
-    "level-54": "aaf526c47caf2685552c5046dd1c0ca76a0c3b43ef068965008a1ece872b2c60",
-    "level-55": "25431c7062ab72c6db5cbdf10df921ca12493150c807556831e4f9a1734afbf8",
-    "level-56": "d3e8d9b93435a95ff84af6e2adc5ec72f52ab55e8c76811041b243222dcf241f",
-    "level-57": "cc3ab90113fbcdfe36ecff3eb20981f1d03563007cac333318a6562eed6414a6",
-    "level-58": "e430aa51c2611d0f170ab41a3f7a401d5dabe51ed34aca574ef9ffee3742811b",
-    "level-59": "018aa2fb9490402d546f34b98c29b3764430fcd0d23d39e571a6d8593327d8c1",
-    "level-60": "862773d2fd0fd7069b06fd20b5b52c02b7c39ca8395ce62b27b282cb73657296"
+    "level-1": {
+      "fingerprint": "eaaf14dfd83bdbe8238787c8b86c78c9813581b5894bfaf9262631899bd63ab3",
+      "calibrationWins": 85,
+      "evaluationWins": 81
+    },
+    "level-2": {
+      "fingerprint": "30556cfed9a02df8f1a260f60b034116d4307d007c89260097416cd5f99ac64e",
+      "calibrationWins": 81,
+      "evaluationWins": 85
+    },
+    "level-3": {
+      "fingerprint": "13736ddda3af3d81488a7d07502a50f3fd3b58012dc29b454d79c83592daea5c",
+      "calibrationWins": 66,
+      "evaluationWins": 65
+    },
+    "level-4": {
+      "fingerprint": "f9b4ea1aab9007ec69fc91e2fc1c562e39de53d90750ea1875c92eb7ba13d759",
+      "calibrationWins": 76,
+      "evaluationWins": 71
+    },
+    "level-5": {
+      "fingerprint": "80df7a7f83dcddeec247c182ade56f2a84781859b9cf0f5c92e17a3bc88409f7",
+      "calibrationWins": 84,
+      "evaluationWins": 86
+    },
+    "level-6": {
+      "fingerprint": "0b49493acd08be2db9d9554597944811f8a0bf1e8ba41c92ba608c5a30a64bb5",
+      "calibrationWins": 84,
+      "evaluationWins": 83
+    },
+    "level-7": {
+      "fingerprint": "d44340f1cc9bd218b835f9bf6692a15264c8c6010d38ee920fcc6c9890d7d38c",
+      "calibrationWins": 83,
+      "evaluationWins": 85
+    },
+    "level-8": {
+      "fingerprint": "f9d562b0a5c355b1acb32d8b39f83d956158030fedb2a8b044fac88926cc8030",
+      "calibrationWins": 88,
+      "evaluationWins": 82
+    },
+    "level-9": {
+      "fingerprint": "636c3261a12f2fb5b31f5265e0f94bb7c9510b5ea3979401bdc4d8baf28262ef",
+      "calibrationWins": 88,
+      "evaluationWins": 81
+    },
+    "level-10": {
+      "fingerprint": "f6bea9106b32def859266bee35c798ac904bdd1d241bab300fc69180e66710b3",
+      "calibrationWins": 30,
+      "evaluationWins": 24
+    },
+    "level-11": {
+      "fingerprint": "722b35315d1994c0a8e20729d46dd44ddcf37c9b0a5db2b60e4e087917fa4786",
+      "calibrationWins": 79,
+      "evaluationWins": 67
+    },
+    "level-12": {
+      "fingerprint": "949e0a680fd0edd2aa1d07ec4a6d3e633fe3a172f82bdb87d18ea65317d6f655",
+      "calibrationWins": 57,
+      "evaluationWins": 63
+    },
+    "level-13": {
+      "fingerprint": "7e173e64deb45d96a864c3c48a907eb1c1ca732b9dcc9e36db3b7095632d902c",
+      "calibrationWins": 70,
+      "evaluationWins": 67
+    },
+    "level-14": {
+      "fingerprint": "52dabf773d36aa8258ef10a11488906b20dcb94623b5e65360b901c5070317d6",
+      "calibrationWins": 57,
+      "evaluationWins": 57
+    },
+    "level-15": {
+      "fingerprint": "f189d3e6463b8462b6398afe4846bcd329a640dab285fbf7a993dd45a7a6761a",
+      "calibrationWins": 72,
+      "evaluationWins": 83
+    },
+    "level-16": {
+      "fingerprint": "db50d0d22220846478782e02a27ace453cb96eaf329a67227f2483447647243d",
+      "calibrationWins": 62,
+      "evaluationWins": 60
+    },
+    "level-17": {
+      "fingerprint": "14c993ce46932f0bf256a6578c835e75edb070a3b7265acff6406f069b986e98",
+      "calibrationWins": 29,
+      "evaluationWins": 31
+    },
+    "level-18": {
+      "fingerprint": "dd6c446ff54383ba7ab1d49dfa7aba3b4f492f245ad1e20d011d11636cb90fd4",
+      "calibrationWins": 80,
+      "evaluationWins": 86
+    },
+    "level-19": {
+      "fingerprint": "7b7181d79f86662ff748e2a0769481bcea33cb851c1fc1a18e0191b183a3a18b",
+      "calibrationWins": 36,
+      "evaluationWins": 23
+    },
+    "level-20": {
+      "fingerprint": "482bd3a329bbae5acc7cb70bb0c7d410d81db602e43928375ffc2442e5bbf178",
+      "calibrationWins": 87,
+      "evaluationWins": 88
+    },
+    "level-21": {
+      "fingerprint": "79613fb9dfa7b5af6da0bacc0b98742b321b8a189a3124f31e464c714db5029e",
+      "calibrationWins": 87,
+      "evaluationWins": 85
+    },
+    "level-22": {
+      "fingerprint": "be4191a07a4c6a5bc91aed18ba4c6b4f1a4c52d1ddadc9087243250bb61f4075",
+      "calibrationWins": 79,
+      "evaluationWins": 83
+    },
+    "level-23": {
+      "fingerprint": "21f57a55f1d94979b41d3bc6942f2a1c5178a91503808b154324bdd8c5a573c2",
+      "calibrationWins": 69,
+      "evaluationWins": 70
+    },
+    "level-24": {
+      "fingerprint": "a358c8b3eb279fc80e80638280a1b6a9a3033e97a931ec73c55dc8f9d0b52c5f",
+      "calibrationWins": 88,
+      "evaluationWins": 86
+    },
+    "level-25": {
+      "fingerprint": "efbdedebe049cd2b63b6b8b08c8a08a0cd1bcfa06c1e17cdb7b805a0e4092282",
+      "calibrationWins": 29,
+      "evaluationWins": 35
+    },
+    "level-26": {
+      "fingerprint": "49dcb1a685d92cba8be5f7876680c961c14b3e521282c1ea7890f8eafd1af5cb",
+      "calibrationWins": 78,
+      "evaluationWins": 80
+    },
+    "level-27": {
+      "fingerprint": "676e4f77fb83313f66827043cd73f8b0b377116275b5c39fc4e665b2e294a746",
+      "calibrationWins": 46,
+      "evaluationWins": 55
+    },
+    "level-28": {
+      "fingerprint": "746d3ab829d659c5e435269bc055ae6dec3824283645b6dd79013c23e5d057ef",
+      "calibrationWins": 61,
+      "evaluationWins": 59
+    },
+    "level-29": {
+      "fingerprint": "9a7b5c53341debf17ecc8e1d320beac83f270b055fd74bd74c6d5ff999b511a9",
+      "calibrationWins": 82,
+      "evaluationWins": 83
+    },
+    "level-30": {
+      "fingerprint": "9e9e7438e6ceb57f550775459481ed0827c549df2da161d5afa5d2ec66cd7760",
+      "calibrationWins": 84,
+      "evaluationWins": 89
+    },
+    "level-31": {
+      "fingerprint": "3bdee81658f62605fec2ecacf2a870f3451ef21ce2e76efd56f0eea43b40f796",
+      "calibrationWins": 65,
+      "evaluationWins": 78
+    },
+    "level-32": {
+      "fingerprint": "5e1f784d25162115106219d33d6c728167b473dca0a05b1685196c68f004f51d",
+      "calibrationWins": 52,
+      "evaluationWins": 49
+    },
+    "level-33": {
+      "fingerprint": "f8f5207898d1ffd95a15c2025ac67c84ca7846222f43056641caa7fe46076686",
+      "calibrationWins": 41,
+      "evaluationWins": 45
+    },
+    "level-34": {
+      "fingerprint": "572345ef3fff633c0df7861ec7e9ecb67354a784ce44558767fc4a4e7669c0bd",
+      "calibrationWins": 66,
+      "evaluationWins": 71
+    },
+    "level-35": {
+      "fingerprint": "7fd44ba99f00d01361da52966e3aa4c6de82dfc7639198778e2437b1f85880db",
+      "calibrationWins": 80,
+      "evaluationWins": 82
+    },
+    "level-36": {
+      "fingerprint": "4e1747d4f08e28f1a75e699e56f2b126278ff083166be28794255990604f23c3",
+      "calibrationWins": 84,
+      "evaluationWins": 83
+    },
+    "level-37": {
+      "fingerprint": "b8aa5b1a4a7c330f19bd3f4824545eb05b3412f890703856246a7880610f9db1",
+      "calibrationWins": 50,
+      "evaluationWins": 54
+    },
+    "level-38": {
+      "fingerprint": "c5506d44f04cb6a021d2461d2879c9390b01b8cfebdf208e6a2949086fe0f984",
+      "calibrationWins": 75,
+      "evaluationWins": 87
+    },
+    "level-39": {
+      "fingerprint": "912473baeaff740e0b8da185a015383eadb68e8ce17fb1f7bbe7781862575dd7",
+      "calibrationWins": 88,
+      "evaluationWins": 87
+    },
+    "level-40": {
+      "fingerprint": "02a8c99de1629eeba9a1ba4dd01a0c9a6aefa5154011a8d79bad7db4cc5a6022",
+      "calibrationWins": 54,
+      "evaluationWins": 55
+    },
+    "level-41": {
+      "fingerprint": "7df5021a8c947eebc2ed8213d34c49ce8984eeefea125e0f02c74eae66c99583",
+      "calibrationWins": 78,
+      "evaluationWins": 80
+    },
+    "level-42": {
+      "fingerprint": "c0cbea208104246ee14eafb30da847cadcd12cd5693a5a88e7056f88116bad11",
+      "calibrationWins": 52,
+      "evaluationWins": 57
+    },
+    "level-43": {
+      "fingerprint": "d4b176978cf63a0d7e9cfff4ddd9f245e9678d4bf1461ee43e131879a28a6265",
+      "calibrationWins": 81,
+      "evaluationWins": 83
+    },
+    "level-44": {
+      "fingerprint": "94d9cd7f2cad8a777063533befd04943bcd2109633f6fb8c7fd47b97abaa3a40",
+      "calibrationWins": 73,
+      "evaluationWins": 83
+    },
+    "level-45": {
+      "fingerprint": "0b65a2ecd83327547351781ce9177420d3a37e1a349dcfb1082217e7531840df",
+      "calibrationWins": 81,
+      "evaluationWins": 83
+    },
+    "level-46": {
+      "fingerprint": "54ada2006facf4513810c3db5a7a7427ab53b281ae1f8c962a51583e20012474",
+      "calibrationWins": 76,
+      "evaluationWins": 73
+    },
+    "level-47": {
+      "fingerprint": "2e8f0f8d3a36302a442cceb4b90683806416a706ac0ceaa8660efcf66397d67b",
+      "calibrationWins": 53,
+      "evaluationWins": 48
+    },
+    "level-48": {
+      "fingerprint": "5fe9a4c25376b2db638e123f4c0f3b3a3b7b52a073af0eead0d7580c3e5ecc0c",
+      "calibrationWins": 81,
+      "evaluationWins": 80
+    },
+    "level-49": {
+      "fingerprint": "fee6117130eedbc7eb0727e24869f6484620aa69268fcc635ec647d2509a5b39",
+      "calibrationWins": 48,
+      "evaluationWins": 43
+    },
+    "level-50": {
+      "fingerprint": "87d2152c47de049d9b4cf3f6f7fe229203a66e225081de7489174e08712f1847",
+      "calibrationWins": 38,
+      "evaluationWins": 28
+    },
+    "level-51": {
+      "fingerprint": "e31d66d3ffa7b70a16a245d1b8594629950f71433993ab85d3aa51f902aabadb",
+      "calibrationWins": 78,
+      "evaluationWins": 80
+    },
+    "level-52": {
+      "fingerprint": "c3d3569cd7befaf56577f23964408a86fb1271c783b27f29172222679c422515",
+      "calibrationWins": 75,
+      "evaluationWins": 77
+    },
+    "level-53": {
+      "fingerprint": "3e5f813e9465ff07cee27bf73e2797311c3cda6de1e814fb4259e568f4758726",
+      "calibrationWins": 81,
+      "evaluationWins": 76
+    },
+    "level-54": {
+      "fingerprint": "aaf526c47caf2685552c5046dd1c0ca76a0c3b43ef068965008a1ece872b2c60",
+      "calibrationWins": 63,
+      "evaluationWins": 64
+    },
+    "level-55": {
+      "fingerprint": "25431c7062ab72c6db5cbdf10df921ca12493150c807556831e4f9a1734afbf8",
+      "calibrationWins": 83,
+      "evaluationWins": 81
+    },
+    "level-56": {
+      "fingerprint": "d3e8d9b93435a95ff84af6e2adc5ec72f52ab55e8c76811041b243222dcf241f",
+      "calibrationWins": 75,
+      "evaluationWins": 76
+    },
+    "level-57": {
+      "fingerprint": "cc3ab90113fbcdfe36ecff3eb20981f1d03563007cac333318a6562eed6414a6",
+      "calibrationWins": 83,
+      "evaluationWins": 84
+    },
+    "level-58": {
+      "fingerprint": "e430aa51c2611d0f170ab41a3f7a401d5dabe51ed34aca574ef9ffee3742811b",
+      "calibrationWins": 69,
+      "evaluationWins": 79
+    },
+    "level-59": {
+      "fingerprint": "018aa2fb9490402d546f34b98c29b3764430fcd0d23d39e571a6d8593327d8c1",
+      "calibrationWins": 81,
+      "evaluationWins": 76
+    },
+    "level-60": {
+      "fingerprint": "862773d2fd0fd7069b06fd20b5b52c02b7c39ca8395ce62b27b282cb73657296",
+      "calibrationWins": 72,
+      "evaluationWins": 69
+    }
   }
 }

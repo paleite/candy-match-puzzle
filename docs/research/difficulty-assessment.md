@@ -4,10 +4,10 @@
 
 The calibration report answers two practical questions for a level:
 
-1. How often does a representative player solve it?
-2. How many plays should it take before a solve?
+1. How often does the visible-state greedy agent solve it?
+2. How many attempts does that win rate imply per solve?
 
-It also surfaces structural checks that explain why a level is hard. Reports are advisory: they never edit a level, and the thresholds below are product-tuning guidance, not verified King behaviour.
+It also surfaces structural checks that explain why a level is hard. Reports never edit levels. The CLI enforces project tuning thresholds. Human difficulty and reference-game parity remain unverified.
 
 ## Run it
 
@@ -25,17 +25,18 @@ The CLI and editor use the same domain engine and visible-state greedy agent. Ca
 
 ## Campaign assessment procedure
 
-The current campaign assessment uses **100 calibration + 100 evaluation seeded greedy runs** per level through `assessLevelDifficulty()` in `src/simulation/difficulty.ts`, then applies the structural, solvability and not-too-easy checks in `tools/difficulty-report.mjs`. The report prints a pass summary and lists failures by level.
+For acceptance, run **100 calibration and 100 evaluation attempts per level**. Up to six worker threads run independent batches with the same seeded simulator as the editor. Progress appears on stderr. The report keeps campaign order. A failed structural or win-rate check sets exit code 1, including during shorter screening runs. The CLI still writes any requested JSON report.
 
-### Baseline and selecting new vs old levels
+### Baseline and selection
 
-`docs/research/level-difficulty-baseline.json` is the assessed-level manifest. Each entry stores a SHA-256 fingerprint of the fields that can change simulation or opening-seed results: `moves`, `topology`, `targetColor`, `targetCount`, `weights`, `jelly`, `frosting`, `turtles`, `chocolate`, `licorice`, `overlay`, `seed` and `version` (title/star thresholds are not difficulty inputs).
+The version 2 [manifest](level-difficulty-baseline.json) stores exact win counts for both splits, attempts per split, acceptance limits, a simulation source hash and per-level hashes. Git history preserves earlier accepted results. The CLI compares each selected level to the last recorded counts by ID. Positive deltas mean more wins. Interpret changes cautiously when comparing different sample sizes or engine versions.
 
-The CLI classifies each campaign level against that manifest:
+- `--new` selects missing IDs and changed levels. Each SHA-256 level hash covers version, moves, topology, target color and count, weights, jelly, frosting, turtles, chocolate, licorice, overlay and seed. Title and star thresholds do not affect wins.
+- Changing any TypeScript source in `src/domain` or `src/simulation`, the level schema, the worker, or the acceptance limits requires a full reassessment. Source hashing includes comments. A missing or hash-only version 1 baseline also selects every level.
+- `--old` requires a current engine and limits. It selects only unchanged levels.
+- `--all` runs the entire campaign.
 
-- **new or changed (`--new`)**: id absent from the manifest, or its difficulty fingerprint differs from the recorded one;
-- **old (`--old`)**: id present and fingerprint unchanged;
-- **all (`--all`)**: every level, including both groups (default when no selection flag is supplied).
+The progression report groups consecutive levels by tens and flags adjacent evaluation win rates differing by at least 30 percentage points. This provisional review threshold lets designers inspect spikes and relief levels without failing the assessment. With 100 evaluation runs the CLI fills gaps from unchanged baseline levels and records reused IDs in JSON. Smaller runs compare only selected neighbors. Incomplete groups with missing scores are skipped.
 
 Typical workflow after adding or tuning levels:
 
@@ -52,15 +53,13 @@ pnpm assess:all
 pnpm difficulty -- --new --runs 100 --update-baseline
 ```
 
-If the baseline file is absent, `--new` treats every campaign level as new. `--old` requires an existing baseline.
+`--update-baseline` requires 100 runs per split and replaces the manifest atomically only when all selected levels pass. Empty selections leave the file untouched. Use `--out` for full diagnostic reports.
 
-`--update-baseline` refuses to record a selection if any selected level fails structural, solvability or not-too-easy checks. The default `pnpm difficulty` remains all levels with 20 runs per split for quick screening; use 100 runs for an acceptance decision.
-
-### Pass criteria used for the 2026-12-30 campaign
+### Acceptance criteria
 
 1. **Structural:** `components === 1`; every playable cell is on a normal 3+ line (`lineMatchableCells === playableCells` and `matchableCells === playableCells`); all jelly cells are on normal lines (`jellyCellsOnLines === jellyCells`); `jellyCellsRequiringSpecials === 0`; `frostingCellsRequiringSpecials === 0`.
-2. **Solvable:** at least one win in **both** calibration and evaluation splits (`wins > 0`). We also reviewed low estimates rather than stopping at a single win; the final campaign minimum was 23% (Level 19 evaluation).
-3. **Not too easy:** win rate is **at most 90%** in **both** calibration and evaluation splits (`1 / winRate` at least ~1.1 attempts per solve). The final campaign maximum was 89% (Level 30 evaluation); no level is a 100% win.
+2. **Lower bound.** Both splits must reach 20% wins. This provisional floor limits estimated attempts per solve to five. A lower rate alone cannot prove a level impossible.
+3. **Upper bound.** Both splits must stay at or below 90% wins.
 4. **Diagnostics:** objective completion/shortfall and mean shuffles were inspected to distinguish near-misses from structural problems and deadlock churn.
 
 ### Tuning method
@@ -73,7 +72,18 @@ If the baseline file is absent, `--new` treats every campaign level as new. `--o
 
 ### Current campaign baseline
 
-At baseline creation, all **60** campaign levels pass all three checks with 100/100 runs: 60/60 structural, 60/60 solvable, 60/60 not too easy. Overall observed win rates span 23%–89% across the two splits. This baseline is recorded in `docs/research/level-difficulty-baseline.json`.
+All 60 levels passed the structural checks and both win-rate limits over 12,000 seeded attempts. The observed range was 23% to 89%. The evaluation results show an uneven curve.
+
+| Levels | Mean evaluation win rate |
+| --- | ---: |
+| 1–10 | 74.3% |
+| 11–20 | 62.5% |
+| 21–30 | 72.5% |
+| 31–40 | 69.1% |
+| 41–50 | 65.8% |
+| 51–60 | 76.2% |
+
+Twelve adjacent pairs differ by at least 30 percentage points. Review levels 18–20 first. Evaluation wins drop from 86% to 23% and rebound to 88%. The last ten levels have the highest mean win rate. Playtesting can determine whether these swings are desirable.
 
 ## Metrics
 
