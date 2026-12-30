@@ -633,7 +633,7 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
     if (revealAt > 0) {
       revealTask = gsap.delayedCall(revealAt, reveal)
-    }
+    } else reveal()
     const effect = this.playEffect(event)
     const handle = this.track({
       pause: () => { revealTask?.pause(); pop?.pause(); effect?.pause() },

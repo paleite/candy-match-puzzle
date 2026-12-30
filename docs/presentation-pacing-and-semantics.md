@@ -73,7 +73,7 @@ flowchart LR
 | Hint pulse | `CellLayerArt` underlay | 5 s idle with legal move | Activity / no move | Cell | Under sprites; disabled by reduced motion |
 | Swap participation bubble | Swap operation sprite | Swap tween start | Accepted swap end or rejected return end | Occupant sprite | Only marking that uses the bubble |
 | Movement | `move` operation | Destination clear release and occupant prior op | Destination reached or canceled | Occupant identity | No bubble |
-| Spawn/upgrade pop | `spawn`/`creation` operation | New/upgraded sprite start; created sprite hidden until reveal | Plan duration | Occupant sprite | Creation reveal follows effect completion |
+| Spawn/upgrade pop | `spawn`/`creation` operation | New/upgraded sprite start; created sprite hidden until reveal | Plan duration | Occupant sprite | Falling fish appear immediately and pop during transport. Other creations reveal after the effect. |
 | Color Bomb target marker | `CellLayerArt` target ring + tinted preview | Selected Color Bomb | Selection changes | Cell | Underlay; distinct from bubble |
 | Hammer target marker | Hammer `activate` effect | Hammer activation accepted | Anticipation ends | Target cell/occupant | Effect layer |
 | Conversion appearance | `conversion`/appearance state update | Recorded conversion milestone | Sprite holds converted art until clear | Occupant ID | Prior appearance remains until the update executes |
@@ -130,7 +130,7 @@ Reference evidence remains the Flash decompilation (`Ticks.as`, `Board.as`, `Ite
 | Wrapped + Wrapped FX | Explosion 24 fps × 13 frames (16.25 ticks); shockwave 100 fps × 95 frames (28.5 ticks) | Reuses wrapped first/second timings; no dedicated combo payload | Calibrated/unsupported combo presentation |
 | Swap / failed swap | Accepted move 8 ticks (0.2667 s); failed swap reverses after another 8 (16 ticks total) | 0.14 s; nudge 0.08 s + return 0.18 s | Calibrated abstracted feedback (PACE-04) |
 | Falling | Acceleration 0.0185/tick², max velocity 0.4/tick; spawn offsets −0.51 / −1.01 cells | Uniform 0.12 s move tween | Calibrated; logical gravity unchanged |
-| Creation views | Striped tween 3 ticks, doubled alpha 6, temp striped delay 20; wrapped 3+3; bomb fade 10 | Creation 0.32 s / bomb 0.42 s plus 0.10/0.12 pop | Calibrated visual creation |
+| Creation views | Striped tween 3 ticks, doubled alpha 6, temp striped delay 20; wrapped 3+3; bomb fade 10 | Creation 0.32 s / bomb 0.42 s plus 0.10/0.12 pop (overlapping for falling fish) | Calibrated visual creation |
 | Fish | Normal travel clamp(distance × 0.005, 1.4, 1.6) + random × 0.1 s; mixed trigger delay `(removalTicks − 1) / 30` for line/wrap/bomb 30/20/30 ticks | Travel 0.50 s, hit 0.45 s, miss 0.05 s | Calibrated modern clip cadence |
 | Shuffle | Collect 15 + 0..9 ticks, shake 20, deal 44 + 12..21, fade 50, done 80 (~2.67 s) | Activate 0.22 s, moves 0.42 s, complete 0.24 s (~0.88 s) | Calibrated manual-booster cadence |
 | Hint | Check every 150 ticks (5 s); visible animation 41 ticks (~1.37 s) | Idle 5 s; pulse endpoint is activity-driven | Idle **exact**; visible pulse calibrated |

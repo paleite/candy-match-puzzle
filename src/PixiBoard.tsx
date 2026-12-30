@@ -38,8 +38,12 @@ export function PixiBoard(props: Props) {
   const updateRef = useRef<(() => void) | null>(null)
   useEffect(() => {
     latestRef.current = props
-    updateRef.current?.()
   }, [props])
+
+  // HUD updates change callbacks but do not invalidate the Pixi scene.
+  useEffect(() => {
+    updateRef.current?.()
+  }, [props.game, props.plan, props.attempt, props.turn, props.selected, props.interactive, props.hint])
 
   useEffect(() => {
     const element = hostRef.current
@@ -246,9 +250,10 @@ export function PixiBoard(props: Props) {
         })
 
         updateRef.current = () => {
-          mounted.refresh()
-          scheduleHint()
           const current = latestRef.current
+          // Playback owns the scene from setState through applyState.
+          if (!current.plan) mounted.refresh()
+          scheduleHint()
           if (!current.plan || !player) return
           const key = `${current.attempt}:${current.turn}`
           if (key === playedKey) return

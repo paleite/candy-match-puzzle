@@ -83,7 +83,7 @@ export function GameHud({ level, game, objectives, result }: GameHudProps) {
       {movesGain > 0 && <span key={`moves-gain-${game.moves}`} className="moves-gain" aria-hidden="true">+{movesGain}</span>}
     </div>
     <div className="hud-objectives" aria-label="Objectives">
-      {items.map(item => <div key={`${item.key}-${item.remaining}`} className={`hud-objective${item.remaining === 0 ? ' is-done' : ''}`} role="group" aria-label={`${item.label}: ${item.remaining} remaining`}>
+      {items.map(item => <div key={item.key} className={`hud-objective${item.remaining === 0 ? ' is-done' : ''}`} role="group" aria-label={`${item.label}: ${item.remaining} remaining`}>
         <span className="hud-objective-art">
           <SpriteIcon id={item.icon} />
           {item.remaining === 0 && <span className="hud-check" aria-hidden="true">✓</span>}
@@ -92,7 +92,7 @@ export function GameHud({ level, game, objectives, result }: GameHudProps) {
         <span className="sr-only">{item.label}</span>
       </div>)}
     </div>
-    <div key={`score-${game.score}`} className="hud-score" role="group" aria-label={`Score: ${game.score}`}>
+    <div className="hud-score" role="group" aria-label={`Score: ${game.score}`}>
       <span className="hud-label">Score</span>
       <strong className="hud-score-value hud-value">{game.score}</strong>
       {scoreDelta > 0 && <span key={`score-delta-${game.score}`} className="score-delta" aria-hidden="true">+{scoreDelta}</span>}
