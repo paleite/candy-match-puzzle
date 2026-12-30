@@ -104,10 +104,10 @@ function makeLevel(index: number, spec: CampaignSpec): Level {
 export const levels: readonly Level[] = [
   // Order, 4 colors, clean opening board.
   makeLevel(1, {
-    moves: 28,
+    moves: 10,
     colors: 4,
     targetColor: 'red',
-    targetCount: 40,
+    targetCount: 45,
     shape: [
       '.######.',
       '########',
@@ -119,9 +119,9 @@ export const levels: readonly Level[] = [
       '.######.',
     ],
   }),
-  // Order, 4 colors, single-layer frosting matching the reference blocker count.
+  // Order, 4 colors, layered frosting with a tight move limit.
   makeLevel(2, {
-    moves: 25,
+    moves: 18,
     colors: 4,
     targetColor: 'blue',
     targetCount: 0,
@@ -138,9 +138,9 @@ export const levels: readonly Level[] = [
     frosting: [
       '00000000',
       '00100100',
-      '01111110',
-      '01111110',
-      '00111100',
+      '01222210',
+      '01222210',
+      '00222200',
       '01100110',
       '00100100',
       '00010000',
@@ -210,7 +210,7 @@ export const levels: readonly Level[] = [
       '00000000',
     ],
   }),
-  // Light-up/jelly, 4 colors, short 15-move intro on a contiguous rounded board with centered jelly.
+  // Light-up/jelly, 4 colors, short intro on a contiguous rounded board with dense jelly.
   makeLevel(5, {
     moves: 15,
     colors: 4,
@@ -227,18 +227,18 @@ export const levels: readonly Level[] = [
     ],
     jelly: [
       '00000000',
-      '00000000',
       '00111100',
-      '01111110',
-      '01111110',
+      '01222210',
+      '12222221',
+      '12222221',
+      '01222210',
       '00111100',
-      '00000000',
       '00000000',
     ],
   }),
   // Light-up/jelly, 5 colors, double-jelly center.
   makeLevel(6, {
-    moves: 25,
+    moves: 21,
     colors: 5,
     targetColor: 'green',
     shape: [
@@ -264,7 +264,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, jelly plus edge frosting.
   makeLevel(7, {
-    moves: 25,
+    moves: 17,
     colors: 5,
     targetColor: 'purple',
     shape: [
@@ -300,7 +300,7 @@ export const levels: readonly Level[] = [
   }),
   // Order, 5 colors, tough top-layer frosting.
   makeLevel(8, {
-    moves: 30,
+    moves: 26,
     colors: 5,
     targetColor: 'purple',
     targetCount: 32,
@@ -327,7 +327,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 4 colors, jelly with side frosting.
   makeLevel(9, {
-    moves: 25,
+    moves: 11,
     colors: 4,
     targetColor: 'blue',
     shape: [
@@ -390,7 +390,7 @@ export const levels: readonly Level[] = [
   }),
   // Order, 4 colors, compact board with double frosting.
   makeLevel(11, {
-    moves: 27,
+    moves: 13,
     colors: 4,
     targetColor: 'green',
     targetCount: 30,
@@ -587,7 +587,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, large double-jelly board.
   makeLevel(18, {
-    moves: 30,
+    moves: 25,
     colors: 5,
     targetColor: 'red',
     shape: [
@@ -676,12 +676,12 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Levels 21-40 continue the original 8x8 campaign with a second arc:
-  // 7 Order, 6 Light up and 7 Jelly Order levels; 17 five-color and 3
-  // four-color boards; 26-32 moves plus shaped boards, turtles and layered
+  // 7 Order, 6 Light up and 7 Jelly Order levels; 18 five-color and 2
+  // four-color boards; 19-32 moves plus shaped boards, turtles and layered
   // frosting. Layouts and layer placements are original designs.
   // Order, 5 colors, rounded board with paired frosting bands.
   makeLevel(21, {
-    moves: 26,
+    moves: 19,
     colors: 5,
     targetColor: 'purple',
     targetCount: 32,
@@ -708,7 +708,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, stepped board with double-layer jelly heart.
   makeLevel(22, {
-    moves: 26,
+    moves: 22,
     colors: 5,
     targetColor: 'blue',
     shape: [
@@ -771,7 +771,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 5 colors, rounded double-jelly ring with light blockers.
   makeLevel(24, {
-    moves: 27,
+    moves: 22,
     colors: 5,
     targetColor: 'yellow',
     targetCount: 24,
@@ -916,10 +916,10 @@ export const levels: readonly Level[] = [
       '00000000',
     ],
   }),
-  // Order, 4 colors, winged board with layered frosting and four turtles.
+  // Order, 5 colors, winged board with layered frosting and four turtles.
   makeLevel(28, {
-    moves: 27,
-    colors: 4,
+    moves: 22,
+    colors: 5,
     targetColor: 'yellow',
     targetCount: 36,
     shape: [
@@ -981,7 +981,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 5 colors, diamond board with light turtle corner posts.
   makeLevel(30, {
-    moves: 30,
+    moves: 27,
     colors: 5,
     targetColor: 'purple',
     targetCount: 30,
@@ -1201,7 +1201,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 5 colors, rounded board with turtle islands.
   makeLevel(36, {
-    moves: 31,
+    moves: 28,
     colors: 5,
     targetColor: 'purple',
     targetCount: 34,
@@ -1285,7 +1285,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, T-shaped board with a double-jelly spine.
   makeLevel(38, {
-    moves: 30,
+    moves: 27,
     colors: 5,
     targetColor: 'yellow',
     shape: [
@@ -1311,7 +1311,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 4 colors, lane board with dense double-jelly rows.
   makeLevel(39, {
-    moves: 29,
+    moves: 24,
     colors: 4,
     targetColor: 'green',
     targetCount: 36,
