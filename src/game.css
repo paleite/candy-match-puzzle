@@ -192,8 +192,19 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
 .result-score-value { font-family: var(--font-display); font-size: clamp(2rem, 6vh, 3.25rem); letter-spacing: 0; line-height: 1; font-variant-numeric: tabular-nums; color: #632b73; text-shadow: 0 2px white, 0 4px #e6bdec; }
 .result-thresholds { font-size: .85rem; color: #74447d; }
 .victory-won .victory-actions { margin-top: min(1.6vh, 14px); gap: 12px; }
-.victory-won .result-secondary { width: 100%; gap: 12px; }
-.victory-won .result-secondary button { flex: 1 0 auto; min-height: 40px; }
+.victory-won .result-secondary { display: grid; grid-template-columns: repeat(2, 1fr); width: 100%; gap: 12px; }
+.victory-won .result-secondary button { min-height: 40px; }
+.victory-won button:focus-visible { outline: none; }
+/* Include the raised button’s 3px bottom edge in the keyboard focus outline. */
+.victory-dialog:not([data-initial-focus]) button:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: -2px -2px -5px;
+  border-radius: inherit;
+  outline: 3px solid #a450d7;
+  outline-offset: 3px;
+  pointer-events: none;
+}
 .victory-won .victory-actions > .next-level { width: 100%; min-height: 46px; font-size: 1.2rem; border-radius: 18px; }
 @media (max-height: 480px) and (min-width: 560px) {
   .victory.victory-won { display: grid; width: min(680px, 100% - 28px); grid-template-columns: 1fr 1fr; padding: 18px; }

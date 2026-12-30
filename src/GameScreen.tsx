@@ -162,7 +162,11 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const victoryDialogRef = useRef<HTMLDialogElement>(null)
   const resultRef = useRef<HTMLElement>(null)
   useEffect(() => {
-    victoryDialogRef.current?.showModal()
+    const dialog = victoryDialogRef.current
+    if (dialog) {
+      dialog.dataset.initialFocus = 'true'
+      dialog.showModal()
+    }
     if (terminalPresented) resultRef.current?.querySelector<HTMLButtonElement>('.next-level')?.focus({ preventScroll: true })
   }, [terminalPresented, game.status, generation])
   const lastReceiptRef = useRef(0)
@@ -418,7 +422,14 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
             <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
           </div>
         </section>}
-        {terminalPresented && game.status === 'won' && <dialog ref={victoryDialogRef} className="victory-dialog" aria-label="Level complete" onCancel={event => event.preventDefault()}>
+        {terminalPresented && game.status === 'won' && <dialog
+          ref={victoryDialogRef}
+          className="victory-dialog"
+          aria-label="Level complete"
+          onBlur={event => { delete event.currentTarget.dataset.initialFocus }}
+          onKeyDown={event => { delete event.currentTarget.dataset.initialFocus }}
+          onCancel={event => event.preventDefault()}
+        >
           <section ref={resultRef} className="victory victory-won" role="status" aria-label="Level complete">
             <header>
               <p className="victory-level">{level.title}</p>
