@@ -337,8 +337,7 @@ class PlanBuilder {
       // Chained bombs have no conversion schedule. Their beams start on activation.
       const op = this.bombOps.get(causeKey(cause))
       if (op?.kind !== 'effect' || op.event.kind !== 'special' || !op.event.cause) return null
-      const offset = this.timing.bombAnticipationSeconds + this.timing.bombBeamSeconds
-      return { deps: [{ op, milestone: 'start', offset }], minStart: op.start + offset }
+      return { deps: [{ op, milestone: 'impact', offset: 0 }], minStart: op.start + milestoneValue(op, 'impact') }
     }
     const order = schedule.order.get(target)
     const offset = order === undefined
@@ -658,12 +657,16 @@ class PlanBuilder {
     const involvedIds: number[] = []
     if (event.occupantId !== undefined) involvedIds.push(event.occupantId)
     if ('sourceOccupantId' in event && event.sourceOccupantId !== undefined) involvedIds.push(event.sourceOccupantId)
+    if ('targets' in event && event.targets) {
+      for (const target of event.targets) involvedIds.push(target.occupantId)
+    }
     this.cellAndOccupantReadyDeps(targetCells, involvedIds, deps)
     this.creationDeps(event.occupantId, deps)
     const fishDelays: Record<number, number> = {}
     let duration = visualDuration(event, this.timing)
     let milestones: Record<string, number> = {}
     if (event.special === 'bomb') {
+      milestones = { impact: this.timing.bombAnticipationSeconds + this.timing.bombBeamSeconds }
       const schedule = this.bombSchedules.get(specialKey('bomb', event.occupantId, event.anchor))
       if (schedule) {
         const offset = this.baseTime + schedule.bombStartOffset

@@ -6,10 +6,10 @@ import type { MatchWave } from './match-wave'
 import { hudPresentation, type LayerPresentationEvent, type PresentationPayload, type RemovePresentationEvent } from './presentation'
 import { nextRandom } from './random'
 import { awardScore, finalizeAttempt, scoreDamage, scorePoints } from './scoring'
-import { bombTargetColor, fishCandidates, specialCells } from './special-effects'
+import { type BombTarget, bombTargetColor, bombTargets, fishCandidates, specialCells } from './special-effects'
 import type { Special } from './specials'
 
-export type { CellLayerSnapshot }
+export type { BombTarget, CellLayerSnapshot }
 export type PresentationCause = Readonly<{ special: Special; anchor: number; occupantId?: number }>
 export type CreationPresentationEvent = Readonly<{ kind: 'creation'; anchor: number; occupantId: number; color: Color; special: Special }>
 export type DamagePresentationEvent =
@@ -18,9 +18,9 @@ export type DamagePresentationEvent =
   | Readonly<{ kind: 'combo'; combo: 'wrapped-stripe'; anchor: number; occupantId?: number; color: Color; stripeColor: Color; stripe: 'horizontal' | 'vertical'; rows: readonly number[]; columns: readonly number[] }>
   | CreationPresentationEvent
   | Readonly<{ kind: 'special'; special: 'wrapped'; anchor: number; occupantId: number; sourceOccupantId?: number; color?: Color; phase: 'first' | 'second'; targetCells: readonly number[]; cause?: PresentationCause }>
-  | Readonly<{ kind: 'special'; special: Exclude<Special, 'wrapped'>; anchor: number; occupantId?: number; target?: number; color?: Color; targetColor?: Color; targetCells?: readonly number[]; impact?: 'horizontal' | 'vertical' | 'wrapped'; cause?: PresentationCause }>
+  | Readonly<{ kind: 'special'; special: Exclude<Special, 'wrapped'>; anchor: number; occupantId?: number; target?: number; color?: Color; targetColor?: Color; targetCells?: readonly number[]; targets?: readonly BombTarget[]; impact?: 'horizontal' | 'vertical' | 'wrapped'; cause?: PresentationCause }>
 export type Effect =
-  | (DamageEffect & { suppressActivation?: ReadonlySet<number>; source?: PresentationCause })
+  | (DamageEffect & { suppressActivation?: ReadonlySet<number>; source?: PresentationCause; targets?: readonly BombTarget[] })
   | { fish: true; special?: Special; color?: Color; excluded: ReadonlySet<number>; reservations?: Set<number>; source?: PresentationCause; occupantId?: number; origin?: number }
 
 export function executeEffects(initial: Game, initialEffects: readonly Effect[], initialWave: MatchWave) {
@@ -78,42 +78,61 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
       })
       effect = targetCells ? { cells: targetCells } : { cells: [target] }
       impactSource = { special: 'fish', anchor: target, ...(queued.occupantId !== undefined ? { occupantId: queued.occupantId } : {}) }
-    } else effect = queued
+    } else {
+      const liveCells = queued.targets
+        ? queued.targets.filter(target => game.board[target.cell]?.id === target.occupantId).map(target => target.cell)
+        : queued.cells
+      effect = { ...queued, cells: liveCells }
+    }
     const effectSource = impactSource ?? parentSource
+    // Snapshot specials caught in this effect before its damage lands. Specials
+    // inside a blast still activate even though the blast removes them, but
+    // their targets must be selected from the board after this damage.
+    const activations: { index: number; occupantId: number; color: Color; special: Special }[] = []
     for (const index of new Set(effect.cells)) {
       const occupant = game.board[index]
       if (!canActivateDestructionEffect(occupant) || game.overlay[index] || activated.has(occupant.id) || effect.suppressActivation?.has(occupant.id)) continue
       const special: Special = occupant.special
       activated.add(occupant.id)
       game = awardScore(game, scorePoints.specialActivation[special])
-      if (special === 'fish') {
-        const convertedByBomb = effectSource?.special === 'bomb'
-        pending.push({
-          fish: true,
-          excluded: new Set(effect.cells),
-          source: effectSource ?? { special, anchor: index, occupantId: occupant.id },
-          occupantId: occupant.id,
-          origin: index,
-          color: occupant.color,
-          ...(convertedByBomb ? { reservations: reservationSet(effectSource.anchor) } : {}),
-        })
-      } else if (special === 'wrapped') {
-        const cells = specialCells(game, index, special)
-        temporaryWrapped.push({ index, color: occupant.color, radius: 1, sourceId: occupant.id })
-        presentation.push({ kind: 'special', special: 'wrapped', anchor: index, occupantId: occupant.id, phase: 'first', targetCells: cells.filter(cell => cell !== index), ...(effectSource ? { cause: effectSource } : {}) })
-        pending.push({ cells: cells.filter(cell => cell !== index), source: { special, anchor: index, occupantId: occupant.id } })
-      } else {
-        const targetColor = special === 'bomb' ? bombTargetColor(game) : undefined
-        const cells = specialCells(game, index, special, targetColor)
-        presentation.push({ kind: 'special', special, anchor: index, occupantId: occupant.id, targetCells: cells, ...(targetColor ? { targetColor } : {}), ...(effectSource ? { cause: effectSource } : {}) })
-        pending.push({ cells: cells.filter(cell => cell !== index), source: { special, anchor: index, occupantId: occupant.id } })
-      }
+      activations.push({ index, occupantId: occupant.id, color: occupant.color, special })
     }
     const damageEffect: DamageEffect = effect.adjacent?.length ? { cells: effect.cells, adjacent: effect.adjacent } : { cells: effect.cells }
     const beforeDamage = game
     const result = applyDamage(beforeDamage, [damageEffect])
     const scored = scoreDamage(beforeDamage, result.game, result.removedIds)
     game = scored
+    for (const activation of activations) {
+      const { index, occupantId, color, special } = activation
+      const source: PresentationCause = { special, anchor: index, occupantId }
+      if (special === 'fish') {
+        const convertedByBomb = effectSource?.special === 'bomb'
+        pending.push({
+          fish: true,
+          excluded: new Set(effect.cells),
+          source: effectSource ?? source,
+          occupantId,
+          origin: index,
+          color,
+          ...(convertedByBomb ? { reservations: reservationSet(effectSource.anchor) } : {}),
+        })
+      } else if (special === 'wrapped') {
+        const cells = specialCells(game, index, special)
+        temporaryWrapped.push({ index, color, radius: 1, sourceId: occupantId })
+        presentation.push({ kind: 'special', special: 'wrapped', anchor: index, occupantId, phase: 'first', targetCells: cells.filter(cell => cell !== index), ...(effectSource ? { cause: effectSource } : {}) })
+        pending.push({ cells: cells.filter(cell => cell !== index), source })
+      } else if (special === 'bomb') {
+        const targetColor = bombTargetColor(game)
+        const targets = bombTargets(game, targetColor)
+        const targetCells = specialCells(game, index, special, targetColor)
+        presentation.push({ kind: 'special', special, anchor: index, occupantId, targetCells, targets, targetColor, ...(effectSource ? { cause: effectSource } : {}) })
+        pending.push({ cells: targets.map(target => target.cell), targets, source })
+      } else {
+        const cells = specialCells(game, index, special)
+        presentation.push({ kind: 'special', special, anchor: index, occupantId, targetCells: cells, ...(effectSource ? { cause: effectSource } : {}) })
+        pending.push({ cells: cells.filter(cell => cell !== index), source })
+      }
+    }
     presentation.push({
       kind: 'damage',
       ...(wave.origin === 'match' && cursor === 0 ? { match: true as const } : {}),

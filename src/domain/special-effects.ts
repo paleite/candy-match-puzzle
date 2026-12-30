@@ -5,12 +5,18 @@ import type { Special } from './specials'
 
 const COLOR_ORDER: readonly Color[] = ['red', 'blue', 'green', 'yellow', 'purple', 'orange']
 
+export type BombTarget = Readonly<{ cell: number; occupantId: number }>
+
+function isBombTargetable(occupant: Game['board'][number], color: Game['level']['targetColor'] | undefined): occupant is NonNullable<Game['board'][number]> {
+  return !!occupant && !isTemporaryWrapped(occupant) && !occupant.licorice && occupant.special !== 'bomb' && color !== undefined && occupant.color === color
+}
+
 /** Deterministic Color Bomb target when no partner color is supplied: most common eligible color. */
 export function bombTargetColor(game: Game): Color {
   let best: Color = COLOR_ORDER[0]!
   let bestCount = -1
   for (const color of COLOR_ORDER) {
-    const count = game.board.filter(occupant => occupant && !isTemporaryWrapped(occupant) && !occupant.licorice && occupant.special !== 'bomb' && occupant.color === color).length
+    const count = game.board.filter(occupant => isBombTargetable(occupant, color)).length
     if (count > bestCount) {
       best = color
       bestCount = count
@@ -19,12 +25,19 @@ export function bombTargetColor(game: Game): Color {
   return best
 }
 
+/** Surviving eligible Color Bomb targets, paired with their occupant identities. */
+export function bombTargets(game: Game, color: Game['level']['targetColor'] | undefined): readonly BombTarget[] {
+  return game.board.flatMap((occupant, index) => isBombTargetable(occupant, color) && game.level.topology.playable[index]
+    ? [{ cell: index, occupantId: occupant.id }]
+    : [])
+}
+
 export function specialCells(game: Game, anchor: number, special: Exclude<Special, 'fish'>, color?: Game['level']['targetColor']): number[] {
   const size = 8
   const cells = special === 'horizontal' || special === 'vertical'
     ? stripeCells(game.board, size, anchor, special)
     : special === 'wrapped' ? areaCells(size, anchor, 1)
-    : game.board.flatMap((occupant, index) => occupant && !isTemporaryWrapped(occupant) && !occupant.licorice && occupant.special !== 'bomb' && occupant.color === color ? [index] : [])
+    : bombTargets(game, color).map(target => target.cell)
   return [...new Set([anchor, ...cells])].filter(index => game.level.topology.playable[index])
 }
 
