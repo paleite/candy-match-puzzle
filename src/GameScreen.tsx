@@ -30,7 +30,7 @@ import { PRESENTATION_TIMING, type PresentationTiming } from './presentation/tim
 import { ConfirmDialog } from './ui/ConfirmDialog'
 import { GameHud } from './ui/GameHud'
 import { JellyButton } from './ui/JellyButton'
-import { StarRating } from './ui/StarRating'
+import { VictoryAward } from './ui/VictoryAward'
 
 const boosterLabels: Record<BoosterId, string> = { hammer: 'Hammer', shuffle: 'Shuffle', extraMoves: '+3 Moves' }
 const boosterIcons: Record<Exclude<BoosterId, 'shuffle'>, ImageId> = { hammer: 'booster-hammer', extraMoves: 'booster-extra-moves' }
@@ -420,8 +420,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
           <SpriteIcon id="ui-victory" className="victory-art" />
           <h2>Level complete!</h2>
           <p className="victory-subtitle">All objectives completed</p>
-          <div className="victory-stars" role="img" aria-label={`Stars: ${result.stars} of 3`}><StarRating stars={result.stars} /></div>
-          <p className="result-score">Score: {result.score}</p>
+          <VictoryAward key={`${generation}:${result.score}:${result.stars}`} score={result.score} stars={result.stars} thresholds={level.starThresholds} />
           <p className="result-thresholds">2 stars: {level.starThresholds[0]} score, 3 stars: {level.starThresholds[1]} score</p>
           <strong className="result-moves">{result.movesRemaining} moves remaining</strong>
           <div className="victory-actions">

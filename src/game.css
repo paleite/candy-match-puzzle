@@ -139,21 +139,36 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
 .victory { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(4px, 1vh, 8px); padding: clamp(8px, 2vh, 16px); overflow: auto; overscroll-behavior: contain; border-radius: clamp(11px, 2.2vh, 18px); border: 3px solid #e0b2ed; background: #fff7fce8; background-size: cover; background-position: center; background-repeat: no-repeat; box-shadow: inset 0 0 0 3px #ffffff9c, 0 10px 20px #48234438; backdrop-filter: blur(3px); isolation: isolate; animation: overlay-in 0.38s cubic-bezier(0.2, 1.25, 0.4, 1) both; }
 .victory::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: radial-gradient(circle at 50% 18%, #ffffffb0, transparent 58%); pointer-events: none; }
 .victory.defeat { background: linear-gradient(180deg, #fff7fbee, #ffe9f1ee); border-color: #e3a6b8; animation: overlay-in-defeat 0.42s cubic-bezier(0.2, 1.1, 0.4, 1) both; }
+.victory.victory-won { position: fixed; inset: 0; margin: auto; width: min(calc(100% - 16px), 520px); height: min(calc(100% - 16px), 680px); max-height: calc(100dvh - 16px); z-index: 4; gap: clamp(8px, 1.6vh, 14px); padding: clamp(14px, 3.2vh, 26px); border-width: 4px; border-radius: clamp(16px, 3vh, 26px); overflow: auto; }
 .victory-art { width: clamp(64px, 15vh, 112px); height: clamp(64px, 15vh, 112px); flex: none; filter: drop-shadow(0 6px 10px #48234433); animation: result-art-pop 0.5s var(--jelly-ease) both; }
 .victory.defeat .victory-art { animation: result-art-defeat 0.5s ease both; }
-.victory-stars { display: flex; align-items: center; justify-content: center; flex: none; }
-.victory-stars .star-rating .sprite { width: clamp(22px, 4.4vh, 34px); height: clamp(22px, 4.4vh, 34px); animation: star-pop 0.36s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
-.victory-stars .star-rating .sprite:nth-child(2) { animation-delay: 0.08s; }
-.victory-stars .star-rating .sprite:nth-child(3) { animation-delay: 0.16s; }
+.victory.victory-won .victory-art { width: clamp(72px, 16vh, 128px); height: clamp(72px, 16vh, 128px); }
 .victory h2 { font-family: var(--font-display); font-size: clamp(1.1rem, 3.4vh, 2rem); margin: 0; color: #5a2a66; text-shadow: 0 2px 0 #ffffff, 0 3px 0 #e9c4f2; }
+.victory.victory-won h2 { font-size: clamp(1.45rem, 4.4vh, 2.4rem); }
 .victory p { margin: 0; }
 .victory-subtitle { font-weight: 600; color: #7d4a86; font-size: clamp(0.7rem, 1.7vh, 0.9rem); }
-.result-score { font-weight: 700; font-size: clamp(0.76rem, 1.9vh, 0.94rem); }
+.victory.victory-won .victory-subtitle { font-size: clamp(0.76rem, 1.9vh, 1rem); }
+.victory-stars { display: flex; align-items: center; justify-content: center; gap: clamp(3px, 1.2vw, 10px); min-height: clamp(54px, 11vh, 82px); flex: none; }
+.victory-star { position: relative; display: inline-grid; place-items: center; flex: none; }
+.victory-star .sprite { position: relative; z-index: 1; display: block; width: var(--star-size); height: var(--star-size); filter: saturate(0.72) drop-shadow(0 3px 5px #48234422); }
+.victory-star-1 { --star-size: clamp(36px, 7.4vh, 52px); }
+.victory-star-2 { --star-size: clamp(46px, 9.4vh, 66px); }
+.victory-star-3 { --star-size: clamp(56px, 11.4vh, 82px); }
+.victory-star::after { content: ''; position: absolute; inset: -35%; border-radius: 50%; background: radial-gradient(circle, #fff3a8dd 0%, #ffd34a80 34%, #ffd34a00 70%); opacity: 0; pointer-events: none; }
+.victory-star.is-lit .sprite { filter: drop-shadow(0 0 10px #ffe27aaa) drop-shadow(0 0 3px #fff4bd) drop-shadow(0 4px 6px #7d4a8677); animation: victory-star-bump 0.62s cubic-bezier(0.2, 1.5, 0.35, 1) both; }
+.victory-star.is-lit::after { animation: victory-star-glow 0.8s ease-out both; }
+.result-score { display: flex; align-items: baseline; justify-content: center; gap: 5px; font-weight: 700; font-size: clamp(0.76rem, 1.9vh, 0.94rem); color: #4e2859; }
+.victory.victory-won .result-score { font-size: clamp(1.05rem, 2.8vh, 1.45rem); }
+.result-score-value { display: inline-block; text-align: left; font-family: var(--font-display); font-size: 1.25em; line-height: 1; font-variant-numeric: tabular-nums; color: #6b2a75; text-shadow: 0 2px 0 #ffffff, 0 3px 0 #e9c4f2; }
 .result-thresholds { font-size: clamp(0.62rem, 1.5vh, 0.78rem); color: #7d4a86; }
+.victory.victory-won .result-thresholds { font-size: clamp(0.68rem, 1.7vh, 0.86rem); }
 .result-moves { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; background: #ffffffb0; border: 1px solid #ead4ee; color: #5a2a66; font-size: clamp(0.68rem, 1.7vh, 0.84rem); }
+.victory.victory-won .result-moves { padding: 3px 11px; font-size: clamp(0.74rem, 1.9vh, 0.92rem); }
 .victory-actions { display: flex; flex-direction: column; align-items: center; gap: clamp(4px, 1vh, 8px); width: 100%; flex: none; }
+.victory.victory-won .victory-actions { gap: clamp(6px, 1.3vh, 10px); }
 .result-secondary { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(5px, 1.4vw, 8px); }
 .victory button { padding: clamp(6px, 1.4vh, 10px) clamp(12px, 2.6vw, 18px); border-radius: 13px; border: 2px solid #cfa0df; background: linear-gradient(#ffffff, #f8ebff); color: var(--ink); font: inherit; font-weight: 700; font-size: clamp(0.74rem, 1.8vh, 0.9rem); cursor: pointer; box-shadow: inset 0 2px 0 #ffffff, 0 3px 0 #b98ac9, 0 6px 12px #48234424; }
+.victory.victory-won button { padding: clamp(7px, 1.6vh, 12px) clamp(14px, 3vw, 22px); font-size: clamp(0.8rem, 2vh, 1rem); }
 .victory button:hover { background: linear-gradient(#ffffff, #fff3ff); transform: translateY(-1px); box-shadow: inset 0 2px 0 #ffffff, 0 4px 0 #b98ac9, 0 8px 14px #4823442e; }
 .victory .next-level { background: linear-gradient(#8f4c9d, var(--plum)); color: white; font-weight: 700; border-color: #6b3575; box-shadow: inset 0 2px 0 #ffffff40, 0 3px 0 #53285c, 0 8px 14px #48234440; }
 .victory .next-level:hover { background: linear-gradient(#9b55aa, #85428f); }
@@ -180,12 +195,14 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
 @keyframes result-art-pop { 0% { opacity: 0; transform: scale(0.6) translateY(12px); } 70% { opacity: 1; transform: scale(1.08) translateY(-2px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
 @keyframes result-art-defeat { 0% { opacity: 0; transform: translateY(10px) scale(0.9); } 60% { opacity: 1; transform: translateY(-2px) scale(1.02); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes star-pop { 0% { opacity: 0; transform: scale(0.25) rotate(-18deg); } 70% { opacity: 1; transform: scale(1.22) rotate(6deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes victory-star-bump { 0% { transform: scale(0.52) rotate(-10deg); } 38% { transform: scale(1.34) rotate(4deg); } 62% { transform: scale(0.93) rotate(-2deg); } 80% { transform: scale(1.08) rotate(1deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes victory-star-glow { 0% { opacity: 0; transform: scale(0.5); } 35% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0.45; transform: scale(1); } }
 @keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes confirm-in { from { opacity: 0; transform: translateY(10px) scale(0.94); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
 @media (prefers-reduced-motion: reduce) {
   .ambient-backdrop::before, .ambient-backdrop::after { animation: none; }
-  .game, .victory, .hud-value, .hud-moves.is-low, .hud-objective-count, .score-delta, .moves-gain, .confirm-card, .confirm-dialog::backdrop, .victory-art, .victory-stars .star-rating .sprite, .jelly-button, .hud-check { animation: none !important; }
+  .game, .victory, .hud-value, .hud-moves.is-low, .hud-objective-count, .score-delta, .moves-gain, .confirm-card, .confirm-dialog::backdrop, .victory-art, .victory-star .sprite, .victory-star::after, .jelly-button, .hud-check { animation: none !important; }
   .jelly-button, .icon-button, .booster-button, .victory button, .map-node, .confirm-actions .jelly-button { transition: none !important; }
   .jelly-button:hover, .jelly-button:active, .icon-button:hover:not(:disabled), .icon-button:active:not(:disabled), .booster-button:hover:not(:disabled), .booster-button:active:not(:disabled), .victory button:hover, .map-node:hover:not(:disabled) { transform: none !important; }
 }
@@ -205,7 +222,6 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
   .victory { gap: 4px; padding: 8px; }
   .victory-art { width: clamp(44px, 8vh, 68px); height: clamp(44px, 8vh, 68px); }
   .victory h2 { font-size: clamp(1rem, 2.8vh, 1.5rem); }
-  .victory-stars .star-rating .sprite { width: clamp(18px, 3.2vh, 28px); height: clamp(18px, 3.2vh, 28px); }
   .victory-actions { gap: 4px; }
   .victory button { padding: clamp(5px, 1.1vh, 8px) clamp(12px, 2.6vw, 18px); }
 }
