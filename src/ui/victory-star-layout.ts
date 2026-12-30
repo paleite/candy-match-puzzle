@@ -10,6 +10,6 @@ export function victoryStarStyle(slot: (typeof VICTORY_STAR_LAYOUT)[number]) {
     left: `${slot.x / 360 * 100}%`,
     top: `${slot.y / 205 * 100}%`,
     width: `${94 * slot.scale / 360 * 100}%`,
-    transform: `translate(-50%, -50%) rotate(${slot.rotation}deg)`,
+    transform: 'translate(-50%, -50%)',
   }
 }

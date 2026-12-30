@@ -1,9 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { SpriteIcon } from '../assets/SpriteIcon'
+import empty1 from '../assets/awards/empty-1.webp?inline'
+import empty2 from '../assets/awards/empty-2.webp?inline'
+import empty3 from '../assets/awards/empty-3.webp?inline'
+import filled1 from '../assets/awards/filled-1.webp?inline'
+import filled2 from '../assets/awards/filled-2.webp?inline'
+import filled3 from '../assets/awards/filled-3.webp?inline'
 import type { StarCount } from '../domain/scoring'
 import type { StarThresholds } from '../levels/schema'
 import { VICTORY_STAR_LAYOUT, victoryStarStyle } from './victory-star-layout'
+
+const awardImages = [
+  { empty: empty1, filled: filled1 },
+  { empty: empty2, filled: filled2 },
+  { empty: empty3, filled: filled3 },
+] as const
 
 const SCORE_COUNT_START_MS = 260
 const SCORE_COUNT_DURATION_MS = 1400
@@ -81,7 +92,7 @@ export function VictoryAward({ score, stars, thresholds }: {
           data-star={index + 1}
           style={victoryStarStyle(slot)}
         >
-          <SpriteIcon id={index < litStars ? 'ui-star-filled' : 'ui-star-empty'} />
+          <img className="sprite" alt="" src={index < litStars ? awardImages[index]!.filled : awardImages[index]!.empty} />
         </span>
       ))}
     </div>

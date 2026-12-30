@@ -17,7 +17,7 @@ describe('victory star composition', () => {
       expect(Number.parseFloat(style.left) * 3.6).toBeCloseTo(slot.x)
       expect(Number.parseFloat(style.top) * 2.05).toBeCloseTo(slot.y)
       expect(Number.parseFloat(style.width) * 3.6).toBeCloseTo(94 * slot.scale)
-      expect(style.transform).toBe(`translate(-50%, -50%) rotate(${slot.rotation}deg)`)
+      expect(style.transform).toBe('translate(-50%, -50%)')
     }
   })
 })
