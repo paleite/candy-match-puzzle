@@ -63,7 +63,7 @@ flowchart LR
 - `src/presentation/pixi-renderer.ts` implements `PixiSceneRenderer` and `mountPixiStage(container, host)`. It receives `setState`, `applyState`, `execute`, `cueSound` and exposes `inspect(): SceneSnapshot`.
 - The renderer remains a passive consumer: it only mutates internal occupant/layer/HUD state and actual Pixi containers/sprites/effects when an operation executes or a state milestone is applied. `applyState` cancels active handles and rebuilds the exact final scene once. `inspect()` reads real Pixi containers/sprites, not a shadow model.
 - `PixiBoard` is a passive React host. Pointer input emits occupant references only; `canSelect` checks rendered sprite state. Hints come from pure `findHint(game)` in `src/domain/hint.ts` and are passed as props from `GameScreen`. `PixiBoard` no longer imports `validateCommand`, `isTemporaryWrapped` or resolution code.
-- `GameScreen` constructs `buildPresentationPlan` with `useMemo` only when the machine provides a `recording`. Reduced motion (`prefers-reduced-motion: reduce`) zeroes every timing field, producing a zero-duration plan that still consumes the recording and final-applies the state once. Win progress is persisted from authoritative `game.status === 'won'` immediately, independent of presentation. The full win/loss overlay waits for `!presenting` and matching `PRESENTATION_COMPLETE`; while a terminal cascade is still playing, an immediate `Level complete!` / `Out of moves` status banner is shown.
+- `GameScreen` constructs `buildPresentationPlan` with `useMemo` only when the machine provides a `recording`. Reduced motion (`prefers-reduced-motion: reduce`) zeroes every timing field, producing a zero-duration plan that still consumes the recording and final-applies the state once. Win progress is persisted from authoritative `game.status === 'won'` immediately, independent of presentation, and attempt/inventory writes happen synchronously as a turn resolves so reloads cannot keep inventory and board out of sync. The DOM HUD and terminal status banner read the renderer's presented `RecordingState`; the full win/loss overlay waits for `!presenting` and matching `PRESENTATION_COMPLETE`.
 
 ## Visual semantics inventory
 
@@ -84,7 +84,7 @@ flowchart LR
 | Refill | Dispenser `spawn` + `move` operations | Refill events in plan | Movement completes | Occupant identity | Local gravity uses destination release/occupant dependencies |
 | Shuffle rearrangement | Shuffle `activate`/`move`/`complete` operations | Shuffle accepted | `reshuffleSeconds` | Occupant ID, explicit moves | Preserves identities |
 | Extra Moves feedback | Extra Moves `complete` effect | Extra Moves accepted | `extraMovesBaseSeconds + amount * extraMovesPerMoveSeconds` | Board center | Immediate feedback |
-| HUD score/moves/status | `hud` operation | After latest prior operation | Plan end | N/A | Renderer state applies late; see HUD note |
+| HUD score/moves/status | `hud` operation | After latest prior operation | Plan end | N/A | React HUD mirrors presented renderer state; see HUD note |
 
 Reduced motion uses zero timing rather than bypassing playback: all operations execute at time zero, handles are immediate, and the player still invokes completion once. Failed swap operations still reach their return end and the failure cue is scheduled at that milestone.
 
@@ -150,7 +150,7 @@ Reference evidence remains the Flash decompilation (`Ticks.as`, `Board.as`, `Ite
 
 ## HUD decision and limitations
 
-- `GameScreen` still renders the authoritative `game` HUD (score, moves, objectives) immediately when a turn resolves, while the board presentation plays over the planned interval. The planner still records `hud` operations and the player applies the final HUD to renderer state at plan end. Completion persistence is immediate from authoritative win state; the full victory/defeat overlay remains gated on presentation completion, and a status banner (`Level complete!` / `Out of moves`) is visible immediately while a terminal cascade finishes. Moving the DOM HUD to presentation-progress state would be a UX refinement; it is not required for correctness and is recorded here as a known decision.
+- `GameScreen` renders the HUD (score, moves, objectives, stars) from the presented `RecordingState` that `PixiBoard` reports after each `hud` operation, state initialization and final application. Counters and objective checkmarks therefore follow their presentation events rather than the authoritative final state. Completion persistence remains immediate from authoritative win state; the full victory/defeat overlay remains gated on presentation completion, and the pending outcome banner appears only once the presented HUD status becomes terminal.
 
 ## Verification and evidence
 

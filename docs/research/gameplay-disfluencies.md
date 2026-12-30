@@ -64,3 +64,15 @@ Simulate Pixi startup failure. The catch handler writes the raw initialization e
 
 - See [initialization failure](../../src/PixiBoard.tsx#L235) and [result gating](../../src/GameScreen.tsx#L134).
 - Verify recovery by retrying renderer initialization with the existing board, moves and inventory after a transient failure.
+
+## Resolution (2026-12-30)
+
+All seven findings were addressed and verified in Chromium at 390 × 540 CSS pixels:
+
+1. **Reload consistency:** attempt saves and booster receipts are persisted synchronously from the authoritative turn state (no presentation-busy guard), and wins persist/clear the attempt immediately. Reloading during Shuffle preserved the shuffled board with two Shuffles left; reloading after a winning Hammer kept the level completed and the attempt closed.
+2. **Stationary targeting:** all transient prompts, warnings and booster errors share a fixed-height notice slot. Hammer prompt, cancel, target dialog and dialog-cancel kept the canvas at identical coordinates and size.
+3. **Campaign place restoration:** `Overworld` records the open level and scroll offset, restores the played node and focus on return, and focuses the newly available next level after victory (including resumed attempts).
+4. **Presentation-aligned HUD and outcome:** `GameScreen` renders HUD counters, objectives and stars from the renderer's presented `RecordingState` after `hud` operations. Observed HUD counters stayed unchanged until the decisive event (~1.1 s in the verified Hammer win), and the victory overlay appeared only afterward (~1.35 s).
+5. **Distant tap:** tapping a non-adjacent second candy transfers selection; the next neighbor tap starts the swap. Repeated taps still deselect and adjacent invalid swaps still present feedback.
+6. **Hammer selection:** entering Hammer targeting clears the machine selection; cancelling targeting or the spend dialog does not revive it.
+7. **Renderer recovery:** startup failure exposes `Board unavailable` with a `Retry` action that remounts Pixi without restarting the level. After a simulated transient WebGL failure, Retry restored the same attempt board, 25 moves and three Hammer boosters.

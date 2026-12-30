@@ -1,7 +1,7 @@
 import './game.css'
 
 import { useMachine } from '@xstate/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { type ImageId, imageUrl } from './assets/manifest'
 import { SpriteIcon } from './assets/SpriteIcon'
@@ -18,6 +18,7 @@ import type { Game } from './domain/core'
 import { isTemporaryWrapped } from './domain/eligibility'
 import { findHint } from './domain/hint'
 import type { OccupantReference } from './domain/interaction'
+import type { RecordingState } from './domain/recording'
 import { type AttemptResult, attemptResult, objectiveState } from './domain/scoring'
 import type { Level } from './levels/schema'
 import { setAttemptActive } from './lifecycle/page-lifecycle'
@@ -110,7 +111,7 @@ function dialogCopy(action: PendingAction, boosters: BoosterInventory, status: G
   }
 }
 
-export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoosterInventory, onBoosterUsed, initialGame = null, persistAttempt = false, restartGame }: {
+export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoosterInventory, onBoosterUsed, initialGame = null, persistAttempt = false, restartGame, onRestart }: {
   level: Level
   onWin: (result: AttemptResult) => void
   onExit: () => void
@@ -120,6 +121,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   initialGame?: Game | null
   persistAttempt?: boolean
   restartGame?: (seed: number) => Game
+  onRestart?: () => void
 }) {
   const restoredGame = initialGame && initialGame.level.id === level.id && initialGame.status === 'playing' ? initialGame : undefined
   const [snapshot, send] = useMachine(gameMachine, { input: { level, boosters, game: restoredGame } })
@@ -128,11 +130,29 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const busy = presenting
   const timing = useMemo(() => presentationTiming(), [])
   const plan = useMemo(() => recording ? buildPresentationPlan(recording, timing) : null, [recording, timing])
-  const objectives = objectiveState(game)
+  const presentationKey = `${generation}:${turn}`
+  const [shownState, setShownState] = useState<Readonly<{ key: string; state: RecordingState }> | null>(null)
+  const displayedState = shownState?.key === presentationKey ? shownState.state : plan?.initial ?? null
+  const hudGame = displayedState ? {
+    ...game,
+    jelly: displayedState.layers.jelly,
+    frosting: displayedState.layers.frosting,
+    chocolate: displayedState.layers.chocolate,
+    overlay: displayedState.layers.overlay,
+    score: displayedState.hud.score,
+    moves: displayedState.hud.moves,
+    remaining: displayedState.hud.remaining,
+    status: displayedState.hud.status,
+    result: null,
+  } : game
+  const objectives = objectiveState(hudGame)
+  const hudResult = attemptResult(hudGame)
   const result = attemptResult(game)
   const defeatTitle = game.status === 'failed' ? 'Board unavailable' : 'Out of moves'
   const terminalPresented = game.status !== 'playing' && !presenting
   const [targeting, setTargeting] = useState<BoosterId | null>(null)
+  const [rendererFailed, setRendererFailed] = useState(false)
+  const [rendererAttempt, setRendererAttempt] = useState(0)
   const hint = useMemo(() => !presenting && game.status === 'playing' && !selected && !targeting ? findHint(game) : null, [game, presenting, selected, targeting])
   const [muted, setMuted] = useState(audioManager.isMuted)
   const [muteWarning, setMuteWarning] = useState(false)
@@ -158,7 +178,18 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     audioManager.playAmbient('ambient-loop')
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!persistAttempt) return
+    if (game.status === 'playing') {
+      const failed = !saveAttempt(game)
+      queueMicrotask(() => setAttemptWarning(failed))
+      return
+    }
+    clearAttempt()
+    queueMicrotask(() => setAttemptWarning(false))
+  }, [game, persistAttempt])
+
+  useLayoutEffect(() => {
     const pendingReceipts = boosterReceipts.filter(receipt => receipt.sequence > lastReceiptRef.current)
     if (pendingReceipts.length === 0) return
     for (const receipt of pendingReceipts) {
@@ -188,7 +219,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     audioManager.playEffect(game.status === 'won' ? 'sfx-win' : 'sfx-lose')
   }, [terminalPresented, game.status, generation])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Persist completion from authoritative state as soon as the win resolves;
     // long terminal cascades must not delay progress or discard a win if the
     // player leaves before presentation settles.
@@ -197,18 +228,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     onWin(attemptResult(game))
   }, [game, generation, onWin])
 
-  useEffect(() => {
-    if (!persistAttempt || busy) return
-    if (game.status === 'playing') {
-      const failed = !saveAttempt(game)
-      queueMicrotask(() => setAttemptWarning(failed))
-      return
-    }
-    clearAttempt()
-    queueMicrotask(() => setAttemptWarning(false))
-  }, [busy, game, persistAttempt])
-
-  const canUseBooster = game.status === 'playing' && !busy
+  const canUseBooster = game.status === 'playing' && !busy && !rendererFailed
 
   const runAction = (action: PendingAction) => {
     switch (action.kind) {
@@ -220,6 +240,9 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
       case 'restart':
         setTargeting(null)
         if (persistAttempt) clearAttempt()
+        setRendererFailed(false)
+        setRendererAttempt(0)
+        onRestart?.()
         audioManager.restartMusic('music-gameplay')
         audioManager.playAmbient('ambient-loop')
         send({ type: 'RESTART', seed: action.seed, ...(restartGame ? { game: restartGame(action.seed) } : {}) })
@@ -265,7 +288,13 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   }
   const toggleHammer = () => {
     if (!canUseBooster || snapshot.context.boosters.hammer <= 0) return
-    setTargeting(current => current === 'hammer' ? null : 'hammer')
+    if (targeting === 'hammer') {
+      setTargeting(null)
+      return
+    }
+    // Targeting replaces candy selection; do not revive the old selection on cancel.
+    send({ type: 'CLEAR_SELECTION' })
+    setTargeting('hammer')
   }
   const activateBooster = (booster: 'shuffle' | 'extraMoves') => {
     requestAction({ kind: 'booster', booster })
@@ -276,6 +305,19 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     setMuteWarning(!audioManager.setMuted(next))
   }
   const dialog = pending ? dialogCopy(pending, snapshot.context.boosters, game.status) : null
+  const retryRenderer = () => {
+    setRendererFailed(false)
+    setRendererAttempt(value => value + 1)
+  }
+  const notice = attemptWarning
+    ? { text: 'Current attempt could not be saved. It stays in memory until you leave.', tone: 'alert' as const }
+    : muteWarning
+      ? { text: 'Audio preference could not be saved.', tone: 'alert' as const }
+      : boosterError
+        ? { text: rejectionMessages[boosterError], tone: 'alert' as const }
+        : targeting === 'hammer'
+          ? { text: 'Select a settled candy to remove. Press Hammer again to cancel.', tone: 'status' as const }
+          : null
 
   return <main className="game game-screen">
     <header className="game-topbar">
@@ -293,9 +335,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
         </JellyButton>
       </div>
     </header>
-    {muteWarning && <p className="game-alert" role="alert">Audio preference could not be saved.</p>}
-    {attemptWarning && <p className="game-alert" role="alert">Current attempt could not be saved. It stays in memory until you leave.</p>}
-    <GameHud key={generation} level={level} game={game} objectives={objectives} result={result} />
+    <GameHud key={generation} level={level} game={hudGame} objectives={objectives} result={hudResult} />
     <div className="boosters" role="group" aria-label="Boosters">
       {BOOSTER_IDS.map(booster => {
         const count = snapshot.context.boosters[booster]
@@ -314,19 +354,22 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
         </JellyButton>
       })}
     </div>
-    {targeting === 'hammer' && <p className="game-alert" role="status">Select a settled candy to remove. Press Hammer again to cancel.</p>}
-    {boosterError && <p className="game-alert" role="alert">{rejectionMessages[boosterError]}</p>}
+    <div className="game-notice-slot">
+      {notice && <p className={`game-alert${notice.tone === 'status' ? ' game-prompt' : ''}`} role={notice.tone === 'alert' ? 'alert' : 'status'}>{notice.text}</p>}
+    </div>
     <div className="board-area">
       <div className="board-shell">
         <PixiBoard
           plan={plan}
           attempt={generation}
           turn={turn}
-          key={generation}
+          key={`${generation}:${rendererAttempt}`}
           game={game}
           hint={hint}
-          interactive={game.status === 'playing' && !presenting}
+          interactive={game.status === 'playing' && !presenting && !rendererFailed}
           selected={game.status === 'playing' && !targeting ? selected : null}
+          onPresentationState={state => setShownState({ key: presentationKey, state })}
+          onRendererError={() => setRendererFailed(true)}
           onSwap={command => { if (!targeting && !presenting) send({ type: 'SWAP', command }) }}
           onPress={reference => {
             if (targeting === 'hammer') {
@@ -359,11 +402,20 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
             {splash.text}
           </span>
         )}
-        {presenting && game.status !== 'playing' && (
-          <div className={`victory-pending${game.status === 'won' ? '' : ' defeat'}`} role="status" aria-live="polite">
-            {game.status === 'won' ? 'Level complete!' : defeatTitle}
+        {presenting && hudGame.status !== 'playing' && !rendererFailed && (
+          <div className={`victory-pending${hudGame.status === 'won' ? '' : ' defeat'}`} role="status" aria-live="polite">
+            {hudGame.status === 'won' ? 'Level complete!' : hudGame.status === 'failed' ? 'Board unavailable' : 'Out of moves'}
           </div>
         )}
+        {rendererFailed && <section className="victory defeat renderer-failure" role="status" aria-label="Board unavailable">
+          <SpriteIcon id="ui-failure" className="victory-art" />
+          <h2>Board unavailable</h2>
+          <p>The board could not start. Retry to keep your current board, moves, and boosters.</p>
+          <div className="victory-actions">
+            <JellyButton className="next-level retry-renderer" onClick={retryRenderer}>Retry</JellyButton>
+            <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
+          </div>
+        </section>}
         {terminalPresented && game.status === 'won' && <section ref={resultRef} className="victory victory-won" role="status" aria-label="Level complete" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
           <SpriteIcon id="ui-victory" className="victory-art" />
           <h2>Level complete!</h2>

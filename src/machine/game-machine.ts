@@ -8,7 +8,7 @@ import {
   emptyBoosterInventory,
   spendBooster,
 } from '../domain/boosters'
-import { createGame, type Game } from '../domain/core'
+import { createGame, type Game, size } from '../domain/core'
 import { isSelectableOccupant } from '../domain/eligibility'
 import { type OccupantReference, type SwapCommand } from '../domain/interaction'
 import { resolveBoosterTurn, resolveSwapTurn,type TurnRecording } from '../domain/recording'
@@ -30,6 +30,7 @@ type Context = {
 type Event =
   | { type: 'SWAP'; command: SwapCommand }
   | { type: 'PRESS'; reference: OccupantReference }
+  | { type: 'CLEAR_SELECTION' }
   | { type: 'USE_BOOSTER'; command: BoosterCommand }
   | { type: 'SYNC_BOOSTERS'; boosters: BoosterInventory }
   | { type: 'PRESENTATION_COMPLETE'; attempt: number; turn: number }
@@ -89,6 +90,10 @@ export const gameMachine = setup({ types: { context: {} as Context, events: {} a
         const active = selected && selectable(game, selected) ? selected : null
         if (!active) return { selected: reference }
         if (active.id === reference.id) return { selected: null }
+        const adjacent = Math.abs(active.index % size - reference.index % size)
+          + Math.abs(Math.floor(active.index / size) - Math.floor(reference.index / size)) === 1
+        // A distant tap moves the selection instead of attempting a doomed swap.
+        if (!adjacent) return { selected: reference }
         const resolved = resolveSwapTurn(game, { first: active, second: reference })
         return {
           game: resolved.game,
@@ -99,6 +104,9 @@ export const gameMachine = setup({ types: { context: {} as Context, events: {} a
           boosterError: null,
         }
       }),
+    },
+    CLEAR_SELECTION: {
+      actions: assign(({ context }) => context.presenting ? {} : { selected: null }),
     },
     USE_BOOSTER: {
       actions: assign(({ context, event }) => {

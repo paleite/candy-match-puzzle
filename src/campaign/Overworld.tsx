@@ -1,4 +1,4 @@
-import { type CSSProperties,useCallback, useEffect, useRef, useState } from 'react'
+import { type CSSProperties,useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { SpriteIcon } from '../assets/SpriteIcon'
 import { audioManager } from '../audio/audio-manager'
@@ -56,6 +56,12 @@ export function Overworld() {
   const [selected, setSelected] = useState<Level | null>(initial.attempt?.level ?? null)
   const [resumeGame, setResumeGame] = useState<Game | null>(initial.attempt?.game ?? null)
   const [debug, setDebug] = useState<DebugLevel | null>(null)
+  const mapFrameRef = useRef<HTMLDivElement>(null)
+  const mapScrollRef = useRef(0)
+  const playedLevelRef = useRef<string | null>(initial.attempt?.level.id ?? null)
+  const wonLevelRef = useRef<string | null>(null)
+  const returnTokenRef = useRef(0)
+  const [mapReturn, setMapReturn] = useState<Readonly<{ token: number; targetId: string | null; scrollTop: number }> | null>(null)
   const ignoreWin = useCallback(() => undefined, [])
   const ignoreBooster = useCallback(() => undefined, [])
 
@@ -78,6 +84,7 @@ export function Overworld() {
   }, [])
 
   const onWin = useCallback((result: AttemptResult) => {
+    wonLevelRef.current = result.levelId
     commit(recordAttempt(progressRef.current, result))
   }, [commit])
 
@@ -86,22 +93,67 @@ export function Overworld() {
   }, [commit])
 
   const openLevel = (level: Level) => {
+    mapScrollRef.current = mapFrameRef.current?.scrollTop ?? mapScrollRef.current
+    playedLevelRef.current = level.id
+    wonLevelRef.current = null
     clearAttempt()
     setResumeGame(null)
     setDebug(null)
     setSelected(level)
   }
   const openDebug = (debugLevel: DebugLevel) => {
+    mapScrollRef.current = mapFrameRef.current?.scrollTop ?? mapScrollRef.current
+    playedLevelRef.current = null
+    wonLevelRef.current = null
     clearAttempt()
     setResumeGame(null)
     setSelected(null)
     setDebug(debugLevel)
   }
   const exitLevel = () => {
+    const index = playedLevelRef.current ? levels.findIndex(level => level.id === playedLevelRef.current) : -1
+    const played = index >= 0 ? levels[index] : undefined
+    let targetId = played?.id ?? null
+    if (played && wonLevelRef.current === played.id) {
+      const next = levels[index + 1]
+      if (next && progressRef.current.levels[played.id]?.completed) targetId = next.id
+    }
     setResumeGame(null)
     setSelected(null)
     setDebug(null)
+    wonLevelRef.current = null
+    returnTokenRef.current += 1
+    setMapReturn({ token: returnTokenRef.current, targetId, scrollTop: mapScrollRef.current })
   }
+  const advanceToLevel = (nextLevel: Level) => {
+    playedLevelRef.current = nextLevel.id
+    wonLevelRef.current = null
+    setResumeGame(null)
+    setSelected(nextLevel)
+  }
+
+  useLayoutEffect(() => {
+    if (selected || debug || !mapReturn) return
+    const frame = mapFrameRef.current
+    if (!frame) return
+    frame.scrollTop = mapReturn.scrollTop
+    if (mapReturn.targetId) {
+      const node = frame.querySelector<HTMLButtonElement>(`button[data-level-id="${mapReturn.targetId}"]`)
+      if (node) {
+        node.focus({ preventScroll: true })
+        const frameRect = frame.getBoundingClientRect()
+        const nodeRect = node.getBoundingClientRect()
+        const margin = 10
+        if (nodeRect.top < frameRect.top + margin || nodeRect.bottom > frameRect.bottom - margin) {
+          node.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+          const settled = node.getBoundingClientRect()
+          if (settled.bottom > frameRect.bottom - margin) frame.scrollTop += settled.bottom - (frameRect.bottom - margin)
+          else if (settled.top < frameRect.top + margin) frame.scrollTop -= frameRect.top + margin - settled.top
+        }
+      }
+    }
+    setMapReturn(null)
+  }, [debug, mapReturn, selected])
 
   let unlockedIndex = 0
   let unlockedCount = 0
@@ -138,7 +190,8 @@ export function Overworld() {
       onWin={onWin}
       onBoosterUsed={onBoosterUsed}
       onExit={exitLevel}
-      onNext={nextLevel ? () => { setResumeGame(null); setSelected(nextLevel) } : undefined}
+      onNext={nextLevel ? () => advanceToLevel(nextLevel) : undefined}
+      onRestart={() => { wonLevelRef.current = null }}
     />
   }
   return <main className="game overworld">
@@ -153,7 +206,7 @@ export function Overworld() {
     <section aria-labelledby="campaign-map-heading">
       <h2 id="campaign-map-heading" className="section-heading">Campaign map</h2>
       <p className="map-progress-note">{unlockedCount} of {levels.length} levels unlocked</p>
-      <div className="overworld-map-frame" style={{ '--map-levels': levels.length } as CSSProperties}>
+      <div ref={mapFrameRef} className="overworld-map-frame" style={{ '--map-levels': levels.length } as CSSProperties}>
         <svg className="overworld-trail" viewBox={`0 0 100 ${levels.length * 100}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <path className="trail-base" d={MAP_TRAIL} vectorEffect="non-scaling-stroke" />
           <path className="trail-progress" d={progressTrail} vectorEffect="non-scaling-stroke" />
@@ -176,6 +229,7 @@ export function Overworld() {
                 <JellyButton
                   className={`map-node map-node-${state}`}
                   disabled={!unlocked}
+                  data-level-id={level.id}
                   aria-label={`${level.title}. ${statusText}`}
                   aria-current={state === 'available' ? 'step' : undefined}
                   onClick={() => openLevel(level)}

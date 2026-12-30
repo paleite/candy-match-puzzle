@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import type { EffectId } from './assets/manifest'
 import { type Game, size } from './domain/core'
 import type { OccupantReference, SwapCommand } from './domain/interaction'
+import type { RecordingState } from './domain/recording'
 import { isPageSuspended, setActivePlayback } from './lifecycle/page-lifecycle'
 import { mountPixiStage, type PixiStage } from './presentation/pixi-renderer'
 import type { PresentationPlan } from './presentation/plan'
@@ -27,6 +28,8 @@ type Props = Readonly<{
   onSwap: (command: SwapCommand) => void
   onPresentationComplete: (attempt: number, turn: number) => void
   onPresentationSound?: (sound: EffectId) => void
+  onPresentationState?: (state: RecordingState) => void
+  onRendererError?: (error: unknown) => void
 }>
 
 export function PixiBoard(props: Props) {
@@ -134,7 +137,29 @@ export function PixiBoard(props: Props) {
           return
         }
         stage = mounted
-        player = new PresentationPlayer(mounted.renderer, {
+        const notifyState = (state: RecordingState): void => {
+          latestRef.current.onPresentationState?.(state)
+        }
+        const presentationRenderer = {
+          setState: (state: RecordingState): void => {
+            mounted.renderer.setState(state)
+            notifyState(state)
+          },
+          applyState: (state: RecordingState): void => {
+            mounted.renderer.applyState(state)
+            notifyState(state)
+          },
+          execute: (operation: Parameters<typeof mounted.renderer.execute>[0], plan: Parameters<typeof mounted.renderer.execute>[1]) => {
+            const handle = mounted.renderer.execute(operation, plan)
+            if (operation.kind === 'hud') notifyState(mounted.renderer.state())
+            return handle
+          },
+          cueSound: (sound: EffectId): void => {
+            mounted.renderer.cueSound?.(sound)
+          },
+          state: () => mounted.renderer.state(),
+        }
+        player = new PresentationPlayer(presentationRenderer, {
           onComplete: () => {
             if (disposed || !activeKey) return
             const current = latestRef.current
@@ -143,6 +168,7 @@ export function PixiBoard(props: Props) {
             }
           },
         })
+        notifyState(latestRef.current.plan?.initial ?? mounted.renderer.state())
         setActivePlayback({
           pause: () => { player?.pause() },
           resume: () => { player?.resume() },
@@ -234,7 +260,10 @@ export function PixiBoard(props: Props) {
         updateRef.current()
       } catch (error) {
         // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-        if (!disposed) element.textContent = 'Renderer initialization failed: ' + String(error)
+        if (!disposed) {
+          element.textContent = ''
+          latestRef.current.onRendererError?.(error)
+        }
       }
     })()
 
