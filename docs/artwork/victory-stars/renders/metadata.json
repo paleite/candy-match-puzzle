@@ -1,0 +1,967 @@
+{
+  "project": "Candy Match Puzzle",
+  "purpose": "Victory reward star procedural design exploration",
+  "status": "exploratory; production assets unchanged pending visual review",
+  "blenderVersion": "5.3.0",
+  "renderConfig": {
+    "engine": "CYCLES",
+    "device": "CPU",
+    "samples": 64,
+    "adaptive_threshold": 0.01,
+    "denoise": true,
+    "max_bounces": 12,
+    "diffuse_bounces": 4,
+    "glossy_bounces": 6,
+    "transmission_bounces": 8,
+    "master_resolution": 1024,
+    "runtime_resolution": 256,
+    "master_color_depth": "16",
+    "view_transform": "Khronos PBR Neutral",
+    "world_strength": 0.035,
+    "exposure": -0.4,
+    "explorationSamples": 48,
+    "explorationResolution": 512,
+    "orthoScale": 2.24
+  },
+  "lightRig": {
+    "key": {
+      "location": [
+        -3.4,
+        -5.0,
+        4.0
+      ],
+      "shape": "RECTANGLE",
+      "size": 2.6,
+      "size_y": 1.5,
+      "energy": 850.0,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "strip": {
+      "location": [
+        2.6,
+        -3.8,
+        2.8
+      ],
+      "shape": "RECTANGLE",
+      "size": 3.6,
+      "size_y": 0.42,
+      "energy": 220.0,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "fill": {
+      "location": [
+        3.0,
+        -4.2,
+        -1.6
+      ],
+      "shape": "DISK",
+      "size": 4.2,
+      "size_y": 4.2,
+      "energy": 35.0,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "rim": {
+      "location": [
+        2.0,
+        2.2,
+        3.4
+      ],
+      "shape": "RECTANGLE",
+      "size": 0.9,
+      "size_y": 2.4,
+      "energy": 85.0,
+      "color": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  },
+  "filledMaterial": {
+    "color": "#FFE000",
+    "kind": "yellow",
+    "overrides": null
+  },
+  "emptyMaterial": {
+    "color": "#CBBBD9",
+    "kind": "yellow",
+    "overrides": {
+      "roughness": 0.26,
+      "coat": 0.1,
+      "coat_roughness": 0.1,
+      "subsurface": 0.0,
+      "transmission": 0.0,
+      "bump_strength": 0.004,
+      "bump_scale": 55.0
+    }
+  },
+  "commonParams": {
+    "outer_radius": 1.0,
+    "orientation": {
+      "x": -6.0,
+      "y": 10.0,
+      "z": 0.0
+    },
+    "front_exponent": 0.56,
+    "back_exponent": 0.62,
+    "front_inflation": 0.57,
+    "back_inflation": 0.43,
+    "arm_surface_bulge": 0.1
+  },
+  "candidates": [
+    {
+      "id": "VS-01",
+      "slug": "vs01-plump-classic",
+      "label": "Plump classic",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.1,
+        "inner_radius": 0.43,
+        "arm_fullness": 0.1,
+        "outer_tip_roundness": 0.24,
+        "inner_corner_roundness": 0.18,
+        "thickness": 0.36
+      }
+    },
+    {
+      "id": "VS-02",
+      "slug": "vs02-balloon-gummy",
+      "label": "Balloon gummy",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.16,
+        "inner_radius": 0.47,
+        "arm_fullness": 0.16,
+        "outer_tip_roundness": 0.32,
+        "inner_corner_roundness": 0.24,
+        "thickness": 0.42
+      }
+    },
+    {
+      "id": "VS-03",
+      "slug": "vs03-crisp-gummy",
+      "label": "Crisp gummy",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.08,
+        "inner_radius": 0.39,
+        "arm_fullness": 0.08,
+        "outer_tip_roundness": 0.16,
+        "inner_corner_roundness": 0.12,
+        "thickness": 0.33
+      }
+    },
+    {
+      "id": "VS-04",
+      "slug": "vs04-soft-pillow",
+      "label": "Soft pillow",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.1,
+        "inner_radius": 0.45,
+        "arm_fullness": 0.09,
+        "outer_tip_roundness": 0.3,
+        "inner_corner_roundness": 0.24,
+        "thickness": 0.4
+      }
+    },
+    {
+      "id": "VS-05",
+      "slug": "vs05-chubby-swell",
+      "label": "Chubby swell",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.14,
+        "inner_radius": 0.49,
+        "arm_fullness": 0.12,
+        "outer_tip_roundness": 0.28,
+        "inner_corner_roundness": 0.2,
+        "thickness": 0.38
+      }
+    },
+    {
+      "id": "VS-06",
+      "slug": "vs06-deep-puff",
+      "label": "Deep puff",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.6,
+        "back_inflation": 0.4,
+        "arm_surface_bulge": 0.12,
+        "inner_radius": 0.42,
+        "arm_fullness": 0.1,
+        "outer_tip_roundness": 0.22,
+        "inner_corner_roundness": 0.16,
+        "thickness": 0.5
+      }
+    },
+    {
+      "id": "VS-07",
+      "slug": "vs07-juicy-candy",
+      "label": "Juicy candy",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.59,
+        "back_inflation": 0.41,
+        "arm_surface_bulge": 0.15,
+        "inner_radius": 0.44,
+        "arm_fullness": 0.12,
+        "outer_tip_roundness": 0.26,
+        "inner_corner_roundness": 0.2,
+        "thickness": 0.44
+      }
+    },
+    {
+      "id": "VS-08",
+      "slug": "vs08-sculpted",
+      "label": "Sculpted",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.62,
+        "back_inflation": 0.38,
+        "arm_surface_bulge": 0.18,
+        "inner_radius": 0.46,
+        "arm_fullness": 0.14,
+        "outer_tip_roundness": 0.22,
+        "inner_corner_roundness": 0.16,
+        "thickness": 0.38
+      }
+    }
+  ],
+  "shots": [
+    {
+      "id": "VS-01",
+      "slug": "vs01-plump-classic",
+      "label": "Plump classic",
+      "state": "filled",
+      "file": "masters/vs01-plump-classic-filled.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.1,
+        "inner_radius": 0.43,
+        "arm_fullness": 0.1,
+        "outer_tip_roundness": 0.24,
+        "inner_corner_roundness": 0.18,
+        "thickness": 0.36
+      },
+      "material": {
+        "color": "#FFE000",
+        "kind": "yellow",
+        "overrides": null
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.432363
+      }
+    },
+    {
+      "id": "VS-01",
+      "slug": "vs01-plump-classic",
+      "label": "Plump classic",
+      "state": "empty",
+      "file": "masters/vs01-plump-classic-empty.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.1,
+        "inner_radius": 0.43,
+        "arm_fullness": 0.1,
+        "outer_tip_roundness": 0.24,
+        "inner_corner_roundness": 0.18,
+        "thickness": 0.36
+      },
+      "material": {
+        "color": "#CBBBD9",
+        "kind": "yellow",
+        "overrides": {
+          "roughness": 0.26,
+          "coat": 0.1,
+          "coat_roughness": 0.1,
+          "subsurface": 0.0,
+          "transmission": 0.0,
+          "bump_strength": 0.004,
+          "bump_scale": 55.0
+        }
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.432363
+      }
+    },
+    {
+      "id": "VS-02",
+      "slug": "vs02-balloon-gummy",
+      "label": "Balloon gummy",
+      "state": "filled",
+      "file": "masters/vs02-balloon-gummy-filled.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.16,
+        "inner_radius": 0.47,
+        "arm_fullness": 0.16,
+        "outer_tip_roundness": 0.32,
+        "inner_corner_roundness": 0.24,
+        "thickness": 0.42
+      },
+      "material": {
+        "color": "#FFE000",
+        "kind": "yellow",
+        "overrides": null
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.63697
+      }
+    },
+    {
+      "id": "VS-02",
+      "slug": "vs02-balloon-gummy",
+      "label": "Balloon gummy",
+      "state": "empty",
+      "file": "masters/vs02-balloon-gummy-empty.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.16,
+        "inner_radius": 0.47,
+        "arm_fullness": 0.16,
+        "outer_tip_roundness": 0.32,
+        "inner_corner_roundness": 0.24,
+        "thickness": 0.42
+      },
+      "material": {
+        "color": "#CBBBD9",
+        "kind": "yellow",
+        "overrides": {
+          "roughness": 0.26,
+          "coat": 0.1,
+          "coat_roughness": 0.1,
+          "subsurface": 0.0,
+          "transmission": 0.0,
+          "bump_strength": 0.004,
+          "bump_scale": 55.0
+        }
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.63697
+      }
+    },
+    {
+      "id": "VS-03",
+      "slug": "vs03-crisp-gummy",
+      "label": "Crisp gummy",
+      "state": "filled",
+      "file": "masters/vs03-crisp-gummy-filled.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.08,
+        "inner_radius": 0.39,
+        "arm_fullness": 0.08,
+        "outer_tip_roundness": 0.16,
+        "inner_corner_roundness": 0.12,
+        "thickness": 0.33
+      },
+      "material": {
+        "color": "#FFE000",
+        "kind": "yellow",
+        "overrides": null
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.318545
+      }
+    },
+    {
+      "id": "VS-03",
+      "slug": "vs03-crisp-gummy",
+      "label": "Crisp gummy",
+      "state": "empty",
+      "file": "masters/vs03-crisp-gummy-empty.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.08,
+        "inner_radius": 0.39,
+        "arm_fullness": 0.08,
+        "outer_tip_roundness": 0.16,
+        "inner_corner_roundness": 0.12,
+        "thickness": 0.33
+      },
+      "material": {
+        "color": "#CBBBD9",
+        "kind": "yellow",
+        "overrides": {
+          "roughness": 0.26,
+          "coat": 0.1,
+          "coat_roughness": 0.1,
+          "subsurface": 0.0,
+          "transmission": 0.0,
+          "bump_strength": 0.004,
+          "bump_scale": 55.0
+        }
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.318545
+      }
+    },
+    {
+      "id": "VS-04",
+      "slug": "vs04-soft-pillow",
+      "label": "Soft pillow",
+      "state": "filled",
+      "file": "masters/vs04-soft-pillow-filled.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.1,
+        "inner_radius": 0.45,
+        "arm_fullness": 0.09,
+        "outer_tip_roundness": 0.3,
+        "inner_corner_roundness": 0.24,
+        "thickness": 0.4
+      },
+      "material": {
+        "color": "#FFE000",
+        "kind": "yellow",
+        "overrides": null
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.54326
+      }
+    },
+    {
+      "id": "VS-04",
+      "slug": "vs04-soft-pillow",
+      "label": "Soft pillow",
+      "state": "empty",
+      "file": "masters/vs04-soft-pillow-empty.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.1,
+        "inner_radius": 0.45,
+        "arm_fullness": 0.09,
+        "outer_tip_roundness": 0.3,
+        "inner_corner_roundness": 0.24,
+        "thickness": 0.4
+      },
+      "material": {
+        "color": "#CBBBD9",
+        "kind": "yellow",
+        "overrides": {
+          "roughness": 0.26,
+          "coat": 0.1,
+          "coat_roughness": 0.1,
+          "subsurface": 0.0,
+          "transmission": 0.0,
+          "bump_strength": 0.004,
+          "bump_scale": 55.0
+        }
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.54326
+      }
+    },
+    {
+      "id": "VS-05",
+      "slug": "vs05-chubby-swell",
+      "label": "Chubby swell",
+      "state": "filled",
+      "file": "masters/vs05-chubby-swell-filled.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.14,
+        "inner_radius": 0.49,
+        "arm_fullness": 0.12,
+        "outer_tip_roundness": 0.28,
+        "inner_corner_roundness": 0.2,
+        "thickness": 0.38
+      },
+      "material": {
+        "color": "#FFE000",
+        "kind": "yellow",
+        "overrides": null
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.539701
+      }
+    },
+    {
+      "id": "VS-05",
+      "slug": "vs05-chubby-swell",
+      "label": "Chubby swell",
+      "state": "empty",
+      "file": "masters/vs05-chubby-swell-empty.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.57,
+        "back_inflation": 0.43,
+        "arm_surface_bulge": 0.14,
+        "inner_radius": 0.49,
+        "arm_fullness": 0.12,
+        "outer_tip_roundness": 0.28,
+        "inner_corner_roundness": 0.2,
+        "thickness": 0.38
+      },
+      "material": {
+        "color": "#CBBBD9",
+        "kind": "yellow",
+        "overrides": {
+          "roughness": 0.26,
+          "coat": 0.1,
+          "coat_roughness": 0.1,
+          "subsurface": 0.0,
+          "transmission": 0.0,
+          "bump_strength": 0.004,
+          "bump_scale": 55.0
+        }
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.539701
+      }
+    },
+    {
+      "id": "VS-06",
+      "slug": "vs06-deep-puff",
+      "label": "Deep puff",
+      "state": "filled",
+      "file": "masters/vs06-deep-puff-filled.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.6,
+        "back_inflation": 0.4,
+        "arm_surface_bulge": 0.12,
+        "inner_radius": 0.42,
+        "arm_fullness": 0.1,
+        "outer_tip_roundness": 0.22,
+        "inner_corner_roundness": 0.16,
+        "thickness": 0.5
+      },
+      "material": {
+        "color": "#FFE000",
+        "kind": "yellow",
+        "overrides": null
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.571986
+      }
+    },
+    {
+      "id": "VS-06",
+      "slug": "vs06-deep-puff",
+      "label": "Deep puff",
+      "state": "empty",
+      "file": "masters/vs06-deep-puff-empty.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.6,
+        "back_inflation": 0.4,
+        "arm_surface_bulge": 0.12,
+        "inner_radius": 0.42,
+        "arm_fullness": 0.1,
+        "outer_tip_roundness": 0.22,
+        "inner_corner_roundness": 0.16,
+        "thickness": 0.5
+      },
+      "material": {
+        "color": "#CBBBD9",
+        "kind": "yellow",
+        "overrides": {
+          "roughness": 0.26,
+          "coat": 0.1,
+          "coat_roughness": 0.1,
+          "subsurface": 0.0,
+          "transmission": 0.0,
+          "bump_strength": 0.004,
+          "bump_scale": 55.0
+        }
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.571986
+      }
+    },
+    {
+      "id": "VS-07",
+      "slug": "vs07-juicy-candy",
+      "label": "Juicy candy",
+      "state": "filled",
+      "file": "masters/vs07-juicy-candy-filled.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.59,
+        "back_inflation": 0.41,
+        "arm_surface_bulge": 0.15,
+        "inner_radius": 0.44,
+        "arm_fullness": 0.12,
+        "outer_tip_roundness": 0.26,
+        "inner_corner_roundness": 0.2,
+        "thickness": 0.44
+      },
+      "material": {
+        "color": "#FFE000",
+        "kind": "yellow",
+        "overrides": null
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.565958
+      }
+    },
+    {
+      "id": "VS-07",
+      "slug": "vs07-juicy-candy",
+      "label": "Juicy candy",
+      "state": "empty",
+      "file": "masters/vs07-juicy-candy-empty.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.59,
+        "back_inflation": 0.41,
+        "arm_surface_bulge": 0.15,
+        "inner_radius": 0.44,
+        "arm_fullness": 0.12,
+        "outer_tip_roundness": 0.26,
+        "inner_corner_roundness": 0.2,
+        "thickness": 0.44
+      },
+      "material": {
+        "color": "#CBBBD9",
+        "kind": "yellow",
+        "overrides": {
+          "roughness": 0.26,
+          "coat": 0.1,
+          "coat_roughness": 0.1,
+          "subsurface": 0.0,
+          "transmission": 0.0,
+          "bump_strength": 0.004,
+          "bump_scale": 55.0
+        }
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.565958
+      }
+    },
+    {
+      "id": "VS-08",
+      "slug": "vs08-sculpted",
+      "label": "Sculpted",
+      "state": "filled",
+      "file": "masters/vs08-sculpted-filled.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.62,
+        "back_inflation": 0.38,
+        "arm_surface_bulge": 0.18,
+        "inner_radius": 0.46,
+        "arm_fullness": 0.14,
+        "outer_tip_roundness": 0.22,
+        "inner_corner_roundness": 0.16,
+        "thickness": 0.38
+      },
+      "material": {
+        "color": "#FFE000",
+        "kind": "yellow",
+        "overrides": null
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.483707
+      }
+    },
+    {
+      "id": "VS-08",
+      "slug": "vs08-sculpted",
+      "label": "Sculpted",
+      "state": "empty",
+      "file": "masters/vs08-sculpted-empty.png",
+      "params": {
+        "outer_radius": 1.0,
+        "orientation": {
+          "x": -6.0,
+          "y": 10.0,
+          "z": 0.0
+        },
+        "front_exponent": 0.56,
+        "back_exponent": 0.62,
+        "front_inflation": 0.62,
+        "back_inflation": 0.38,
+        "arm_surface_bulge": 0.18,
+        "inner_radius": 0.46,
+        "arm_fullness": 0.14,
+        "outer_tip_roundness": 0.22,
+        "inner_corner_roundness": 0.16,
+        "thickness": 0.38
+      },
+      "material": {
+        "color": "#CBBBD9",
+        "kind": "yellow",
+        "overrides": {
+          "roughness": 0.26,
+          "coat": 0.1,
+          "coat_roughness": 0.1,
+          "subsurface": 0.0,
+          "transmission": 0.0,
+          "bump_strength": 0.004,
+          "bump_scale": 55.0
+        }
+      },
+      "mesh": {
+        "vertices": 34322,
+        "faces": 34560,
+        "nonManifoldEdges": 0,
+        "degenerateFaces": 0,
+        "signedVolume": 0.483707
+      }
+    }
+  ]
+}
