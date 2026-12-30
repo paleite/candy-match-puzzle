@@ -24,7 +24,8 @@ The game serves artwork from WebP sprite atlases with PNG fallbacks. Individual 
   - `art-loader.ts` creates one `ImageSource` and `Texture` frames for Pixi (`OccupantArt`, `BoardBackdrop`, `CellLayerArt`, effects).
   - `src/assets/SpriteIcon.tsx` renders DOM icons as CSS `background-position`/`background-size` crops from the same atlas image.
 - `public/sw.js` revalidates `assets/sprites/` requests network-first with cache fallback and bumps its cache version when the atlas format changes.
-- `FULL_TIER_ONLY` in `src/assets/manifest.ts` marks the five assets that keep source dimensions in the `standard` atlas: `board-background`, `ui-panel`, `ui-victory`, `ui-failure` and `special-fish`.
+- `FULL_TIER_ONLY` in `src/assets/manifest.ts` marks the seven assets that keep source dimensions in the `standard` atlas: `board-background`, `ui-panel`, `ui-victory`, `ui-failure`, `ui-star-filled`, `ui-star-empty` and `special-fish`. The star frames stay 256 px so the extra-large victory star remains crisp on 2x displays.
+- Victory modal artwork is fully covered by the preload gate: `ui-panel` is decoded as a standalone image, while `ui-victory`, `ui-star-filled` and `ui-star-empty` are frames in the decoded `standard`/`full` atlas. `VictoryAward` only swaps preloaded atlas frames and introduces no lazy runtime image requests.
 
 ## Rebuilding
 

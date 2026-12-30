@@ -11,8 +11,9 @@
  *   halving bytes and texture memory.
  * - `full`: the original 256px/512px frames in `full.webp` (fallback `full.png`),
  *   used on high-density displays (`devicePixelRatio > 2`). Assets displayed larger
- *   than half size (board background, victory panel background, victory/failure art
- *   and the fish sprite) keep their full source dimensions in both tiers.
+ *   than half size (board background, victory panel background, victory/failure art,
+ *   the large victory stars and the fish sprite) keep their full source dimensions
+ *   in both tiers.
  *
  * The tier is selected once per page load from `window.devicePixelRatio` and cached,
  * so the preload gate, CSS sprite backgrounds, and Pixi texture frames all reference

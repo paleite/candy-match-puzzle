@@ -98,6 +98,8 @@ export const FULL_TIER_ONLY: Readonly<Partial<Record<ImageId, true>>> = {
   'ui-panel': true,
   'ui-victory': true,
   'ui-failure': true,
+  'ui-star-filled': true,
+  'ui-star-empty': true,
   'special-fish': true,
 }
 
