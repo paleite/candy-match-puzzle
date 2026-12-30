@@ -80,6 +80,11 @@ def build_regular(color, prefix, stripes=None, **kwargs):
 # Masters: all 31 production candidates
 # ---------------------------------------------------------------------------
 
+def master_stripe_mapping(color):
+    # Project onto the board axes after the bean rotation and sphere tilt.
+    return 'planar' if color in ('red', 'blue') else 'attribute'
+
+
 def render_masters(scene, out: Path, shots, args):
     temp = out / 'tmp' / 'preview.png'
     # 6 normal
@@ -98,14 +103,15 @@ def render_masters(scene, out: Path, shots, args):
     for color in FAMILIES:
         for orient in ('horizontal', 'vertical'):
             A.clear_scene(scene)
-            build_regular(color, f'master_{color}_{orient}', stripes=orient)
+            build_regular(color, f'master_{color}_{orient}', stripes=orient,
+                          stripe_mapping=master_stripe_mapping(color))
             A.frame_to_coverage(scene, A.visible_renderable_objects(), TARGET_COVERAGE[color], temp, 0.84, samples=8)
             rel = Path('masters') / f'candy-{color}-{orient}.png'
             render_to(scene, out / rel, 1024, args.special_samples, '16')
             shots.append(shot(f'candy-{color}-{orient}', rel, color, 'masters',
                               resolution=1024, samples=args.special_samples,
                               targetCoverage=TARGET_COVERAGE[color],
-                              material=color + ' striped', stripeMapping='geometry-aware attributes',
+                              material=color + ' striped', stripeMapping=master_stripe_mapping(color),
                               stripeWhite=A.STRIPE_WHITE))
     # 6 wrapped
     for color in FAMILIES:
