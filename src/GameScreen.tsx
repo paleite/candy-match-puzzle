@@ -3,7 +3,7 @@ import './game.css'
 import { useMachine } from '@xstate/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { type ImageId, imageUrl } from './assets/manifest'
+import type { ImageId } from './assets/manifest'
 import { SpriteIcon } from './assets/SpriteIcon'
 import { audioManager } from './audio/audio-manager'
 import { clearAttempt, saveAttempt } from './campaign/progress'
@@ -159,8 +159,10 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const [attemptWarning, setAttemptWarning] = useState(false)
   const [pending, setPending] = useState<PendingAction | null>(null)
   const pendingRef = useRef<PendingAction | null>(null)
+  const victoryDialogRef = useRef<HTMLDialogElement>(null)
   const resultRef = useRef<HTMLElement>(null)
   useEffect(() => {
+    victoryDialogRef.current?.showModal()
     if (terminalPresented) resultRef.current?.querySelector<HTMLButtonElement>('.next-level')?.focus({ preventScroll: true })
   }, [terminalPresented, game.status, generation])
   const lastReceiptRef = useRef(0)
@@ -416,21 +418,25 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
             <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
           </div>
         </section>}
-        {terminalPresented && game.status === 'won' && <section ref={resultRef} className="victory victory-won" role="status" aria-label="Level complete" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
-          <SpriteIcon id="ui-victory" className="victory-art" />
-          <h2>Level complete!</h2>
-          <p className="victory-subtitle">All objectives completed</p>
-          <VictoryAward key={`${generation}:${result.score}:${result.stars}`} score={result.score} stars={result.stars} thresholds={level.starThresholds} />
-          <p className="result-thresholds">2 stars: {level.starThresholds[0]} score, 3 stars: {level.starThresholds[1]} score</p>
-          <strong className="result-moves">{result.movesRemaining} moves remaining</strong>
-          <div className="victory-actions">
-            {onNext && <JellyButton className="next-level" onClick={advanceLevel}>Next level</JellyButton>}
-            <div className="result-secondary">
-              <JellyButton className={!onNext ? 'next-level' : undefined} onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Retry</JellyButton>
-              <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
+        {terminalPresented && game.status === 'won' && <dialog ref={victoryDialogRef} className="victory-dialog" aria-label="Level complete" onCancel={event => event.preventDefault()}>
+          <section ref={resultRef} className="victory victory-won" role="status" aria-label="Level complete">
+            <header>
+              <p className="victory-level">{level.title}</p>
+              <h2>Level complete!</h2>
+            </header>
+            <VictoryAward key={`${generation}:${result.score}:${result.stars}`} score={result.score} stars={result.stars} thresholds={level.starThresholds} />
+            {result.stars < 3 && <p className="result-thresholds">
+              {level.starThresholds[result.stars === 1 ? 0 : 1].toLocaleString('en-US')} points for {result.stars + 1} stars
+            </p>}
+            <div className="victory-actions">
+              {onNext && <JellyButton className="next-level" onClick={advanceLevel}>Next level</JellyButton>}
+              <div className="result-secondary">
+                <JellyButton className={!onNext ? 'next-level' : undefined} onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Retry</JellyButton>
+                <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
+              </div>
             </div>
-          </div>
-        </section>}
+          </section>
+        </dialog>}
         {terminalPresented && (game.status === 'lost' || game.status === 'failed') && <section ref={resultRef} className="victory defeat" role="status" aria-label={defeatTitle}>
           <SpriteIcon id="ui-failure" className="victory-art" />
           <h2>{defeatTitle}</h2>

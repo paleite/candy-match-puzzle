@@ -97,8 +97,8 @@ export function VictoryAward({ score, stars, thresholds }: {
       ))}
     </div>
     <p className="result-score" aria-label={`Score: ${score}`}>
-      <span aria-hidden="true">Score:</span>
-      <span className="result-score-value" aria-hidden="true" style={{ minWidth: `${Math.max(1, String(score).length)}ch` }}>{displayedScore}</span>
+      <span aria-hidden="true">Score</span>
+      <span className="result-score-value" aria-hidden="true">{displayedScore.toLocaleString('en-US')}</span>
     </p>
   </>
 }
