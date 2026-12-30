@@ -1,294 +1,630 @@
 {
   "candidateSprites": {
-    "VS-01-filled": {
-      "file": "candidates/vs01-plump-classic-filled.png",
+    "JVS-01-filled-smile": {
+      "file": "candidates/jvs01-reference-faithful-filled-smile.png",
+      "faceVisible": true,
+      "materialState": "filled",
       "bbox": [
-        20,
-        20,
-        236,
-        236
-      ],
-      "bboxWidthFraction": 0.8438,
-      "bboxHeightFraction": 0.8438,
-      "centerOffsetFromCanvas": [
-        0.0,
-        0.0
-      ],
-      "coverage": 0.3821
-    },
-    "VS-01-empty": {
-      "file": "candidates/vs01-plump-classic-empty.png",
-      "bbox": [
-        20,
-        20,
-        236,
-        236
-      ],
-      "bboxWidthFraction": 0.8438,
-      "bboxHeightFraction": 0.8438,
-      "centerOffsetFromCanvas": [
-        0.0,
-        0.0
-      ],
-      "coverage": 0.3821
-    },
-    "VS-02-filled": {
-      "file": "candidates/vs02-balloon-gummy-filled.png",
-      "bbox": [
-        19,
-        19,
-        237,
-        237
-      ],
-      "bboxWidthFraction": 0.8516,
-      "bboxHeightFraction": 0.8516,
-      "centerOffsetFromCanvas": [
-        0.0,
-        0.0
-      ],
-      "coverage": 0.4789
-    },
-    "VS-02-empty": {
-      "file": "candidates/vs02-balloon-gummy-empty.png",
-      "bbox": [
-        19,
-        19,
-        237,
-        237
-      ],
-      "bboxWidthFraction": 0.8516,
-      "bboxHeightFraction": 0.8516,
-      "centerOffsetFromCanvas": [
-        0.0,
-        0.0
-      ],
-      "coverage": 0.4789
-    },
-    "VS-03-filled": {
-      "file": "candidates/vs03-crisp-gummy-filled.png",
-      "bbox": [
-        20,
         21,
+        24,
         235,
-        236
+        232
       ],
-      "bboxWidthFraction": 0.8398,
-      "bboxHeightFraction": 0.8398,
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
       "centerOffsetFromCanvas": [
-        -0.5,
-        0.5
+        0.0,
+        0.0
       ],
-      "coverage": 0.309
+      "coverage": 0.3789
     },
-    "VS-03-empty": {
-      "file": "candidates/vs03-crisp-gummy-empty.png",
+    "JVS-01-filled-faceless": {
+      "file": "candidates/jvs01-reference-faithful-filled-faceless.png",
+      "faceVisible": false,
+      "materialState": "filled",
       "bbox": [
-        20,
         21,
+        24,
         235,
-        236
+        232
       ],
-      "bboxWidthFraction": 0.8398,
-      "bboxHeightFraction": 0.8398,
-      "centerOffsetFromCanvas": [
-        -0.5,
-        0.5
-      ],
-      "coverage": 0.309
-    },
-    "VS-04-filled": {
-      "file": "candidates/vs04-soft-pillow-filled.png",
-      "bbox": [
-        20,
-        20,
-        236,
-        236
-      ],
-      "bboxWidthFraction": 0.8438,
-      "bboxHeightFraction": 0.8438,
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
       "centerOffsetFromCanvas": [
         0.0,
         0.0
       ],
-      "coverage": 0.431
+      "coverage": 0.3789
     },
-    "VS-04-empty": {
-      "file": "candidates/vs04-soft-pillow-empty.png",
+    "JVS-01-empty-faceless": {
+      "file": "candidates/jvs01-reference-faithful-empty-faceless.png",
+      "faceVisible": false,
+      "materialState": "empty",
       "bbox": [
-        20,
-        20,
-        236,
-        236
+        21,
+        24,
+        235,
+        232
       ],
-      "bboxWidthFraction": 0.8438,
-      "bboxHeightFraction": 0.8438,
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
       "centerOffsetFromCanvas": [
         0.0,
         0.0
       ],
-      "coverage": 0.431
+      "coverage": 0.3789
     },
-    "VS-05-filled": {
-      "file": "candidates/vs05-chubby-swell-filled.png",
+    "JVS-01-empty-smile": {
+      "file": "candidates/jvs01-reference-faithful-empty-smile.png",
+      "faceVisible": true,
+      "materialState": "empty",
       "bbox": [
-        20,
-        20,
-        236,
-        236
+        21,
+        24,
+        235,
+        232
       ],
-      "bboxWidthFraction": 0.8438,
-      "bboxHeightFraction": 0.8438,
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
       "centerOffsetFromCanvas": [
         0.0,
         0.0
       ],
-      "coverage": 0.4491
+      "coverage": 0.3789
     },
-    "VS-05-empty": {
-      "file": "candidates/vs05-chubby-swell-empty.png",
+    "JVS-02-filled-smile": {
+      "file": "candidates/jvs02-arm-fullness-filled-smile.png",
+      "faceVisible": true,
+      "materialState": "filled",
       "bbox": [
-        20,
-        20,
-        236,
-        236
+        21,
+        24,
+        235,
+        232
       ],
-      "bboxWidthFraction": 0.8438,
-      "bboxHeightFraction": 0.8438,
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
       "centerOffsetFromCanvas": [
         0.0,
         0.0
       ],
-      "coverage": 0.4491
+      "coverage": 0.4202
     },
-    "VS-06-filled": {
-      "file": "candidates/vs06-deep-puff-filled.png",
+    "JVS-02-filled-faceless": {
+      "file": "candidates/jvs02-arm-fullness-filled-faceless.png",
+      "faceVisible": false,
+      "materialState": "filled",
       "bbox": [
-        20,
-        20,
-        236,
-        236
+        21,
+        24,
+        235,
+        232
       ],
-      "bboxWidthFraction": 0.8438,
-      "bboxHeightFraction": 0.8438,
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
       "centerOffsetFromCanvas": [
         0.0,
         0.0
       ],
-      "coverage": 0.3636
+      "coverage": 0.4202
     },
-    "VS-06-empty": {
-      "file": "candidates/vs06-deep-puff-empty.png",
+    "JVS-02-empty-faceless": {
+      "file": "candidates/jvs02-arm-fullness-empty-faceless.png",
+      "faceVisible": false,
+      "materialState": "empty",
       "bbox": [
-        20,
-        20,
-        236,
-        236
+        21,
+        24,
+        235,
+        232
       ],
-      "bboxWidthFraction": 0.8438,
-      "bboxHeightFraction": 0.8438,
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
       "centerOffsetFromCanvas": [
         0.0,
         0.0
       ],
-      "coverage": 0.3636
+      "coverage": 0.4202
     },
-    "VS-07-filled": {
-      "file": "candidates/vs07-juicy-candy-filled.png",
+    "JVS-02-empty-smile": {
+      "file": "candidates/jvs02-arm-fullness-empty-smile.png",
+      "faceVisible": true,
+      "materialState": "empty",
       "bbox": [
-        20,
-        20,
-        236,
-        236
+        21,
+        24,
+        235,
+        232
       ],
-      "bboxWidthFraction": 0.8438,
-      "bboxHeightFraction": 0.8438,
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
       "centerOffsetFromCanvas": [
         0.0,
         0.0
       ],
-      "coverage": 0.407
+      "coverage": 0.4202
     },
-    "VS-07-empty": {
-      "file": "candidates/vs07-juicy-candy-empty.png",
+    "JVS-03-filled-smile": {
+      "file": "candidates/jvs03-deep-valleys-filled-smile.png",
+      "faceVisible": true,
+      "materialState": "filled",
       "bbox": [
-        20,
-        20,
-        236,
-        236
+        21,
+        24,
+        235,
+        232
       ],
-      "bboxWidthFraction": 0.8438,
-      "bboxHeightFraction": 0.8438,
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
       "centerOffsetFromCanvas": [
         0.0,
         0.0
       ],
-      "coverage": 0.407
+      "coverage": 0.3707
     },
-    "VS-08-filled": {
-      "file": "candidates/vs08-sculpted-filled.png",
+    "JVS-03-filled-faceless": {
+      "file": "candidates/jvs03-deep-valleys-filled-faceless.png",
+      "faceVisible": false,
+      "materialState": "filled",
       "bbox": [
-        20,
-        20,
-        236,
-        236
+        21,
+        24,
+        235,
+        232
       ],
-      "bboxWidthFraction": 0.8438,
-      "bboxHeightFraction": 0.8438,
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
       "centerOffsetFromCanvas": [
         0.0,
         0.0
       ],
-      "coverage": 0.4017
+      "coverage": 0.3707
     },
-    "VS-08-empty": {
-      "file": "candidates/vs08-sculpted-empty.png",
+    "JVS-03-empty-faceless": {
+      "file": "candidates/jvs03-deep-valleys-empty-faceless.png",
+      "faceVisible": false,
+      "materialState": "empty",
       "bbox": [
-        20,
-        20,
-        236,
-        236
+        21,
+        24,
+        235,
+        232
       ],
-      "bboxWidthFraction": 0.8438,
-      "bboxHeightFraction": 0.8438,
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
       "centerOffsetFromCanvas": [
         0.0,
         0.0
       ],
-      "coverage": 0.4017
+      "coverage": 0.3707
+    },
+    "JVS-03-empty-smile": {
+      "file": "candidates/jvs03-deep-valleys-empty-smile.png",
+      "faceVisible": true,
+      "materialState": "empty",
+      "bbox": [
+        21,
+        24,
+        235,
+        232
+      ],
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.3707
+    },
+    "JVS-04-filled-smile": {
+      "file": "candidates/jvs04-central-inflation-filled-smile.png",
+      "faceVisible": true,
+      "materialState": "filled",
+      "bbox": [
+        21,
+        24,
+        235,
+        232
+      ],
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4021
+    },
+    "JVS-04-filled-faceless": {
+      "file": "candidates/jvs04-central-inflation-filled-faceless.png",
+      "faceVisible": false,
+      "materialState": "filled",
+      "bbox": [
+        21,
+        24,
+        235,
+        232
+      ],
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4021
+    },
+    "JVS-04-empty-faceless": {
+      "file": "candidates/jvs04-central-inflation-empty-faceless.png",
+      "faceVisible": false,
+      "materialState": "empty",
+      "bbox": [
+        21,
+        24,
+        235,
+        232
+      ],
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4021
+    },
+    "JVS-04-empty-smile": {
+      "file": "candidates/jvs04-central-inflation-empty-smile.png",
+      "faceVisible": true,
+      "materialState": "empty",
+      "bbox": [
+        21,
+        24,
+        235,
+        232
+      ],
+      "bboxWidthFraction": 0.8359,
+      "bboxHeightFraction": 0.8125,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4021
+    },
+    "JVS-05-filled-smile": {
+      "file": "candidates/jvs05-organic-asymmetry-filled-smile.png",
+      "faceVisible": true,
+      "materialState": "filled",
+      "bbox": [
+        28,
+        27,
+        228,
+        229
+      ],
+      "bboxWidthFraction": 0.7812,
+      "bboxHeightFraction": 0.7891,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.36
+    },
+    "JVS-05-filled-faceless": {
+      "file": "candidates/jvs05-organic-asymmetry-filled-faceless.png",
+      "faceVisible": false,
+      "materialState": "filled",
+      "bbox": [
+        28,
+        27,
+        228,
+        229
+      ],
+      "bboxWidthFraction": 0.7812,
+      "bboxHeightFraction": 0.7891,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.36
+    },
+    "JVS-05-empty-faceless": {
+      "file": "candidates/jvs05-organic-asymmetry-empty-faceless.png",
+      "faceVisible": false,
+      "materialState": "empty",
+      "bbox": [
+        28,
+        27,
+        228,
+        229
+      ],
+      "bboxWidthFraction": 0.7812,
+      "bboxHeightFraction": 0.7891,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.36
+    },
+    "JVS-05-empty-smile": {
+      "file": "candidates/jvs05-organic-asymmetry-empty-smile.png",
+      "faceVisible": true,
+      "materialState": "empty",
+      "bbox": [
+        28,
+        27,
+        228,
+        229
+      ],
+      "bboxWidthFraction": 0.7812,
+      "bboxHeightFraction": 0.7891,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.36
+    },
+    "JVS-06-filled-smile": {
+      "file": "candidates/jvs06-soft-translucent-filled-smile.png",
+      "faceVisible": true,
+      "materialState": "filled",
+      "bbox": [
+        22,
+        24,
+        234,
+        232
+      ],
+      "bboxWidthFraction": 0.8281,
+      "bboxHeightFraction": 0.8125,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4005
+    },
+    "JVS-06-filled-faceless": {
+      "file": "candidates/jvs06-soft-translucent-filled-faceless.png",
+      "faceVisible": false,
+      "materialState": "filled",
+      "bbox": [
+        22,
+        24,
+        234,
+        232
+      ],
+      "bboxWidthFraction": 0.8281,
+      "bboxHeightFraction": 0.8125,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4005
+    },
+    "JVS-06-empty-faceless": {
+      "file": "candidates/jvs06-soft-translucent-empty-faceless.png",
+      "faceVisible": false,
+      "materialState": "empty",
+      "bbox": [
+        22,
+        24,
+        234,
+        232
+      ],
+      "bboxWidthFraction": 0.8281,
+      "bboxHeightFraction": 0.8125,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4005
+    },
+    "JVS-06-empty-smile": {
+      "file": "candidates/jvs06-soft-translucent-empty-smile.png",
+      "faceVisible": true,
+      "materialState": "empty",
+      "bbox": [
+        22,
+        24,
+        234,
+        232
+      ],
+      "bboxWidthFraction": 0.8281,
+      "bboxHeightFraction": 0.8125,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4005
+    },
+    "JVS-07-filled-smile": {
+      "file": "candidates/jvs07-chubby-jelly-filled-smile.png",
+      "faceVisible": true,
+      "materialState": "filled",
+      "bbox": [
+        23,
+        24,
+        233,
+        232
+      ],
+      "bboxWidthFraction": 0.8203,
+      "bboxHeightFraction": 0.8125,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4231
+    },
+    "JVS-07-filled-faceless": {
+      "file": "candidates/jvs07-chubby-jelly-filled-faceless.png",
+      "faceVisible": false,
+      "materialState": "filled",
+      "bbox": [
+        23,
+        24,
+        233,
+        232
+      ],
+      "bboxWidthFraction": 0.8203,
+      "bboxHeightFraction": 0.8125,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4231
+    },
+    "JVS-07-empty-faceless": {
+      "file": "candidates/jvs07-chubby-jelly-empty-faceless.png",
+      "faceVisible": false,
+      "materialState": "empty",
+      "bbox": [
+        23,
+        24,
+        233,
+        232
+      ],
+      "bboxWidthFraction": 0.8203,
+      "bboxHeightFraction": 0.8125,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4231
+    },
+    "JVS-07-empty-smile": {
+      "file": "candidates/jvs07-chubby-jelly-empty-smile.png",
+      "faceVisible": true,
+      "materialState": "empty",
+      "bbox": [
+        23,
+        24,
+        233,
+        232
+      ],
+      "bboxWidthFraction": 0.8203,
+      "bboxHeightFraction": 0.8125,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4231
+    },
+    "JVS-08-filled-smile": {
+      "file": "candidates/jvs08-soft-deep-plush-filled-smile.png",
+      "faceVisible": true,
+      "materialState": "filled",
+      "bbox": [
+        23,
+        25,
+        233,
+        231
+      ],
+      "bboxWidthFraction": 0.8203,
+      "bboxHeightFraction": 0.8047,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.3829
+    },
+    "JVS-08-filled-faceless": {
+      "file": "candidates/jvs08-soft-deep-plush-filled-faceless.png",
+      "faceVisible": false,
+      "materialState": "filled",
+      "bbox": [
+        23,
+        25,
+        233,
+        231
+      ],
+      "bboxWidthFraction": 0.8203,
+      "bboxHeightFraction": 0.8047,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.3829
+    },
+    "JVS-08-empty-faceless": {
+      "file": "candidates/jvs08-soft-deep-plush-empty-faceless.png",
+      "faceVisible": false,
+      "materialState": "empty",
+      "bbox": [
+        23,
+        25,
+        233,
+        231
+      ],
+      "bboxWidthFraction": 0.8203,
+      "bboxHeightFraction": 0.8047,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.3829
+    },
+    "JVS-08-empty-smile": {
+      "file": "candidates/jvs08-soft-deep-plush-empty-smile.png",
+      "faceVisible": true,
+      "materialState": "empty",
+      "bbox": [
+        23,
+        25,
+        233,
+        231
+      ],
+      "bboxWidthFraction": 0.8203,
+      "bboxHeightFraction": 0.8047,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.3829
     }
   },
-  "filledEmptyParity": {
-    "VS-01": {
-      "bboxMatch": true,
-      "centerMatch": true
+  "geometryParity": {
+    "JVS-01": {
+      "filledFacelessVsEmptyFacelessBbox": true,
+      "filledFacelessVsEmptyFacelessCenter": true,
+      "filledSmileVsEmptyFacelessBbox": true,
+      "filledSmileVsEmptyFacelessCenter": true
     },
-    "VS-02": {
-      "bboxMatch": true,
-      "centerMatch": true
+    "JVS-02": {
+      "filledFacelessVsEmptyFacelessBbox": true,
+      "filledFacelessVsEmptyFacelessCenter": true,
+      "filledSmileVsEmptyFacelessBbox": true,
+      "filledSmileVsEmptyFacelessCenter": true
     },
-    "VS-03": {
-      "bboxMatch": true,
-      "centerMatch": true
+    "JVS-03": {
+      "filledFacelessVsEmptyFacelessBbox": true,
+      "filledFacelessVsEmptyFacelessCenter": true,
+      "filledSmileVsEmptyFacelessBbox": true,
+      "filledSmileVsEmptyFacelessCenter": true
     },
-    "VS-04": {
-      "bboxMatch": true,
-      "centerMatch": true
+    "JVS-04": {
+      "filledFacelessVsEmptyFacelessBbox": true,
+      "filledFacelessVsEmptyFacelessCenter": true,
+      "filledSmileVsEmptyFacelessBbox": true,
+      "filledSmileVsEmptyFacelessCenter": true
     },
-    "VS-05": {
-      "bboxMatch": true,
-      "centerMatch": true
+    "JVS-05": {
+      "filledFacelessVsEmptyFacelessBbox": true,
+      "filledFacelessVsEmptyFacelessCenter": true,
+      "filledSmileVsEmptyFacelessBbox": true,
+      "filledSmileVsEmptyFacelessCenter": true
     },
-    "VS-06": {
-      "bboxMatch": true,
-      "centerMatch": true
+    "JVS-06": {
+      "filledFacelessVsEmptyFacelessBbox": true,
+      "filledFacelessVsEmptyFacelessCenter": true,
+      "filledSmileVsEmptyFacelessBbox": true,
+      "filledSmileVsEmptyFacelessCenter": true
     },
-    "VS-07": {
-      "bboxMatch": true,
-      "centerMatch": true
+    "JVS-07": {
+      "filledFacelessVsEmptyFacelessBbox": true,
+      "filledFacelessVsEmptyFacelessCenter": true,
+      "filledSmileVsEmptyFacelessBbox": true,
+      "filledSmileVsEmptyFacelessCenter": true
     },
-    "VS-08": {
-      "bboxMatch": true,
-      "centerMatch": true
+    "JVS-08": {
+      "filledFacelessVsEmptyFacelessBbox": true,
+      "filledFacelessVsEmptyFacelessCenter": true,
+      "filledSmileVsEmptyFacelessBbox": true,
+      "filledSmileVsEmptyFacelessCenter": true
     }
   },
   "actualDisplaySizes390x540": [

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Build review sheets for the procedural victory star exploration.
+"""Build review sheets for the organic jelly victory star exploration.
 
-Reads the Blender master renders from `docs/artwork/victory-stars/masters/`
-and metadata from `renders/metadata.json`, writes alpha-aware 256px candidate
-sprites under `candidates/`, and composes the design-review contact sheets.
+Reads Blender masters from `docs/artwork/victory-stars/masters/` and metadata
+from `renders/metadata.json`, writes alpha-aware 256px candidate sprites under
+`candidates/`, and composes contact, state, context, composition and actual-size
+review sheets.
 
 Run: python3 tools/build_victory_star_sheets.py
 """
@@ -42,11 +43,9 @@ VICTORY_STAR_LAYOUT = [
 ]
 REFERENCE = (360, 205)
 BASE_STAR_UNITS = 94
-
-# CSS at a 390 x 540 viewport: modal width 374, border 4, padding 17.28 each,
-# `.victory-stars` width = min(100%, 360px, 42vh) = 226.8px.
 NARROW_STARS_WIDTH = 226.8
 DESKTOP_STARS_WIDTH = 360.0
+SHORTLIST = {'JVS-01', 'JVS-03', 'JVS-05', 'JVS-06'}
 
 
 def font(size: int, bold: bool = False):
@@ -89,7 +88,6 @@ def alpha_stats(image: Image.Image):
 
 
 def prepare_candidates(meta):
-    """Downsample masters to 256px candidate sprites and report alpha stats."""
     cand_dir = OUT / 'candidates'
     cand_dir.mkdir(parents=True, exist_ok=True)
     images = {}
@@ -102,6 +100,8 @@ def prepare_candidates(meta):
         images[(shot['id'], shot['state'])] = image
         stats[f'{shot["id"]}-{shot["state"]}'] = {
             'file': str(rel),
+            'faceVisible': shot['faceVisible'],
+            'materialState': shot['materialState'],
             **alpha_stats(image),
         }
     return images, stats
@@ -111,66 +111,118 @@ def contact_sheet(meta, images):
     candidates = meta['candidates']
     cols = 4
     rows = math.ceil(len(candidates) / cols)
-    tile_w, tile_h = 360, 424
-    margin, gap, header = 28, 16, 78
+    tile_w, tile_h = 370, 448
+    margin, gap, header = 28, 16, 86
     width = margin * 2 + cols * tile_w + (cols - 1) * gap
     height = header + margin + rows * tile_h + (rows - 1) * gap
     canvas = Image.new('RGB', (width, height), BG)
     draw = ImageDraw.Draw(canvas)
-    draw.text((margin, 20), 'Victory reward stars — geometry exploration', font=font(30, True), fill=INK)
-    draw.text((margin, 55), 'Eight inflated candy candidates under the shared authentic yellow-candy material, lighting rig and orthographic camera. VS-01…VS-08 are stable explorer IDs.',
-              font=font(14), fill=MUTED)
+    draw.text((margin, 18), 'Organic jelly victory stars | geometry and material studies', font=font(28, True), fill=INK)
+    draw.text((margin, 52), 'Eight smiling candidates under the shared authentic lighting rig, camera and color management. JVS-01...JVS-08 are stable explorer IDs.',
+              font=font(13), fill=MUTED)
     for index, candidate in enumerate(candidates):
         col, row = index % cols, index // cols
         x = margin + col * (tile_w + gap)
         y = header + row * (tile_h + gap)
         rounded_card(draw, (x, y, x + tile_w, y + tile_h))
-        sprite = resize_premultiplied(images[(candidate['id'], 'filled')], 236, 236)
-        canvas.paste(sprite, (x + (tile_w - 236) // 2, y + 14), sprite)
+        sprite = resize_premultiplied(images[(candidate['id'], 'filled-smile')], 236, 236)
+        canvas.paste(sprite, (x + (tile_w - 236) // 2, y + 12), sprite)
         p = candidate['params']
-        text_center(draw, x + tile_w / 2, y + 258, f"{candidate['id']} | {candidate['label']}", font(20, True), INK)
+        text_center(draw, x + tile_w / 2, y + 254, f"{candidate['id']} | {candidate['label']}", font(19, True), INK)
+        text_center(draw, x + tile_w / 2, y + 281, candidate['study'], font(11), ACCENT)
         lines = [
-            f"inner {p['inner_radius']:.2f} | arm full {p['arm_fullness']:.2f} | tip {p['outer_tip_roundness']:.2f} | corner {p['inner_corner_roundness']:.2f}",
-            f"thickness {p['thickness']:.2f} | front/back {p['front_inflation']:.2f}/{p['back_inflation']:.2f} | arm bulge {p['arm_surface_bulge']:.2f}",
-            f"orientation x/y/z {p['orientation']['x']:g}° / {p['orientation']['y']:g}° / {p['orientation']['z']:g}°",
+            f"inner {p['inner_radius']:.2f} | arm full {p['arm_fullness']:.2f} | tip {p['arm_tip_curvature']:.2f} | valley {p['concave_valley_curvature']:.2f} | central {p['central_body_inflation']:.2f}",
+            f"thickness {p['thickness']:.2f} | front/back {p['front_inflation']:.2f}/{p['back_inflation']:.2f} | arm bulge {p['arm_surface_bulge']:.2f} | asym {p['organic_asymmetry']:.2f}",
+            f"rough {p['roughness']:.2f} | SSS {p['subsurface_scattering']:.2f} | trans {p['transmission']:.2f} | face depth {p['face_depth']:.3f} | orient {p['orientation']['x']:g}/{p['orientation']['y']:g}/{p['orientation']['z']:g}",
         ]
         for line_index, line in enumerate(lines):
-            text_center(draw, x + tile_w / 2, y + 294 + line_index * 21, line, font(11), MUTED)
+            text_center(draw, x + tile_w / 2, y + 306 + line_index * 19, line, font(10), MUTED)
+        text_center(draw, x + tile_w / 2, y + 380, 'smiling variant shown; faceless available from same body geometry', font(10), MUTED)
     canvas.save(OUT / 'candidate-contact-sheet.png')
 
 
-def filled_empty_sheet(meta, images):
-    production_filled = Image.open(SOURCE / 'ui-star-filled.png').convert('RGBA')
-    production_empty = Image.open(SOURCE / 'ui-star-empty.png').convert('RGBA')
+def _pair_cards(meta, images, states, filename, title, subtitle, include_current=True):
     entries = [
-        (c['id'], c['label'], images[(c['id'], 'filled')], images[(c['id'], 'empty')])
+        (c['id'], c['label'], [images[(c['id'], state)] for state in states])
         for c in meta['candidates']
     ]
-    entries.append(('Current', 'Production baseline', production_filled, production_empty))
-    cols = 3
+    if include_current:
+        current = [Image.open(SOURCE / 'ui-star-filled.png').convert('RGBA'),
+                   Image.open(SOURCE / 'ui-star-empty.png').convert('RGBA')]
+        entries.append(('Current', 'Production baseline', current[:len(states)] if len(states) == 2 else current))
+    count = len(states)
+    cols = 3 if count == 2 else 2
     rows = math.ceil(len(entries) / cols)
-    tile_w, tile_h = 330, 258
-    margin, gap, header = 28, 16, 78
+    tile_w, tile_h = 360, 272
+    margin, gap, header = 28, 16, 82
     width = margin * 2 + cols * tile_w + (cols - 1) * gap
     height = header + margin + rows * tile_h + (rows - 1) * gap
     canvas = Image.new('RGB', (width, height), BG)
     draw = ImageDraw.Draw(canvas)
-    draw.text((margin, 20), 'Filled / empty state parity', font=font(30, True), fill=INK)
-    draw.text((margin, 55), 'Every pair shares identical geometry, orientation, camera framing, pivot and 256px sprite dimensions. Only the material changes.',
-              font=font(15), fill=MUTED)
-    for index, (cid, label, filled, empty) in enumerate(entries):
+    draw.text((margin, 18), title, font=font(28, True), fill=INK)
+    draw.text((margin, 52), subtitle, font=font(13), fill=MUTED)
+    thumb = 126 if count == 2 else 104
+    for index, (cid, label, sprites) in enumerate(entries):
         col, row = index % cols, index // cols
         x = margin + col * (tile_w + gap)
         y = header + row * (tile_h + gap)
         rounded_card(draw, (x, y, x + tile_w, y + tile_h))
-        for state_index, (sprite, state_label) in enumerate(((filled, 'FILLED'), (empty, 'EMPTY'))):
-            thumb = resize_premultiplied(sprite, 132, 132)
-            sx = x + 20 + state_index * 150
-            canvas.paste(thumb, (sx + 9, y + 18), thumb)
-            text_center(draw, sx + 75, y + 158, state_label, font(12, True), ACCENT if state_index == 0 else MUTED)
-        text_center(draw, x + tile_w / 2, y + 192, f'{cid} | {label}', font(18, True), INK)
-        text_center(draw, x + tile_w / 2, y + 220, 'same silhouette | same pivot', font(11), MUTED)
-    canvas.save(OUT / 'filled-empty-comparison.png')
+        total_w = count * thumb + (count - 1) * (tile_w - 24 * 2 - count * thumb) // max(1, count - 1)
+        start_x = x + (tile_w - total_w) // 2
+        for state_index, sprite in enumerate(sprites):
+            small = resize_premultiplied(sprite, thumb, thumb)
+            sx = start_x + state_index * (thumb + (total_w - count * thumb) // max(1, count - 1))
+            canvas.paste(small, (sx, y + 16), small)
+            caption = states[state_index].replace('-', ' ').upper() if cid != 'Current' else ('FILLED', 'EMPTY')[state_index]
+            text_center(draw, sx + thumb / 2, y + 148, caption, font(11, True), ACCENT if state_index == 0 else MUTED)
+        text_center(draw, x + tile_w / 2, y + 190, f'{cid} | {label}', font(18, True), INK)
+        text_center(draw, x + tile_w / 2, y + 220, 'same base star geometry, framing, orientation and pivot', font(10), MUTED)
+    canvas.save(OUT / filename)
+
+
+def filled_empty_sheet(meta, images):
+    _pair_cards(meta, images, ('filled-smile', 'empty-faceless'),
+                'filled-empty-comparison.png',
+                'Variant states | filled smiling vs unearned faceless',
+                'Base star geometry, camera, orientation, dimensions and pivot are identical; only the material and face visibility change. Empty+faceless is the default smile-reveal pairing.')
+
+
+def smiling_faceless_sheet(meta, images):
+    _pair_cards(meta, images, ('filled-smile', 'filled-faceless'),
+                'smiling-vs-faceless.png',
+                'Smiling vs faceless | same underlying candy body',
+                'Facial details are low-relief molded orange-gold geometry; disabling them leaves the inflated body and silhouette unchanged.',
+                include_current=False)
+
+
+def state_comparison_sheet(meta, images):
+    states = ['filled-smile', 'filled-faceless', 'empty-faceless', 'empty-smile']
+    margin, header = 28, 86
+    label_w = 180
+    thumb = 112
+    cell_w = 136
+    row_h = 140
+    width = margin * 2 + label_w + len(states) * cell_w
+    height = header + len(meta['candidates']) * row_h + 22
+    canvas = Image.new('RGB', (width, height), BG)
+    draw = ImageDraw.Draw(canvas)
+    draw.text((margin, 18), 'All states | smiling, faceless, filled and unearned', font=font(26, True), fill=INK)
+    draw.text((margin, 52), 'Eight candidates x four states. Unearned variants use subdued lavender; empty-smile explores showing facial detail before activation.',
+              font=font(12), fill=MUTED)
+    for column, state in enumerate(states):
+        text_center(draw, margin + label_w + column * cell_w + cell_w / 2, 66,
+                    state.replace('-', ' ').upper(), font(11, True), ACCENT if 'filled' in state else MUTED)
+    for row, candidate in enumerate(meta['candidates']):
+        y = header + row * row_h
+        if row % 2 == 0:
+            draw.rectangle((margin, y, width - margin, y + row_h - 4), fill='#FFFBFE', outline='#F0DDEE', width=1)
+        draw.text((margin + 12, y + 40), candidate['id'], font=font(15, True), fill=INK)
+        draw.text((margin + 12, y + 64), candidate['label'], font=font(12), fill=MUTED)
+        for column, state in enumerate(states):
+            sprite = resize_premultiplied(images[(candidate['id'], state)], thumb, thumb)
+            x = margin + label_w + column * cell_w + (cell_w - thumb) // 2
+            canvas.paste(sprite, (x, y + (row_h - thumb) // 2 - 2), sprite)
+    canvas.save(OUT / 'state-comparison.png')
 
 
 def context_sheet(meta, images):
@@ -199,17 +251,16 @@ def context_sheet(meta, images):
     height = header + rows_existing * tile_h + 120 + 2 * tile_h + 80
     canvas = Image.new('RGB', (width, height), BG)
     draw = ImageDraw.Draw(canvas)
-    draw.text((margin, 18), 'Star candidates alongside the existing candy, booster and UI artwork', font=font(27, True), fill=INK)
-    draw.text((margin, 50), 'All artwork below is shown at the same 112px runtime display size. Existing candy, booster and current-star files come from docs/artwork/source/.',
+    draw.text((margin, 18), 'Organic star candidates alongside existing candy, booster and UI artwork', font=font(26, True), fill=INK)
+    draw.text((margin, 50), 'All artwork is shown at the same 112px runtime display size. Existing candy, booster and current-star files come from docs/artwork/source/.',
               font=font(13), fill=MUTED)
 
-    def draw_grid(items, start_y, label_key):
-        for index, item in enumerate(items):
+    def draw_grid(items, start_y):
+        for index, (label, sprite) in enumerate(items):
             col, row = index % cols, index // cols
             x = margin + col * (tile_w + gap)
             y = start_y + row * tile_h
             rounded_card(draw, (x, y, x + tile_w, y + tile_h), radius=14)
-            label, sprite = item
             if sprite.width > 112 or sprite.height > 112:
                 sprite = resize_premultiplied(sprite.convert('RGBA'), 112, 112)
             else:
@@ -217,12 +268,11 @@ def context_sheet(meta, images):
             canvas.paste(sprite, (x + (tile_w - 112) // 2, y + 8), sprite)
             text_center(draw, x + tile_w / 2, y + 126, label, font(10, True), MUTED)
 
-    existing_items = [(label, Image.open(SOURCE / filename).convert('RGBA')) for label, filename in existing]
-    draw_grid(existing_items, header, 'existing')
+    draw_grid([(label, Image.open(SOURCE / filename).convert('RGBA')) for label, filename in existing], header)
     section2_y = header + rows_existing * tile_h + 24
-    draw.text((margin, section2_y), 'Proposed star candidates (filled, 112px display size)', font=font(18, True), fill=INK)
-    candidate_items = [(f"{c['id']} | {c['label']}", images[(c['id'], 'filled')]) for c in meta['candidates']]
-    draw_grid(candidate_items, section2_y + 34, 'candidate')
+    draw.text((margin, section2_y), 'Proposed organic jelly stars (filled smiling, 112px display size)', font=font(18, True), fill=INK)
+    draw_grid([(f"{c['id']} | {c['label']}", images[(c['id'], 'filled-smile')]) for c in meta['candidates']],
+              section2_y + 34)
     canvas.save(OUT / 'candidates-with-candies-boosters.png')
 
 
@@ -231,7 +281,6 @@ def cover_image(image: Image.Image, size):
 
 
 def transform_sprite(sprite: Image.Image, size: tuple[float, float], rotation_deg: float):
-    """Premultiplied-alpha resize + CSS-equivalent Z rotation."""
     target_w, target_h = int(round(size[0])), int(round(size[1]))
     scaled = resize_premultiplied(sprite, target_w, target_h)
     if abs(rotation_deg) < 1e-6:
@@ -239,7 +288,6 @@ def transform_sprite(sprite: Image.Image, size: tuple[float, float], rotation_de
     arr = np.asarray(scaled, dtype=np.float32) / 255.0
     alpha = arr[..., 3]
     prem = [arr[..., c] * alpha for c in range(3)]
-    # PIL rotates counter-clockwise for positive angles; CSS rotates clockwise.
     angle = -rotation_deg
     rotated_alpha = np.asarray(
         Image.fromarray(alpha, mode='F').rotate(angle, resample=Image.Resampling.BICUBIC, expand=True),
@@ -261,25 +309,24 @@ def transform_sprite(sprite: Image.Image, size: tuple[float, float], rotation_de
 
 def compose_panel(images, candidate_id, stars, panel_size, panel_source):
     panel = cover_image(panel_source, panel_size).convert('RGBA')
-    # Scale composition mapping from the 360 x 205 reference.
     sx = panel_size[0] / REFERENCE[0]
     sy = panel_size[1] / REFERENCE[1]
     base_px = panel_size[0] * BASE_STAR_UNITS / REFERENCE[0]
     for index, slot in enumerate(VICTORY_STAR_LAYOUT):
-        state = 'filled' if index < stars else 'empty'
+        # Earned slots smile; unearned slots stay faceless to support the
+        # smile-reveal-on-activation direction.
+        state = 'filled-smile' if index < stars else 'empty-faceless'
         size_px = base_px * slot['scale']
         sprite = transform_sprite(images[(candidate_id, state)], (size_px, size_px), slot['rotation'])
         cx = slot['x'] * sx
         cy = slot['y'] * sy
-        px = int(round(cx - sprite.width / 2))
-        py = int(round(cy - sprite.height / 2))
-        panel.alpha_composite(sprite, (px, py))
+        panel.alpha_composite(sprite, (int(round(cx - sprite.width / 2)), int(round(cy - sprite.height / 2))))
     return panel.convert('RGB')
 
 
 def composition_sheet(meta, images, shortlist=False):
     panel_source = Image.open(SOURCE / 'ui-panel.png').convert('RGBA')
-    candidates = meta['candidates'] if not shortlist else [c for c in meta['candidates'] if c['id'] in {'VS-01', 'VS-06', 'VS-07', 'VS-08'}]
+    candidates = [c for c in meta['candidates'] if not shortlist or c['id'] in SHORTLIST]
     if shortlist:
         panel_w, panel_h = 360, 205
         cols, gap, margin, header = len(candidates), 22, 28, 96
@@ -292,9 +339,10 @@ def composition_sheet(meta, images, shortlist=False):
     total_h = header + 3 * row_h + margin
     canvas = Image.new('RGB', (total_w, total_h), BG)
     draw = ImageDraw.Draw(canvas)
-    title = 'Ascending victory composition (1, 2 and 3 earned stars)' if shortlist else 'Ascending victory composition — all eight candidates'
+    title = ('Ascending victory composition | shortlist' if shortlist
+             else 'Ascending victory composition | all eight candidates')
     draw.text((margin, 18), title, font=font(28, True), fill=INK)
-    draw.text((margin, 54), 'PR #16 reference: 360 × 205, centers (66,133)/(173,103)/(280,73), scales .78/1.08/1.38, Z rotations −30°/+19.5°/−13.5°. Unearned slots show the empty state.',
+    draw.text((margin, 54), 'PR #16 reference: 360 x 205, centers (66,133)/(173,103)/(280,73), scales .78/1.08/1.38, Z rotations -30/+19.5/-13.5. Earned = smiling filled; unearned = faceless empty.',
               font=font(12), fill=MUTED)
     for col, candidate in enumerate(candidates):
         x = margin + row_label_w + col * (panel_w + gap)
@@ -315,27 +363,28 @@ def composition_sheet(meta, images, shortlist=False):
 def actual_sizes_sheet(meta, images):
     margin, header = 28, 106
     row_h = 112
-    width = 920
+    width = 1120
     height = header + len(meta['candidates']) * row_h + 44
     canvas = Image.new('RGB', (width, height), BG)
     draw = ImageDraw.Draw(canvas)
     draw.text((margin, 18), 'Candidates at actual in-game display sizes', font=font(27, True), fill=INK)
-    draw.text((margin, 52), 'PR #16 composition at a 390 × 540 viewport: star display widths 46 / 64 / 82 px. Empties shown at the same sizes.',
+    draw.text((margin, 52), 'PR #16 composition at a 390 x 540 viewport: star display widths 46 / 64 / 82 px. Shown at 1:1: filled smiling, filled faceless, empty faceless.',
               font=font(12), fill=MUTED)
-    x_label, x_filled, x_empty = margin, margin + 210, margin + 470
-    draw.text((x_filled, 78), 'FILLED  46 / 64 / 82 px', font=font(11, True), fill=ACCENT)
-    draw.text((x_empty, 78), 'EMPTY  46 / 64 / 82 px', font=font(11, True), fill=MUTED)
+    group_x = [200, 525, 850]
+    groups = [('filled-smile', 'FILLED SMILING'), ('filled-faceless', 'FILLED FACELESS'), ('empty-faceless', 'EMPTY FACELESS')]
+    for (state, label), x in zip(groups, group_x):
+        draw.text((x, 78), f'{label} | 46 / 64 / 82 px', font=font(11, True), fill=ACCENT if 'filled-smile' == state else MUTED)
     sizes = [BASE_STAR_UNITS * slot['scale'] / REFERENCE[0] * NARROW_STARS_WIDTH
              for slot in VICTORY_STAR_LAYOUT]
     for index, candidate in enumerate(meta['candidates']):
         y = header + index * row_h
-        draw.text((x_label, y + 42), f"{candidate['id']}\n{candidate['label']}", font=font(14, True), fill=INK, spacing=4)
-        for state, start_x in (('filled', x_filled), ('empty', x_empty)):
+        draw.text((margin, y + 42), f"{candidate['id']}\n{candidate['label']}", font=font(14, True), fill=INK, spacing=4)
+        for (state, _label), start_x in zip(groups, group_x):
             cursor = start_x
             for size in sizes:
                 sprite = resize_premultiplied(images[(candidate['id'], state)], int(round(size)), int(round(size)))
                 canvas.paste(sprite, (cursor, y + (row_h - sprite.height) // 2), sprite)
-                cursor += int(round(size)) + 22
+                cursor += int(round(size)) + 18
         draw.line((margin, y + row_h - 1, width - margin, y + row_h - 1), fill='#F0DDEE', width=1)
     draw.text((margin, height - 32),
               'Desktop 900px height uses 360px composition width: 73 / 102 / 130 px. Assets contain transparent padding around the visual pivot.',
@@ -348,16 +397,24 @@ def main():
     images, stats = prepare_candidates(meta)
     contact_sheet(meta, images)
     filled_empty_sheet(meta, images)
+    smiling_faceless_sheet(meta, images)
+    state_comparison_sheet(meta, images)
     context_sheet(meta, images)
     composition_sheet(meta, images, shortlist=False)
     composition_sheet(meta, images, shortlist=True)
     actual_sizes_sheet(meta, images)
     summary = {
         'candidateSprites': stats,
-        'filledEmptyParity': {
+        'geometryParity': {
             c['id']: {
-                'bboxMatch': stats[f"{c['id']}-filled"]['bbox'] == stats[f"{c['id']}-empty"]['bbox'],
-                'centerMatch': stats[f"{c['id']}-filled"]['centerOffsetFromCanvas'] == stats[f"{c['id']}-empty"]['centerOffsetFromCanvas'],
+                'filledFacelessVsEmptyFacelessBbox': (
+                    stats[f"{c['id']}-filled-faceless"]['bbox'] == stats[f"{c['id']}-empty-faceless"]['bbox']),
+                'filledFacelessVsEmptyFacelessCenter': (
+                    stats[f"{c['id']}-filled-faceless"]['centerOffsetFromCanvas'] == stats[f"{c['id']}-empty-faceless"]['centerOffsetFromCanvas']),
+                'filledSmileVsEmptyFacelessBbox': (
+                    stats[f"{c['id']}-filled-smile"]['bbox'] == stats[f"{c['id']}-empty-faceless"]['bbox']),
+                'filledSmileVsEmptyFacelessCenter': (
+                    stats[f"{c['id']}-filled-smile"]['centerOffsetFromCanvas'] == stats[f"{c['id']}-empty-faceless"]['centerOffsetFromCanvas']),
             }
             for c in meta['candidates']
         },
@@ -371,12 +428,14 @@ def main():
         ],
     }
     (OUT / 'renders' / 'sheet-metadata.json').write_text(json.dumps(summary, indent=2) + '\n')
-    # Compact printed summary for verification logs.
-    print('filled/empty bbox parity:', all(v['bboxMatch'] for v in summary['filledEmptyParity'].values()))
+    print('filled-faceless/empty-faceless bbox parity:',
+          all(v['filledFacelessVsEmptyFacelessBbox'] for v in summary['geometryParity'].values()))
+    print('filled-smile/empty-faceless bbox parity:',
+          all(v['filledSmileVsEmptyFacelessBbox'] for v in summary['geometryParity'].values()))
     print('actual sizes 390x540:', summary['actualDisplaySizes390x540'])
     print('actual sizes desktop:', summary['actualDisplaySizesDesktop'])
     for c in meta['candidates']:
-        s = stats[f"{c['id']}-filled"]
+        s = stats[f"{c['id']}-filled-smile"]
         print(c['id'], 'bbox', s['bbox'], 'coverage', s['coverage'], 'center', s['centerOffsetFromCanvas'])
     print('wrote sheets to', OUT)
 
