@@ -76,7 +76,7 @@ export function VictoryAward({ score, stars, thresholds }: {
     <div className="victory-stars" role="img" aria-label={`Stars: ${stars} of 3`}>
       {VICTORY_STAR_LAYOUT.map((slot, index) => (
         <span
-          key={index}
+          key={slot.x}
           className={`victory-star victory-star-${index + 1}${index < litStars ? ' is-lit' : ''}`}
           data-star={index + 1}
           style={victoryStarStyle(slot)}

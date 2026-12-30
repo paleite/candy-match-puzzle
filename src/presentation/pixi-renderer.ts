@@ -1,5 +1,5 @@
 import { gsap } from 'gsap'
-import { Application, Container, Graphics, Rectangle } from 'pixi.js'
+import { Application, Container, Graphics, Rectangle, Text } from 'pixi.js'
 
 import { preloadArt, subscribeArt } from '../assets/art-loader'
 import type { EffectId } from '../assets/manifest'
@@ -222,6 +222,7 @@ class PixiSceneRenderer implements PresentationRenderer {
           status: operation.event.status,
         }
         return null
+      case 'sugarCrush': return this.executeSugarCrush(operation)
       case 'effect': return this.executeEffect(operation)
     }
   }
@@ -730,6 +731,35 @@ class PixiSceneRenderer implements PresentationRenderer {
         this.busy.delete(event.occupantId)
       },
     })
+  }
+
+  private executeSugarCrush(operation: Extract<PlanOperation, { kind: 'sugarCrush' }>): RendererHandle | null {
+    const event = operation.event
+    if (event.phase === 'post' || event.phase === 'detonate' || operation.duration <= 0) return null
+    const label = new Text({
+      text: event.phase === 'move' ? '+' + event.points : 'Sugar Crush!',
+      style: {
+        fontFamily: 'Arial, sans-serif',
+        fontSize: event.phase === 'intro' ? 45 : 24,
+        fontWeight: '900',
+        fill: 0xffe87d,
+        stroke: { color: 0x702c70, width: 5, join: 'round' },
+      },
+    })
+    label.anchor.set(0.5)
+    const point = event.phase === 'move' && event.cell !== undefined ? center(event.cell) : { x: extent / 2, y: extent / 2 }
+    label.position.set(point.x, point.y)
+    this.effectLayer.addChild(label)
+    const destroy = (): void => {
+      if (!label.destroyed) label.destroy()
+      this.scheduleRender()
+    }
+    const timeline = gsap.timeline({ onUpdate: this.scheduleRender, onComplete: destroy })
+    label.scale.set(0.65)
+    timeline.to(label.scale, { x: 1, y: 1, duration: operation.duration * 0.3, ease: 'back.out(2)' }, 0)
+    if (event.phase === 'move') timeline.to(label, { y: point.y - 28, alpha: 0, duration: operation.duration * 0.7, ease: 'power1.in' }, operation.duration * 0.3)
+    else timeline.to(label, { alpha: 0, duration: operation.duration * 0.22 }, operation.duration * 0.78)
+    return this.track({ pause: () => { timeline.pause() }, resume: () => { timeline.resume() }, cancel: () => { timeline.kill(); destroy() } })
   }
 
   private executeEffect(operation: Extract<PlanOperation, { kind: 'effect' }>): RendererHandle | null {

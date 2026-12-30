@@ -17,6 +17,12 @@ export type ResolutionEvent =
   | { kind: 'transport' }
   | { kind: 'terminal' }
   | { kind: 'stability' }
+export type SugarCrushState = Readonly<{
+  phase: 'intro' | 'moves' | 'specials' | 'post'
+  movesBeforeBonus: number
+  conversionsLeft: number
+  movesAwarded: number
+}>
 export type StabilityState = Readonly<{ previousReasonableStable: boolean }>
 export type Resolution = Readonly<{
   game: Game
@@ -30,9 +36,10 @@ export type Resolution = Readonly<{
   presentation: PresentationLog
   wave: WaveState
   stability: StabilityState
+  sugarCrush: SugarCrushState | null
 }>
 export function createResolution(game: Game): Resolution {
-  return { game, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), presentation: emptyPresentationLog(), wave: emptyWaveState(), stability: { previousReasonableStable: false } }
+  return { game, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), presentation: emptyPresentationLog(), wave: emptyWaveState(), stability: { previousReasonableStable: false }, sugarCrush: null }
 }
 
 /** Keep at most one pending match wakeup at the earliest required tick. */

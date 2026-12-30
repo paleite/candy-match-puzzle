@@ -33,6 +33,7 @@ export type EditorAction =
   | Readonly<{ type: 'PAINT_CELL'; index: number }>
   | Readonly<{ type: 'SET_TEXT'; field: 'id' | 'title'; value: string }>
   | Readonly<{ type: 'SET_NUMBER'; field: 'moves' | 'targetCount' | 'seed'; value: number }>
+  | Readonly<{ type: 'SET_MODE'; value: Level['mode'] }>
   | Readonly<{ type: 'SET_TARGET_COLOR'; value: Color }>
   | Readonly<{ type: 'SET_WEIGHT'; index: number; value: number }>
   | Readonly<{ type: 'SET_STAR_THRESHOLD'; index: 0 | 1; value: number }>
@@ -230,6 +231,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
           : { ...state.level, seed: action.value }
       return commit(state, candidate)
     }
+    case 'SET_MODE':
+      return commit(state, { ...state.level, mode: action.value })
     case 'SET_TARGET_COLOR':
       return commit(state, { ...state.level, targetColor: action.value })
     case 'SET_WEIGHT': {

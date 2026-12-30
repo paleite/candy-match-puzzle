@@ -7,6 +7,7 @@ const FULL_SHAPE: readonly string[] = Array.from({ length: BOARD_SIZE }, () => '
 type Color = Level['targetColor']
 
 type CampaignSpec = Readonly<{
+  mode?: Level['mode']
   moves: number
   colors: 4 | 5
   targetColor?: Color
@@ -79,15 +80,22 @@ function makeLevel(index: number, spec: CampaignSpec): Level {
   const frostingTotal = frosting.reduce((total, layers) => total + layers, 0)
   const weights: Level['weights'] = spec.colors === 4 ? [1, 1, 1, 1, 0, 0] : [1, 1, 1, 1, 1, 0]
   const baseScore = 900 + spec.moves * 30 + targetCount * 25 + jellyTotal * 20 + frostingTotal * 30
+  // Provisional bonus allowances keep the old thresholds meaningful after Sugar Crush.
+  // Light up does not convert moves. Recalibrate against campaign playtest distributions.
+  const bonusAllowance = spec.mode === 'light-up' ? [0, 0] : [
+    3000 * Math.ceil(spec.moves * 0.1),
+    3000 * Math.ceil(spec.moves * 0.2),
+  ]
   return LevelSchema.parse({
     id: 'level-' + index,
     version: 1,
     title: 'Level ' + index,
+    mode: spec.mode ?? 'order',
     topology,
     moves: spec.moves,
     targetColor,
     targetCount,
-    starThresholds: [baseScore, Math.round(baseScore * 1.65)],
+    starThresholds: [baseScore + bonusAllowance[0]!, Math.round(baseScore * 1.65) + bonusAllowance[1]!],
     weights,
     seed: 100 + index,
     jelly,
@@ -212,6 +220,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 4 colors, short intro on a contiguous rounded board with dense jelly.
   makeLevel(5, {
+    mode: 'light-up',
     moves: 15,
     colors: 4,
     targetColor: 'red',
@@ -238,6 +247,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, double-jelly center.
   makeLevel(6, {
+    mode: 'light-up',
     moves: 21,
     colors: 5,
     targetColor: 'green',
@@ -417,6 +427,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, all-playable jelly cover.
   makeLevel(12, {
+    mode: 'light-up',
     moves: 25,
     colors: 5,
     targetColor: 'blue',
@@ -443,6 +454,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 5 colors, all-jelly cover with double-layer frosting.
   makeLevel(13, {
+    mode: 'jelly-order',
     moves: 30,
     colors: 5,
     targetColor: 'purple',
@@ -507,6 +519,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, dense double-jelly layers.
   makeLevel(15, {
+    mode: 'light-up',
     moves: 25,
     colors: 5,
     targetColor: 'yellow',
@@ -533,6 +546,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 5 colors, double-jelly layers.
   makeLevel(16, {
+    mode: 'jelly-order',
     moves: 25,
     colors: 5,
     targetColor: 'green',
@@ -587,6 +601,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, large double-jelly board.
   makeLevel(18, {
+    mode: 'light-up',
     moves: 25,
     colors: 5,
     targetColor: 'red',
@@ -613,6 +628,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 5 colors, connected board with mixed jelly and frosting layers.
   makeLevel(19, {
+    mode: 'jelly-order',
     moves: 27,
     colors: 5,
     targetColor: 'blue',
@@ -708,6 +724,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, stepped board with double-layer jelly heart.
   makeLevel(22, {
+    mode: 'light-up',
     moves: 22,
     colors: 5,
     targetColor: 'blue',
@@ -771,6 +788,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 5 colors, rounded double-jelly ring with light blockers.
   makeLevel(24, {
+    mode: 'jelly-order',
     moves: 22,
     colors: 5,
     targetColor: 'yellow',
@@ -845,6 +863,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, notched board with a double-jelly core.
   makeLevel(26, {
+    mode: 'light-up',
     moves: 28,
     colors: 5,
     targetColor: 'purple',
@@ -871,6 +890,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 5 colors, side vents with ordered turtles and jelly bands.
   makeLevel(27, {
+    mode: 'jelly-order',
     moves: 30,
     colors: 5,
     targetColor: 'blue',
@@ -955,6 +975,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, rounded board with a double-jelly center.
   makeLevel(29, {
+    mode: 'light-up',
     moves: 27,
     colors: 5,
     targetColor: 'green',
@@ -981,6 +1002,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 5 colors, diamond board with light turtle corner posts.
   makeLevel(30, {
+    mode: 'jelly-order',
     moves: 27,
     colors: 5,
     targetColor: 'purple',
@@ -1065,6 +1087,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, central vents with double-jelly flanks.
   makeLevel(32, {
+    mode: 'light-up',
     moves: 30,
     colors: 5,
     targetColor: 'red',
@@ -1091,6 +1114,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 5 colors, ring board with layered edges and turtle posts.
   makeLevel(33, {
+    mode: 'jelly-order',
     moves: 31,
     colors: 5,
     targetColor: 'green',
@@ -1175,6 +1199,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, wing-shaped board with a double-jelly band.
   makeLevel(35, {
+    mode: 'light-up',
     moves: 29,
     colors: 5,
     targetColor: 'yellow',
@@ -1201,6 +1226,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 5 colors, rounded board with turtle islands.
   makeLevel(36, {
+    mode: 'jelly-order',
     moves: 28,
     colors: 5,
     targetColor: 'purple',
@@ -1285,6 +1311,7 @@ export const levels: readonly Level[] = [
   }),
   // Light-up/jelly, 5 colors, T-shaped board with a double-jelly spine.
   makeLevel(38, {
+    mode: 'light-up',
     moves: 27,
     colors: 5,
     targetColor: 'yellow',
@@ -1311,6 +1338,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 4 colors, lane board with dense double-jelly rows.
   makeLevel(39, {
+    mode: 'jelly-order',
     moves: 24,
     colors: 4,
     targetColor: 'green',
@@ -1338,6 +1366,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly order, 5 colors, final frame board with turtle posts and dense jelly.
   makeLevel(40, {
+    mode: 'jelly-order',
     moves: 32,
     colors: 5,
     targetColor: 'purple',
@@ -1413,6 +1442,7 @@ export const levels: readonly Level[] = [
   }),
   // Twin channels.
   makeLevel(42, {
+    mode: 'light-up',
     moves: 27,
     colors: 5,
     targetColor: 'blue',
@@ -1466,6 +1496,7 @@ export const levels: readonly Level[] = [
   }),
   // Frosted core.
   makeLevel(44, {
+    mode: 'jelly-order',
     moves: 23,
     colors: 5,
     targetColor: 'purple',
@@ -1493,6 +1524,7 @@ export const levels: readonly Level[] = [
   }),
   // Diamond clearing.
   makeLevel(45, {
+    mode: 'light-up',
     moves: 14,
     colors: 4,
     targetColor: 'yellow',
@@ -1536,6 +1568,7 @@ export const levels: readonly Level[] = [
   }),
   // Twin bays.
   makeLevel(47, {
+    mode: 'light-up',
     moves: 28,
     colors: 5,
     targetColor: 'green',
@@ -1562,6 +1595,7 @@ export const levels: readonly Level[] = [
   }),
   // Turtle terrace.
   makeLevel(48, {
+    mode: 'jelly-order',
     moves: 10,
     colors: 4,
     targetColor: 'blue',
@@ -1626,6 +1660,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly perimeter.
   makeLevel(50, {
+    mode: 'light-up',
     moves: 25,
     colors: 5,
     targetColor: 'purple',
@@ -1712,6 +1747,7 @@ export const levels: readonly Level[] = [
   }),
   // Hourglass jelly.
   makeLevel(54, {
+    mode: 'light-up',
     moves: 16,
     colors: 4,
     targetColor: 'yellow',
@@ -1738,6 +1774,7 @@ export const levels: readonly Level[] = [
   }),
   // Frosted basin.
   makeLevel(55, {
+    mode: 'jelly-order',
     moves: 29,
     colors: 5,
     targetColor: 'purple',
@@ -1855,6 +1892,7 @@ export const levels: readonly Level[] = [
   }),
   // Jelly blanket.
   makeLevel(59, {
+    mode: 'jelly-order',
     moves: 27,
     colors: 5,
     targetColor: 'blue',
@@ -1882,6 +1920,7 @@ export const levels: readonly Level[] = [
   }),
   // Finale.
   makeLevel(60, {
+    mode: 'jelly-order',
     moves: 28,
     colors: 5,
     targetColor: 'purple',

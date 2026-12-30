@@ -18,6 +18,7 @@ type HudEvent = EventOf<'hud'>
 type DamageEvent = EventOf<'damage'>
 type ComboEvent = EventOf<'combo'>
 type SpecialEvent = EventOf<'special'>
+type SugarCrushEvent = EventOf<'sugarCrush'>
 type BoosterEvent = EventOf<'booster'>
 type VisualEffectEvent = DamageEvent | ComboEvent | SpecialEvent | BoosterEvent
 
@@ -42,6 +43,7 @@ export type PlanOperation = PlanOperationBase & (
   | Readonly<{ kind: 'clear'; event: RemoveEvent; occupantId: number; cell: number; impactScale: number }>
   | Readonly<{ kind: 'layer'; event: LayerEvent; cell: number }>
   | Readonly<{ kind: 'hud'; event: HudEvent }>
+  | Readonly<{ kind: 'sugarCrush'; event: SugarCrushEvent }>
   | Readonly<{ kind: 'effect'; event: VisualEffectEvent; cellDelays?: Readonly<Record<number, number>> }>
 )
 
@@ -187,6 +189,7 @@ class PlanBuilder {
   shuffleActivate: PlanOperation | null = null
   shuffleDeps: DepCandidate[] | null = null
   latestOperation: PlanOperation | null = null
+  sugarCrushGate: PlanOperation | null = null
 
   constructor(readonly recording: TurnRecording, readonly timing: PresentationTiming) {
     for (const occupant of recording.initial.occupants) {
@@ -218,7 +221,7 @@ class PlanBuilder {
     duration: number,
     milestones: Readonly<Record<string, number>> = {},
   ): PlanOperation {
-    const unique = dedupeDependencies(deps)
+    const unique = dedupeDependencies(this.sugarCrushGate ? [...deps, { op: this.sugarCrushGate, milestone: 'end', offset: 0 }] : deps)
     const start = Math.max(0, minStart, ...unique.map(dependencyStart))
     const op = {
       ...spec,
@@ -392,6 +395,7 @@ class PlanBuilder {
         case 'damage': this.damage(event); break
         case 'special': this.special(event); break
         case 'booster': this.booster(event); break
+        case 'sugarCrush': this.sugarCrush(event); break
       }
     }
     let duration = 0
@@ -512,7 +516,7 @@ class PlanBuilder {
   conversion(event: ConversionEvent): void {
     const schedule = event.cause?.special === 'bomb' ? this.bombSchedules.get(causeKey(event.cause)) : undefined
     const feedback = schedule?.feedbackOffset ?? 0
-    const effectDuration = schedule ? this.timing.bombConversionSeconds : 0
+    const effectDuration = schedule ? this.timing.bombConversionSeconds : this.sugarCrushGate && !event.cause ? this.timing.specialCreationSeconds : 0
     const deps: DepCandidate[] = [...this.baseDeps]
     this.involvedReadyDeps([event.occupantId], deps)
     const op = this.operation(event, { kind: 'conversion', event, occupantId: event.occupantId, cell: event.anchor }, deps, this.baseTime, feedback + effectDuration, { appearance: 0, feedback })
@@ -717,6 +721,18 @@ class PlanBuilder {
     let cueOffset = 0
     if (event.special === 'fish' && event.target !== undefined) cueOffset = this.timing.fishTravelSeconds
     this.addCue(event.id, effectSound(event), op.start + cueOffset)
+  }
+
+  sugarCrush(event: SugarCrushEvent): void {
+    const deps: DepCandidate[] = this.latestOperation ? [{ op: this.latestOperation, milestone: 'end', offset: 0 }] : []
+    const duration = event.phase === 'intro' ? this.timing.sugarCrushIntroSeconds
+      : event.phase === 'post' ? this.timing.sugarCrushPostSeconds
+        : event.phase === 'move' ? this.timing.sugarCrushMoveSeconds : 0
+    const op = this.operation(event, { kind: 'sugarCrush', event }, deps, this.baseTime, duration)
+    this.emit(op)
+    if (event.phase === 'intro') this.addCue(event.id, 'sfx-ui-click', op.start)
+    if (event.phase === 'move') this.addCue(event.id, 'sfx-match', op.start)
+    this.sugarCrushGate = op
   }
 
   booster(event: BoosterEvent): void {

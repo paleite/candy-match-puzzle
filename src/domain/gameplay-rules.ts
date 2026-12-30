@@ -9,6 +9,7 @@ import { emitPresentation, type Resolution, type ResolutionRules } from './resol
 import { finalizeAttempt, objectivesComplete,objectiveState } from './scoring'
 import { hasLegalCommand, shuffleEligible } from './shuffle'
 import { spawnDispensers } from './spawn'
+import { advanceSugarCrush, beginSugarCrush } from './sugar-crush'
 import { resolveStabilityTick } from './temporary-wrapped'
 
 export { hasLegalCommand }
@@ -56,10 +57,8 @@ function evaluateTerminal(state: Resolution): Resolution {
   const game = state.game
   state = clearWaves({ ...state, chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext() })
   if (game.status !== 'playing') return state
-  if (objectivesComplete(objectiveState(game))) {
-    const won = finalizeAttempt(game, 'won')
-    return emitPresentation({ ...state, game: won }, hudPresentation(won))
-  }
+  if (state.sugarCrush) return advanceSugarCrush(state)
+  if (objectivesComplete(objectiveState(game))) return beginSugarCrush(state)
   if (game.moves <= 0) {
     const lost = finalizeAttempt(game, 'lost')
     return emitPresentation({ ...state, game: lost }, hudPresentation(lost))

@@ -205,6 +205,17 @@ export function LevelEditor() {
         <TextField label="Title" value={state.level.title} revision={state.inputRevision} onCommit={value => dispatch({ type: 'SET_TEXT', field: 'title', value })} />
         <NumberField label="Moves" value={state.level.moves} revision={state.inputRevision} min={1} max={100} onCommit={value => dispatch({ type: 'SET_NUMBER', field: 'moves', value })} />
         <label className="editor-field">
+          <span>Level mode</span>
+          <select value={state.level.mode} onChange={event => {
+            const mode = event.target.value
+            if (mode === 'order' || mode === 'light-up' || mode === 'jelly-order') dispatch({ type: 'SET_MODE', value: mode })
+          }}>
+            <option value="order">Order</option>
+            <option value="light-up">Light up</option>
+            <option value="jelly-order">Jelly Order</option>
+          </select>
+        </label>
+        <label className="editor-field">
           <span>Target color</span>
           <select
             value={state.level.targetColor}

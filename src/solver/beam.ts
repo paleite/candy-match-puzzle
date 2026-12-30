@@ -60,7 +60,7 @@ export function solveBeam(level: Level, seed: number, width = 4, budget = 2000) 
     let replay = createGame(seed, level)
     for (const [from, to] of best.path) replay = move(replay, from, to).game
     if (JSON.stringify(replay) !== JSON.stringify(best.game)) throw new Error('Beam path failed replay')
-    return { reason, expanded, duplicates, pruned, shortfall: best.shortfall, movesLeft: replay.moves, path: best.path }
+    return { reason, expanded, duplicates, pruned, shortfall: best.shortfall, movesLeft: replay.result?.movesRemaining ?? replay.moves, path: best.path }
   }
 
   for (let depth = 0; depth < level.moves && frontier.length; depth++) {
@@ -70,7 +70,7 @@ export function solveBeam(level: Level, seed: number, width = 4, budget = 2000) 
         if (expanded >= budget) return finish('budget')
         expanded++
         const game = move(parent.game, ...swap).game
-        if (game.status === 'failed' || game.moves !== parent.game.moves - 1) continue
+        if (game.status === 'failed' || (game.result?.movesRemaining ?? game.moves) !== parent.game.moves - 1) continue
         const child = branch(game, [...parent.path, swap])
         if (game.status === 'won') {
           best = child
@@ -102,5 +102,5 @@ export function greedyReference(level: Level, seed: number) {
     if (next.moves >= game.moves) break
     game = next
   }
-  return { won: game.status === 'won', movesLeft: game.moves, shortfall: objectiveShortfall(objectiveState(game)) }
+  return { won: game.status === 'won', movesLeft: game.result?.movesRemaining ?? game.moves, shortfall: objectiveShortfall(objectiveState(game)) }
 }

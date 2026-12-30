@@ -123,6 +123,7 @@ function applyOperation(state: RecordingState, operation: PlanOperation): Record
       }
       return canonical(next)
     }
+    case 'sugarCrush':
     case 'effect':
       return canonical(next)
   }

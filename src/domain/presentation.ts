@@ -40,7 +40,13 @@ export type StructuralPresentationEvent =
   | LayerPresentationEvent
   | HudPresentationEvent
 
+export type SugarCrushEvent =
+  | Readonly<{ kind: 'sugarCrush'; phase: 'intro' | 'post' }>
+  | Readonly<{ kind: 'sugarCrush'; phase: 'move'; points: number; moves: number; cell?: number }>
+  | Readonly<{ kind: 'sugarCrush'; phase: 'detonate'; cell: number }>
+
 export type PresentationPayload =
+  | SugarCrushEvent
   | SwapPresentationEvent
   | DamagePresentationEvent
   | BoosterPresentationEvent

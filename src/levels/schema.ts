@@ -12,6 +12,7 @@ export const LevelSchema = z.object({
   version: z.literal(1),
   topology: TopologySchema.default(rectangularTopology),
   title: z.string().min(1),
+  mode: z.enum(['order', 'light-up', 'jelly-order']).default('order'),
   moves: z.number().int().positive().max(100),
   targetColor: ColorSchema,
   targetCount: z.number().int().nonnegative().max(500),

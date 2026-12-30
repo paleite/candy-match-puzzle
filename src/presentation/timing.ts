@@ -8,6 +8,9 @@ import { ACTION_SCRIPT_TIMING, ticksToSeconds } from './action-script-timing'
 
 export type PresentationTiming = Readonly<{
   domainTickMilliseconds: number
+  sugarCrushIntroSeconds: number
+  sugarCrushMoveSeconds: number
+  sugarCrushPostSeconds: number
   moveSeconds: number
   swapSeconds: number
   invalidSwapNudgeSeconds: number
@@ -57,6 +60,9 @@ export type PresentationTiming = Readonly<{
 
 export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   domainTickMilliseconds: 100,
+  sugarCrushIntroSeconds: ticksToSeconds(40),
+  sugarCrushMoveSeconds: 0.23,
+  sugarCrushPostSeconds: ticksToSeconds(30),
   moveSeconds: 0.12,
   swapSeconds: 0.14,
   invalidSwapNudgeSeconds: 0.08,
