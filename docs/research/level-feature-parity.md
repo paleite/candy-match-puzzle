@@ -77,7 +77,7 @@ Other schema fields include mine/candy spawn controls (`luckyCandy*`, `mysteryCa
 | Ingredients / Drop down | `ingredients` on 36.4%; Drop down modes total 8,657 levels | No ingredient model, no drop-down objective | **Gap** |
 | Cannons / gates | `cannons` on 33.6%; `gates` on 33.4% | `topology.dispensers` and transport edges only; no cannons/gates | **Gap** |
 | Blockers / layers | Composite `tileMap` tokens plus side fields (`licoriceSpawn`, `orlocks`, `fallingIcing*`, `shield*`, etc.) | Explicit arrays: jelly 0–2, frosting 0–5, chocolate boolean, overlay 0–2, licorice boolean | **Partial** — some blocker concepts exist; tile-code mapping and other blocker/spawner types are missing |
-| Level catalogue | 23,765 bundled definitions | 40 original 8×8 levels in `src/levels/campaign.ts` (20 opening reference-inspired + 20 second-arc levels) | **Adapted** — inspired objective/color/move/blocker distribution; original layouts, not parity fixtures |
+| Level catalogue | 23,765 bundled definitions | 60 original 8×8 levels in `src/levels/campaign.ts` (20 opening reference-inspired + 20 second-arc + 20 third-arc levels) | **Adapted** — inspired objective/color/move/blocker distribution; original layouts, not parity fixtures |
 
 ## Applied to the opening 20-level campaign
 
@@ -104,8 +104,16 @@ The campaign now continues with 20 original second-arc levels (`level-21` throug
 
 - **Objectives:** 7 Order levels (`21`, `23`, `25`, `28`, `31`, `34`, `37`), 6 Light-up levels (`22`, `26`, `29`, `32`, `35`, `38`) and 7 Jelly Order levels (`24`, `27`, `30`, `33`, `36`, `39`, `40`).
 - **Distribution:** 18 five-color levels and 2 four-color breathers (`34`, `39`); moves range from 19 to 32; shaped boards include hourglass, courtyard, notched, vented, winged, T-shaped and lane layouts; turtles and layered frosting reuse the existing blocker rules.
-- **Validation:** all 40 levels pass `LevelSchema`, topology reachability/DAG validation and opening-board generation. `analyzeLevelStructure` reports one connected component, every playable cell on a normal match line, and no jelly or frosting cell requiring specials for levels 21–40.
-- **Difficulty profile (100 calibration / 100 evaluation greedy runs on all 40 levels):** all levels are solvable with no level exceeding 90% wins on either split. Second-arc challenge spikes remain at Level 25 (29%/35%), Level 27 (46%/55%), Level 32 (52%/49%), Level 33 (41%/45%), Level 37 (50%/54%) and final Level 40 (54%/55%). These are advisory measurements, not King parity claims.
+- **Validation:** all 60 levels pass `LevelSchema`, topology reachability/DAG validation and opening-board generation. `analyzeLevelStructure` reports one connected component, every playable cell on a normal match line, and no jelly or frosting cell requiring specials for levels 21–60.
+- **Difficulty profile (100 calibration / 100 evaluation greedy runs on all 60 levels):** all levels are solvable with no level exceeding 90% wins on either split. Second-arc challenge spikes remain at Level 25 (29%/35%), Level 27 (46%/55%), Level 32 (52%/49%), Level 33 (41%/45%), Level 37 (50%/54%) and final Level 40 (54%/55%). These are advisory measurements, not King parity claims.
+
+## Third arc: levels 41–60
+
+The campaign continues with 20 original extension levels (`level-41` through `level-60`) covering edge excavation, twin channels, turtle nursery/terrace/garden/mosaic, frosted cores/pillars/basins, split fortress, jelly perimeter/field/blanket, diamond/hourglass jelly, color bridge and finale designs. Levels 41–60 use the same implemented 8×8 mechanics and original layouts.
+
+- **Difficulty tuning:** the initial extension had several near-100% levels and one zero-win sampled level (Level 58 with 44 frosting layers). The tuning pass reduced moves on over-easy levels and simplified Level 58's side-rampart frosting to 8 layers at 30 target candies.
+- **Validation:** all 60 levels pass `LevelSchema`, topology reachability/DAG validation and opening-board generation; structural diagnostics report zero warnings.
+- **Difficulty profile (100 calibration / 100 evaluation greedy runs):** every level 41–60 is solvable in both splits, with win rates from 28% (Level 50 evaluation) to 84% (Level 57 evaluation); no level exceeds 90%. Harder levels include Level 47 (53%/48%), Level 49 (48%/43%) and Level 50 (38%/28%). These are advisory measurements, not King parity claims.
 
 ## What this means for parity checking
 

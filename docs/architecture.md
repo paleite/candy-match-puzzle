@@ -110,7 +110,7 @@ Evidence remains provisional. The [rule ledger](specification/rule-ledger.md) is
 | src/campaign/progress.ts, src/campaign/Overworld.tsx, src/ui/ | Progress v2 schema/migration, attempt persistence, rewards, booster consumption, map campaign UI, priority HUD, jelly buttons and hard-coded confirmations |
 | src/editor/editor-state.ts, src/editor/LevelGrid.tsx, src/editor/LevelEditor.tsx | Typed editor state, undo/redo, 8x8 grid, JSON validation/import/export, playtest and calibration UI |
 | src/levels/schema.ts | Zod `LevelSchema` boundary and level types |
-| src/levels/campaign.ts | 40 original 8×8 campaign levels: 20 opening reference-inspired levels plus a 20-level second arc, with shaped boards, jelly, frosting, turtles and target objectives; Level 3 includes four two-layer turtle blockers as a frosting-style visual variant |
+| src/levels/campaign.ts | 60 original 8×8 campaign levels: 20 opening reference-inspired levels plus two 20-level campaign extensions, with shaped boards, jelly, frosting, turtles and target objectives; Level 3 includes four two-layer turtle blockers as a frosting-style visual variant |
 | src/simulation/simulator.ts | Seeded calibration/evaluation splits, move selection, `runCalibration`, attempts-per-win and objective-completion metrics |
 | src/simulation/difficulty.ts | `analyzeLevelStructure` match-geometry diagnostics and `assessLevelDifficulty` combined report |
 | tools/difficulty-report.mjs | Node/Vite SSR CLI (`pnpm difficulty`) printing or exporting campaign difficulty reports |

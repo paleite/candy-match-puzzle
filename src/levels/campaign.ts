@@ -1386,7 +1386,7 @@ export const levels: readonly Level[] = [
   // Original campaign extension: levels 41–60.
   // Edge excavation.
   makeLevel(41, {
-    moves: 26,
+    moves: 12,
     colors: 4,
     targetColor: 'red',
     targetCount: 36,
@@ -1439,7 +1439,7 @@ export const levels: readonly Level[] = [
   }),
   // Turtle nursery.
   makeLevel(43, {
-    moves: 26,
+    moves: 11,
     colors: 4,
     targetColor: 'green',
     targetCount: 28,
@@ -1466,7 +1466,7 @@ export const levels: readonly Level[] = [
   }),
   // Frosted core.
   makeLevel(44, {
-    moves: 30,
+    moves: 23,
     colors: 5,
     targetColor: 'purple',
     targetCount: 30,
@@ -1493,7 +1493,7 @@ export const levels: readonly Level[] = [
   }),
   // Diamond clearing.
   makeLevel(45, {
-    moves: 22,
+    moves: 14,
     colors: 4,
     targetColor: 'yellow',
     shape: [
@@ -1519,7 +1519,7 @@ export const levels: readonly Level[] = [
   }),
   // Frost pillars.
   makeLevel(46, {
-    moves: 29,
+    moves: 24,
     colors: 5,
     targetColor: 'red',
     targetCount: 38,
@@ -1562,7 +1562,7 @@ export const levels: readonly Level[] = [
   }),
   // Turtle terrace.
   makeLevel(48, {
-    moves: 27,
+    moves: 10,
     colors: 4,
     targetColor: 'blue',
     targetCount: 24,
@@ -1642,7 +1642,7 @@ export const levels: readonly Level[] = [
   }),
   // Color bridge.
   makeLevel(51, {
-    moves: 24,
+    moves: 12,
     colors: 4,
     targetColor: 'red',
     targetCount: 48,
@@ -1685,7 +1685,7 @@ export const levels: readonly Level[] = [
   }),
   // Turtle garden.
   makeLevel(53, {
-    moves: 29,
+    moves: 22,
     colors: 5,
     targetColor: 'blue',
     targetCount: 30,
@@ -1712,7 +1712,7 @@ export const levels: readonly Level[] = [
   }),
   // Hourglass jelly.
   makeLevel(54, {
-    moves: 26,
+    moves: 16,
     colors: 4,
     targetColor: 'yellow',
     shape: [
@@ -1738,7 +1738,7 @@ export const levels: readonly Level[] = [
   }),
   // Frosted basin.
   makeLevel(55, {
-    moves: 32,
+    moves: 29,
     colors: 5,
     targetColor: 'purple',
     targetCount: 36,
@@ -1765,7 +1765,7 @@ export const levels: readonly Level[] = [
   }),
   // Recovery terrace.
   makeLevel(56, {
-    moves: 24,
+    moves: 8,
     colors: 4,
     targetColor: 'green',
     targetCount: 32,
@@ -1792,7 +1792,7 @@ export const levels: readonly Level[] = [
   }),
   // Turtle mosaic.
   makeLevel(57, {
-    moves: 29,
+    moves: 27,
     colors: 5,
     targetColor: 'red',
     jelly: [
@@ -1831,7 +1831,7 @@ export const levels: readonly Level[] = [
     moves: 30,
     colors: 5,
     targetColor: 'yellow',
-    targetCount: 34,
+    targetCount: 30,
     shape: [
       '########',
       '########',
@@ -1845,17 +1845,17 @@ export const levels: readonly Level[] = [
     frosting: [
       '00000000',
       '00000000',
-      '22000022',
-      '33000033',
-      '44000044',
-      '22000022',
+      '00000000',
+      '11000011',
+      '11000011',
+      '00000000',
       '00000000',
       '00000000',
     ],
   }),
   // Jelly blanket.
   makeLevel(59, {
-    moves: 30,
+    moves: 27,
     colors: 5,
     targetColor: 'blue',
     targetCount: 28,
@@ -1882,7 +1882,7 @@ export const levels: readonly Level[] = [
   }),
   // Finale.
   makeLevel(60, {
-    moves: 32,
+    moves: 28,
     colors: 5,
     targetColor: 'purple',
     targetCount: 36,
