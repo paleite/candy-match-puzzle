@@ -131,3 +131,11 @@ Use this checklist when tuning:
 ## Interpretation limits
 
 The simulator uses a visible-state-only greedy policy and the project's provisional shuffle/special rules. `meanAttemptsPerWin` is an empirical estimate from a finite sample of that policy, not a probability model of real players. Difficulty bands and target attempt counts are not verified King behaviour.
+
+## Seed-aware beam search
+
+Run `pnpm solve --level 19 --evaluation --runs 100` to compare beam search and the greedy agent on the same seeds. Defaults are level 19, one calibration seed, `--width 4` and `--budget 2000`. Use a width from 1 to 64 and a budget from 1 to 100,000 directed swaps per seed. Redirect stdout to save JSON. Progress goes to stderr.
+
+The solver tries both directions of each legal swap and resolves cascades through the game engine. At each depth it merges equivalent positions, including both random streams, then keeps the branches with the least objective shortfall. More specials and higher score break ties. Every returned path is replayed from its seed. Pairs in the path are zero-based board indices in row-major order. On a win, `movesLeft` is the unused move allowance for that solution.
+
+The solver can see future refills. A win establishes a feasible path for the seed. Pruning can discard shorter paths or all winning paths. Both `budget` and `no-path` are inconclusive and return the best partial path found. This diagnostic runs separately from the visible-state campaign baseline.
