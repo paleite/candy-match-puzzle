@@ -17,12 +17,14 @@ ANGLES = (-30, 19.5, -13.5)
 def field(x, z):
     # Blend the central dome with five elongated lobes in squared height space.
     heights = [0.42 ** 2 * (1 - (x*x + z*z) / 0.61 ** 2)]
-    for i, length in enumerate((1, .98, 1.02, .97, 1.01)):
+    for i, length in enumerate((1, .975, 1.025, .955, 1.02)):
         angle = math.tau * i / 5
         u = x * math.sin(angle) + z * math.cos(angle)
         v = x * math.cos(angle) - z * math.sin(angle)
-        heights.append(.29 ** 2 * (1 - ((u / length - .56) / .45)**2 - (v / .266)**2))
-    return .024 * math.log(sum(math.exp(h / .024) for h in heights))
+        heights.append(.29 ** 2 * (1 - ((u / length - .645) / .365)**2 - (v / .282)**2))
+    # A broad, nearly level face flows into a soft rolled edge.
+    depth = .031 * math.log(sum(math.exp(h / .031) for h in heights))
+    return .051 * math.tanh(depth / .048) + .055 * depth
 
 
 def body(material):
@@ -62,8 +64,9 @@ def candy(name, color, glow):
     inputs['Base Color'].default_value = (*color, 1)
     inputs['Emission Color'].default_value = (*color, 1)
     inputs['Emission Strength'].default_value = glow
-    inputs['Roughness'].default_value = .205
-    inputs['Coat Weight'].default_value = .32
+    inputs['Roughness'].default_value = .185
+    inputs['Specular IOR Level'].default_value = .16
+    inputs['Coat Weight'].default_value = .04
     inputs['Subsurface Weight'].default_value = .12
     inputs['Subsurface Scale'].default_value = .16
     return mat
@@ -76,13 +79,29 @@ scene.camera.data.ortho_scale = 2.12
 A.reset_render(scene, resolution=(320,320), samples=24, depth='8', view_transform='Standard')
 scene.render.image_settings.file_format = 'WEBP'
 scene.render.image_settings.quality = 94
-for state, color, glow in [('filled', (1,.48,.012), .53), ('empty', (.46,.34,.56), .19)]:
+for state, color, glow in [('filled', (1,.325,.013), .92), ('empty', (.39,.29,.49), .30)]:
     A.clear_scene(scene)
     star = body(candy(state, color, glow))
     face = []
     if state == 'filled':
-        face = stars._make_face_objects('Smile', {'face_depth': .046},
-            candy('Amber', (.83,.19,.008), .32), lambda x,z: -math.sqrt(field(x,z)), state)
+        amber = candy('Amber', (.62, .14, .003), .36)
+        def bead(x, z, radius):
+            y = -math.sqrt(field(x, z)) + .014
+            return stars.artlib.uv_sphere('Face', loc=(x, y, z),
+                scale=(radius, .034, radius), mat=amber, segments=40, rings=20)
+
+        face = [bead(x, .054, .081) for x in (-.232, .232)]
+        smile = []
+        for i in range(41):
+            t = math.pi * (.12 + .76 * i/40)
+            x, z = .147 * math.cos(t), -.055 - .163 * math.sin(t)
+            smile.append(stars.Vector((x, -math.sqrt(field(x, z)) + .014, z)))
+        face.append(stars._make_tube('Smile', smile, .036, amber))
+        face.extend(bead(point.x, point.z, .036) for point in (smile[0], smile[-1]))
+        for obj in face:
+            for vertex in obj.data.vertices:
+                vertex.co += obj.location
+            obj.location = (0, 0, 0)
     for slot, angle in enumerate(ANGLES, 1):
         for obj in [star, *face]:
             obj.rotation_euler.y = math.radians(angle)
