@@ -20,7 +20,7 @@ export type DamagePresentationEvent =
   | Readonly<{ kind: 'special'; special: 'wrapped'; anchor: number; occupantId: number; sourceOccupantId?: number; color?: Color; phase: 'first' | 'second'; targetCells: readonly number[]; cause?: PresentationCause }>
   | Readonly<{ kind: 'special'; special: Exclude<Special, 'wrapped'>; anchor: number; occupantId?: number; target?: number; color?: Color; targetColor?: Color; targetCells?: readonly number[]; targets?: readonly BombTarget[]; impact?: 'horizontal' | 'vertical' | 'wrapped'; cause?: PresentationCause }>
 export type Effect =
-  | (DamageEffect & { suppressActivation?: ReadonlySet<number>; source?: PresentationCause; targets?: readonly BombTarget[] })
+  | (DamageEffect & { suppressActivation?: ReadonlySet<number>; fishExcluded?: ReadonlySet<number>; source?: PresentationCause; targets?: readonly BombTarget[] })
   | { fish: true; special?: Special; color?: Color; excluded: ReadonlySet<number>; reservations?: Set<number>; source?: PresentationCause; occupantId?: number; origin?: number }
 
 export function executeEffects(initial: Game, initialEffects: readonly Effect[], initialWave: MatchWave) {
@@ -50,6 +50,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
     const parentSource = queued.source
     let effect: DamageEffect & { suppressActivation?: ReadonlySet<number> }
     let impactSource: PresentationCause | undefined
+    let fishExcluded: ReadonlySet<number> | undefined
     if ('fish' in queued) {
       const candidates = fishCandidates(game, new Set([...queued.excluded, ...(queued.reservations ?? [])]))
       if (!candidates.length) continue
@@ -79,6 +80,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
       effect = targetCells ? { cells: targetCells } : { cells: [target] }
       impactSource = { special: 'fish', anchor: target, ...(queued.occupantId !== undefined ? { occupantId: queued.occupantId } : {}) }
     } else {
+      fishExcluded = queued.fishExcluded
       const liveCells = queued.targets
         ? queued.targets.filter(target => game.board[target.cell]?.id === target.occupantId).map(target => target.cell)
         : queued.cells
@@ -109,7 +111,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
         const convertedByBomb = effectSource?.special === 'bomb'
         pending.push({
           fish: true,
-          excluded: new Set(effect.cells),
+          excluded: new Set([...effect.cells, ...(fishExcluded ?? [])]),
           source: effectSource ?? source,
           occupantId,
           origin: index,

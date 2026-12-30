@@ -131,7 +131,11 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
       bombEvent = { kind: 'special', special: 'bomb', anchor, occupantId: bombOccupant.id, targetColor: partner.color, targetCells }
       effects.push({ cells: targetCells, suppressActivation: new Set([bombOccupant.id]), source: { special: 'bomb', anchor, occupantId: bombOccupant.id } })
     } else if (special === 'fish' && !matchGroups.some(group => group.cells.includes(anchor))) {
-      effects.push({ cells: [anchor] })
+      // A Fish swapped with an ordinary candy activates even without a match,
+      // but a match created by the same swap must survive until match
+      // resolution. Keep the Fish from consuming cells of those pending groups.
+      const fishExcluded = new Set(matchGroups.flatMap(group => group.cells))
+      effects.push({ cells: [anchor], ...(fishExcluded.size ? { fishExcluded } : {}) })
     }
   }
   const cellCauses = new Map(state.cellCauses)
