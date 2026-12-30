@@ -72,18 +72,22 @@ pnpm difficulty -- --new --runs 100 --update-baseline
 
 ### Current campaign baseline
 
-All 60 levels passed the structural checks and both win-rate limits over 12,000 seeded attempts. The observed range was 23% to 89%. The evaluation results show an uneven curve.
+The version 2 [manifest](level-difficulty-baseline.json) still records the original 60-level pass at an older engine hash. A full current-source assessment of all 100 levels with 100 calibration and 100 evaluation seeded runs (20,000 attempts) found structural checks passing for 100/100 levels and the 20% floor passing for 100/100 levels. Levels 61–100 all pass both win-rate bounds, with observed wins from 22% to 65% and no adjacent evaluation pair differing by 30 percentage points.
 
 | Levels | Mean evaluation win rate |
 | --- | ---: |
-| 1–10 | 74.3% |
-| 11–20 | 62.5% |
-| 21–30 | 72.5% |
-| 31–40 | 69.1% |
-| 41–50 | 65.8% |
-| 51–60 | 76.2% |
+| 1–10 | 75.0% |
+| 11–20 | 63.5% |
+| 21–30 | 71.7% |
+| 31–40 | 68.2% |
+| 41–50 | 66.2% |
+| 51–60 | 77.6% |
+| 61–70 | 46.2% |
+| 71–80 | 50.7% |
+| 81–90 | 44.3% |
+| 91–100 | 46.1% |
 
-Twelve adjacent pairs differ by at least 30 percentage points. Review levels 18–20 first. Evaluation wins drop from 86% to 23% and rebound to 88%. The last ten levels have the highest mean win rate. Playtesting can determine whether these swings are desirable.
+One pre-existing level exceeds the upper bound: Level 39 reached 91.0% calibration wins (87.0% evaluation), compared with 88%/87% recorded in the manifest. The manifest was not refreshed because `--update-baseline` requires every selected level to pass, and the stale engine hash selects all 100 levels. Existing levels 1–60 were left unchanged as required. The older 1–60 curve retains twelve adjacent evaluation warnings of at least 30 percentage points (Levels 9–11, 17–20, 24–27, 39–40, 47–49 and 50–51); levels 61–100 add none. Playtesting can determine whether these swings are desirable.
 
 ## Metrics
 

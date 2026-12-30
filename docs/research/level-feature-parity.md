@@ -77,7 +77,7 @@ Other schema fields include mine/candy spawn controls (`luckyCandy*`, `mysteryCa
 | Ingredients / Drop down | `ingredients` on 36.4%; Drop down modes total 8,657 levels | No ingredient model, no drop-down objective | **Gap** |
 | Cannons / gates | `cannons` on 33.6%; `gates` on 33.4% | `topology.dispensers` and transport edges only; no cannons/gates | **Gap** |
 | Blockers / layers | Composite `tileMap` tokens plus side fields (`licoriceSpawn`, `orlocks`, `fallingIcing*`, `shield*`, etc.) | Explicit arrays: jelly 0–2, frosting 0–5, chocolate boolean, overlay 0–2, licorice boolean | **Partial** — some blocker concepts exist; tile-code mapping and other blocker/spawner types are missing |
-| Level catalogue | 23,765 bundled definitions | 60 original 8×8 levels in `src/levels/campaign.ts` (20 opening reference-inspired + 20 second-arc + 20 third-arc levels) | **Adapted** — inspired objective/color/move/blocker distribution; original layouts, not parity fixtures |
+| Level catalogue | 23,765 bundled definitions | 100 original 8×8 levels in `src/levels/campaign.ts` (20 opening reference-inspired + 20 second-arc + 20 third-arc + 20 fourth-arc levels) | **Adapted** — inspired objective/color/move/blocker distribution; original layouts, not parity fixtures |
 
 ## Applied to the opening 20-level campaign
 
@@ -114,6 +114,13 @@ The campaign continues with 20 original extension levels (`level-41` through `le
 - **Difficulty tuning:** the initial extension had several near-100% levels and one zero-win sampled level (Level 58 with 44 frosting layers). The tuning pass reduced moves on over-easy levels and simplified Level 58's side-rampart frosting to 8 layers at 30 target candies.
 - **Validation:** all 60 levels pass `LevelSchema`, topology reachability/DAG validation and opening-board generation; structural diagnostics report zero warnings.
 - **Difficulty profile (100 calibration / 100 evaluation greedy runs):** every level 41–60 is solvable in both splits, with win rates from 28% (Level 50 evaluation) to 84% (Level 57 evaluation); no level exceeds 90%. Harder levels include Level 47 (53%/48%), Level 49 (48%/43%) and Level 50 (38%/28%). These are advisory measurements, not King parity claims.
+
+## Fourth arc: levels 61–100
+
+The campaign continues with 20 original fourth-arc levels (`level-61` through `level-100`) in `src/levels/campaign.ts`, organized as four ten-level arcs of shaped boards, layered jelly/frosting, turtles and mixed order objectives. Mode mix is 14 Order, 12 Light-up and 14 Jelly Order; color mix is 10 four-color levels and 30 five-color levels; moves range from 8 to 34. See [campaign levels 61–100](../implementation/campaign-levels-61-100.md) for the full level table and tuning decisions.
+
+- **Validation:** all 100 levels pass `LevelSchema`, topology reachability/DAG validation and opening-board generation. For levels 61–100, `analyzeLevelStructure` reports one connected component, every playable cell on a normal match line, and no jelly or frosting cell requiring specials.
+- **Difficulty profile (100 calibration / 100 evaluation greedy runs on all 100 levels):** every level 61–100 is solvable in both splits, with observed win rates from 22% to 65% and no level outside the 20%–90% bounds. Evaluation arc means are 46.2% (61–70), 50.7% (71–80), 44.3% (81–90) and 46.1% (91–100); Level 100 is 36%/38%. These are advisory measurements, not King parity claims.
 
 ## What this means for parity checking
 

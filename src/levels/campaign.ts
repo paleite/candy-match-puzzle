@@ -23,6 +23,8 @@ const ACTIVE_COLORS: Readonly<Record<4 | 5, readonly Color[]>> = {
   5: ['red', 'blue', 'green', 'yellow', 'purple'],
 }
 
+const grid = (rows: string): readonly string[] => rows.split('/')
+
 function buildTopology(rows: readonly string[] | undefined): Topology {
   const shape = rows ?? FULL_SHAPE
   if (shape.length !== BOARD_SIZE || shape.some(row => row.length !== BOARD_SIZE)) throw new Error('Campaign shape must be 8x8')
@@ -1955,5 +1957,418 @@ export const levels: readonly Level[] = [
       '00000000',
       '00000000',
     ],
+  }),
+  // Campaign extension: levels 61–100 in four ten-level arcs.
+  // 61 Crosswalk: Cross-shaped order board with a frost-dipped center.
+  makeLevel(61, {
+    moves: 8,
+    colors: 4,
+    targetColor: 'red',
+    targetCount: 36,
+    shape: grid('..####../..####../########/########/########/########/..####../..####..'),
+    frosting: grid('00000000/00000000/00000000/00022000/00022000/00000000/00000000/00000000'),
+  }),
+  // 62 Cradle of Jelly: U-shaped cradle with wall jelly and a double-layer base.
+  makeLevel(62, {
+    mode: 'light-up',
+    moves: 31,
+    colors: 5,
+    targetColor: 'blue',
+    shape: grid('##....##/##....##/##....##/##....##/##....##/##....##/########/########'),
+    jelly: grid('11000011/11000011/11000011/11000011/11000011/11000011/11111111/22222222'),
+  }),
+  // 63 Double-Decker: Bridged board with jelly rails and a frosted center knot.
+  makeLevel(63, {
+    mode: 'jelly-order',
+    moves: 30,
+    colors: 5,
+    targetColor: 'blue',
+    targetCount: 24,
+    shape: grid('##....##/##....##/########/########/########/########/##....##/##....##'),
+    jelly: grid('11000011/11000011/11111111/11111111/11111111/11111111/11000011/11000011'),
+    frosting: grid('00000000/00000000/00000000/00022000/00022000/00000000/00000000/00000000'),
+    turtles: grid('00000000/00000000/00000000/00011000/00000000/00000000/00000000/00000000'),
+  }),
+  // 64 Crowned Frost: Pointed crown with a frosted diamond and two turtle posts.
+  makeLevel(64, {
+    moves: 20,
+    colors: 5,
+    targetColor: 'green',
+    targetCount: 34,
+    shape: grid('########/########/########/.######./.######./..####../..####../...##...'),
+    frosting: grid('00000000/00222200/00022000/00000000/01100110/00000000/00000000/00000000'),
+    turtles: grid('00000000/00100100/00000000/00000000/00000000/00000000/00000000/00000000'),
+  }),
+  // 65 Boot Camp: Boot-shaped board with a layered jelly mosaic.
+  makeLevel(65, {
+    mode: 'light-up',
+    moves: 13,
+    colors: 4,
+    targetColor: 'yellow',
+    shape: grid('###...../###...../###...../########/########/########/########/########'),
+    jelly: grid('22200000/11100000/11100000/22222222/12222221/11222211/11122111/11111111'),
+  }),
+  // 66 Ladder Rungs: Ladder board with jellied rails and frosted rungs.
+  makeLevel(66, {
+    mode: 'jelly-order',
+    moves: 26,
+    colors: 4,
+    targetColor: 'yellow',
+    targetCount: 28,
+    shape: grid('########/##....##/##....##/########/########/##....##/##....##/########'),
+    jelly: grid('11111111/11000011/11000011/11111111/11111111/11000011/11000011/11111111'),
+    frosting: grid('00000000/00000000/00000000/00111100/00111100/00000000/00000000/00000000'),
+    turtles: grid('00000000/00000000/00000000/00011000/00000000/00000000/00000000/00000000'),
+  }),
+  // 67 Crown Jewels: Vase silhouette with sparse frosting gems and turtle posts.
+  makeLevel(67, {
+    moves: 16,
+    colors: 5,
+    targetColor: 'purple',
+    targetCount: 32,
+    shape: grid('...##.../..####../..####../.######./.######./########/########/########'),
+    frosting: grid('00000000/00011000/00100100/01000010/00000000/00100100/00000000/00000000'),
+    turtles: grid('00000000/00011000/00000000/00000000/00000000/00000000/00000000/00000000'),
+  }),
+  // 68 Porthole Prism: Porthole board with concentric jelly around the center window.
+  makeLevel(68, {
+    mode: 'light-up',
+    moves: 25,
+    colors: 5,
+    targetColor: 'green',
+    shape: grid('########/########/########/###..###/###..###/########/########/########'),
+    jelly: grid('11111111/12222221/12000021/12000021/12000021/12000021/12222221/11111111'),
+  }),
+  // 69 Bowtie Blend: Bowtie board with jelly wings and a frosted knot.
+  makeLevel(69, {
+    mode: 'jelly-order',
+    moves: 29,
+    colors: 5,
+    targetColor: 'red',
+    targetCount: 26,
+    shape: grid('########/########/.######./..####../..####../.######./########/########'),
+    jelly: grid('11111111/11000011/01100110/00111100/00111100/01100110/11000011/11111111'),
+    frosting: grid('00000000/00000000/00000000/00122100/00122100/00000000/00000000/00000000'),
+    turtles: grid('00000000/00000000/00000000/00011000/00011000/00000000/00000000/00000000'),
+  }),
+  // 70 Archway Ambush: Arch board with frosted pillars and turtle lookouts.
+  makeLevel(70, {
+    moves: 31,
+    colors: 5,
+    targetColor: 'blue',
+    targetCount: 30,
+    shape: grid('########/########/##....##/##....##/##....##/##....##/##....##/##....##'),
+    frosting: grid('00000000/01111110/02000020/02000020/02000020/02000020/01000010/00000000'),
+    turtles: grid('00000000/00000000/01000010/00000000/00000000/00000000/01000010/00000000'),
+  }),
+  // 71 Porthole Annex: Left-offset porthole with dense jelly and framed frost accents.
+  makeLevel(71, {
+    mode: 'jelly-order',
+    moves: 28,
+    colors: 5,
+    targetColor: 'green',
+    targetCount: 28,
+    shape: grid('########/########/########/##..####/##..####/########/########/########'),
+    jelly: grid('11111111/12222221/12222221/11001111/11001111/12222221/12222221/11111111'),
+    frosting: grid('00000000/00011000/00000000/00001100/00000000/00011000/00000000/00000000'),
+    turtles: grid('00000000/00011000/00000000/00000000/00000000/00000000/00000000/00000000'),
+  }),
+  // 72 Notched Ribbon: Notched-side ribbon with single and double jelly bands.
+  makeLevel(72, {
+    mode: 'light-up',
+    moves: 28,
+    colors: 5,
+    targetColor: 'red',
+    shape: grid('########/##.##.##/########/########/########/########/##.##.##/########'),
+    jelly: grid('11111111/11011011/11111111/12222221/12222221/11111111/11011011/11111111'),
+  }),
+  // 73 Sidebites Strongbox: Rounded-side strongbox with layered frosting and turtle guards.
+  makeLevel(73, {
+    moves: 13,
+    colors: 4,
+    targetColor: 'yellow',
+    targetCount: 30,
+    shape: grid('########/.######./.######./.######./.######./.######./.######./########'),
+    frosting: grid('00000000/01111110/01222210/01000010/01000010/01111110/01111110/00000000'),
+    turtles: grid('00000000/00000000/00011000/00000000/00000000/00000000/00000000/00000000'),
+  }),
+  // 74 Twin Skylights: Twin-skylight board with bridge jelly between the windows.
+  makeLevel(74, {
+    mode: 'jelly-order',
+    moves: 33,
+    colors: 5,
+    targetColor: 'purple',
+    targetCount: 24,
+    shape: grid('########/########/########/#..##..#/#..##..#/########/########/########'),
+    jelly: grid('11111111/12222221/11000011/10011001/10011001/11000011/12222221/11111111'),
+  }),
+  // 75 Stepped Sanctuary: Stepped-bottom sanctuary with cascading jelly layers.
+  makeLevel(75, {
+    mode: 'light-up',
+    moves: 10,
+    colors: 4,
+    targetColor: 'blue',
+    shape: grid('########/########/########/########/.######./.######./..####../..####..'),
+    jelly: grid('11111111/12222221/12222221/11111111/01111110/01122110/00222200/00111100'),
+  }),
+  // 76 Stepped Terrace: Stepped-top terrace with light frost accents and turtle posts.
+  makeLevel(76, {
+    moves: 16,
+    colors: 5,
+    targetColor: 'red',
+    targetCount: 32,
+    shape: grid('..####../..####../.######./.######./########/########/########/########'),
+    frosting: grid('00022000/00000000/01100110/00000000/00000000/00100100/00000000/00000000'),
+    turtles: grid('00011000/00000000/00000000/00000000/00000000/00000000/00000000/00000000'),
+  }),
+  // 77 Arrow Ascent: Rounded diamond with chevron jelly and a frosted core.
+  makeLevel(77, {
+    mode: 'jelly-order',
+    moves: 19,
+    colors: 5,
+    targetColor: 'yellow',
+    targetCount: 24,
+    shape: grid('..####../.######./########/########/########/########/.######./..####..'),
+    jelly: grid('00011000/00122100/01222210/12222221/12222221/01222210/00122100/00011000'),
+    frosting: grid('00000000/00000000/00000000/00022000/00022000/00000000/00000000/00000000'),
+    turtles: grid('00000000/00000000/00000000/00011000/00000000/00000000/00000000/00000000'),
+  }),
+  // 78 Hookline: Hook-shaped board with jelly along the crook and base.
+  makeLevel(78, {
+    mode: 'light-up',
+    moves: 25,
+    colors: 5,
+    targetColor: 'green',
+    shape: grid('.....###/.....###/.....###/########/########/########/########/########'),
+    jelly: grid('00000222/00000111/00000111/11111111/12222221/12222221/11122111/11111111'),
+  }),
+  // 79 Ring of Rime: Offset porthole ring with a frosted frame and turtle posts.
+  makeLevel(79, {
+    moves: 21,
+    colors: 5,
+    targetColor: 'blue',
+    targetCount: 32,
+    shape: grid('########/########/##..####/##..####/########/########/########/########'),
+    frosting: grid('00000000/00222200/01000010/01000010/00222200/00000000/00000000/00000000'),
+    turtles: grid('00000000/00100100/00000000/00000000/00100100/00000000/00000000/00000000'),
+  }),
+  // 80 Arch Fortress: Arrow-base fortress with layered jelly and frosted flanks.
+  makeLevel(80, {
+    mode: 'jelly-order',
+    moves: 26,
+    colors: 5,
+    targetColor: 'green',
+    targetCount: 30,
+    shape: grid('...##.../..####../.######./########/########/########/########/########'),
+    jelly: grid('00022000/00222200/01111110/11111111/11111111/11111111/11111111/11111111'),
+    frosting: grid('00000000/00000000/00000000/02000020/02000020/02000020/01000010/00000000'),
+    turtles: grid('00000000/00000000/00000000/01000010/00000000/00000000/01000010/00000000'),
+  }),
+  // 81 Plus Court: Plus-shaped cutout court with frosted spokes and turtles.
+  makeLevel(81, {
+    moves: 25,
+    colors: 5,
+    targetColor: 'red',
+    targetCount: 30,
+    shape: grid('###..###/###..###/########/########/########/########/###..###/###..###'),
+    frosting: grid('01100110/01100110/00111100/00000000/00000000/00111100/01100110/01100110'),
+    turtles: grid('00000000/00000000/00011000/00000000/00000000/00011000/00000000/00000000'),
+  }),
+  // 82 Mosaic Crown: Notched-corner mosaic with alternating double-jelly checker cells.
+  makeLevel(82, {
+    mode: 'light-up',
+    moves: 19,
+    colors: 5,
+    targetColor: 'purple',
+    shape: grid('..####../########/########/########/########/########/########/..####..'),
+    jelly: grid('00111100/11222211/12211221/21122112/12211221/11222211/11111111/00111100'),
+  }),
+  // 83 Rung Labyrinth: Four-color ladder with jellied rails and frosted rungs.
+  makeLevel(83, {
+    mode: 'jelly-order',
+    moves: 24,
+    colors: 4,
+    targetColor: 'green',
+    targetCount: 24,
+    shape: grid('########/##....##/##....##/########/########/##....##/##....##/########'),
+    jelly: grid('11111111/11000011/11000011/11111111/11111111/11000011/11000011/11111111'),
+    frosting: grid('00000000/00000000/00000000/00111100/00111100/00000000/00000000/00000000'),
+    turtles: grid('00000000/00000000/00000000/00100100/00000000/00000000/00000000/00000000'),
+  }),
+  // 84 Octagon Pools: Four-color octagon with double-layer concentric jelly pools.
+  makeLevel(84, {
+    mode: 'light-up',
+    moves: 8,
+    colors: 4,
+    targetColor: 'yellow',
+    shape: grid('..####../.######./########/########/########/########/.######./..####..'),
+    jelly: grid('00111100/01222210/12222221/12222221/12222221/12222221/01222210/00111100'),
+  }),
+  // 85 Porthole High: High-offset porthole with frosted bands and turtles.
+  makeLevel(85, {
+    moves: 22,
+    colors: 5,
+    targetColor: 'yellow',
+    targetCount: 30,
+    shape: grid('########/##..####/##..####/########/########/########/########/########'),
+    frosting: grid('01111110/00000000/00000000/01100110/00000000/00222200/00000000/01111110'),
+    turtles: grid('01000010/00000000/00000000/00000000/00000000/00100100/00000000/00000000'),
+  }),
+  // 86 T Squared: T-shaped board with a jellied crossbar, stem and frosted core.
+  makeLevel(86, {
+    mode: 'jelly-order',
+    moves: 25,
+    colors: 5,
+    targetColor: 'blue',
+    targetCount: 24,
+    shape: grid('########/########/########/..####../..####../..####../..####../..####..'),
+    jelly: grid('11111111/12222221/11122111/00222200/00111100/00111100/00222200/00111100'),
+    frosting: grid('00000000/00000000/00000000/00022000/00022000/00022000/00000000/00000000'),
+    turtles: grid('00000000/00000000/00000000/00011000/00000000/00011000/00000000/00000000'),
+  }),
+  // 87 Bootlegger: Four-color hook with a frosted toe and turtles.
+  makeLevel(87, {
+    moves: 12,
+    colors: 4,
+    targetColor: 'green',
+    targetCount: 34,
+    shape: grid('.....###/.....###/.....###/########/########/########/########/########'),
+    frosting: grid('00000000/00000000/00000000/01100110/01222210/01100110/00000000/00000000'),
+    turtles: grid('00000000/00000000/00000000/00000000/00100100/00000000/00000000/00000000'),
+  }),
+  // 88 Skylight Swirl: Twin-skylight board with a jelly swirl around both windows.
+  makeLevel(88, {
+    mode: 'light-up',
+    moves: 30,
+    colors: 5,
+    targetColor: 'red',
+    shape: grid('########/########/########/#..##..#/#..##..#/########/########/########'),
+    jelly: grid('11111111/12222221/11100111/10011001/10011001/11100111/12222221/11111111'),
+  }),
+  // 89 Window of Order: Wide-window board with heavy jelly and frosted sill turtles.
+  makeLevel(89, {
+    mode: 'jelly-order',
+    moves: 34,
+    colors: 5,
+    targetColor: 'purple',
+    targetCount: 26,
+    shape: grid('########/########/########/##....##/##....##/########/########/########'),
+    jelly: grid('11111111/12222221/12222221/11000011/11000011/12222221/12222221/11111111'),
+    frosting: grid('00000000/00000000/00000000/02000020/02000020/00000000/00000000/00000000'),
+    turtles: grid('00000000/00000000/00000000/01000010/01000010/00000000/00000000/00000000'),
+  }),
+  // 90 Crown of Thorns: Gated board with frosted tower posts and stacked turtles.
+  makeLevel(90, {
+    moves: 27,
+    colors: 5,
+    targetColor: 'yellow',
+    targetCount: 32,
+    shape: grid('########/###..###/###..###/########/########/###..###/###..###/########'),
+    frosting: grid('00000000/11000011/22000022/00000000/00000000/22000022/11000011/00000000'),
+    turtles: grid('00000000/00000000/11000011/00000000/00000000/11000011/00000000/00000000'),
+  }),
+  // 91 Cradle Furnace: Cradle board with sparse furnace frosting and base turtles.
+  makeLevel(91, {
+    moves: 31,
+    colors: 5,
+    targetColor: 'green',
+    targetCount: 30,
+    shape: grid('##....##/##....##/##....##/##....##/##....##/##....##/########/########'),
+    frosting: grid('00000000/10000001/00000000/00000000/01000010/00000000/00111100/00022000'),
+    turtles: grid('00000000/00000000/00000000/00000000/00000000/00000000/00000000/00011000'),
+  }),
+  // 92 Bowtie Ballet: Bowtie board with layered jelly wings and a double-layer center.
+  makeLevel(92, {
+    mode: 'light-up',
+    moves: 28,
+    colors: 5,
+    targetColor: 'blue',
+    shape: grid('########/########/.######./..####../..####../.######./########/########'),
+    jelly: grid('11111111/12222221/01122110/00222200/00222200/01122110/12222221/11111111'),
+  }),
+  // 93 Stepped Strata: Stepped-bottom strata with layered jelly and a frosted lower step.
+  makeLevel(93, {
+    mode: 'jelly-order',
+    moves: 21,
+    colors: 5,
+    targetColor: 'red',
+    targetCount: 26,
+    shape: grid('########/########/########/########/.######./.######./..####../..####..'),
+    jelly: grid('11111111/12222221/12222221/11111111/01122110/01122110/00222200/00111100'),
+    frosting: grid('00000000/00000000/00000000/00000000/00000000/00000000/00022000/00011000'),
+    turtles: grid('00000000/00000000/00000000/00000000/00000000/00000000/00011000/00000000'),
+  }),
+  // 94 Hookline Frost: Hook board with frosted tip frost and a turtled base.
+  makeLevel(94, {
+    moves: 22,
+    colors: 5,
+    targetColor: 'purple',
+    targetCount: 30,
+    shape: grid('.....###/.....###/.....###/########/########/########/########/########'),
+    frosting: grid('00000220/00000110/00000000/00000000/00000000/00000000/00222200/00111100'),
+    turtles: grid('00000110/00000110/00000000/00000000/00000000/00000000/00000000/00000000'),
+  }),
+  // 95 Vase Relief: Four-color vase with a flowing layered jelly relief.
+  makeLevel(95, {
+    mode: 'light-up',
+    moves: 10,
+    colors: 4,
+    targetColor: 'green',
+    shape: grid('...##.../..####../..####../.######./.######./########/########/########'),
+    jelly: grid('00011000/00122100/00222200/01222210/01222210/12222221/11222211/11122111'),
+  }),
+  // 96 Cross of Glass: Cross board with dense jelly arms and a turtled frosted core.
+  makeLevel(96, {
+    mode: 'jelly-order',
+    moves: 24,
+    colors: 5,
+    targetColor: 'yellow',
+    targetCount: 26,
+    shape: grid('..####../..####../########/########/########/########/..####../..####..'),
+    jelly: grid('00222200/00111100/11222211/12222221/12222221/11222211/00111100/00222200'),
+    frosting: grid('00000000/00000000/00000000/00022000/00022000/00000000/00000000/00000000'),
+    turtles: grid('00000000/00000000/00000000/00011000/00000000/00000000/00000000/00000000'),
+  }),
+  // 97 Porthole Pressure: Porthole pressure board with frosted frame bands and turtles.
+  makeLevel(97, {
+    moves: 26,
+    colors: 5,
+    targetColor: 'blue',
+    targetCount: 32,
+    shape: grid('########/########/########/###..###/###..###/########/########/########'),
+    frosting: grid('00000000/01111110/02000020/02000020/02000020/02000020/01111110/00000000'),
+    turtles: grid('00000000/00100100/01000010/00000000/00000000/01000010/00100100/00000000'),
+  }),
+  // 98 Ladder Labyrinth: Four-color ladder with layered jelly rungs and frosted crossbars.
+  makeLevel(98, {
+    mode: 'jelly-order',
+    moves: 29,
+    colors: 4,
+    targetColor: 'green',
+    targetCount: 24,
+    shape: grid('########/##....##/##....##/########/########/##....##/##....##/########'),
+    jelly: grid('11111111/11000011/11000011/12222221/12222221/11000011/11000011/11111111'),
+    frosting: grid('00000000/00000000/00000000/00111100/00111100/00000000/00000000/00000000'),
+    turtles: grid('00000000/00000000/00000000/00011000/00011000/00000000/00000000/00000000'),
+  }),
+  // 99 Notched Viaduct: Notched-side viaduct with layered jelly bands.
+  makeLevel(99, {
+    mode: 'light-up',
+    moves: 27,
+    colors: 5,
+    targetColor: 'purple',
+    shape: grid('########/##.##.##/########/########/########/########/##.##.##/########'),
+    jelly: grid('11111111/11011011/12222221/12222221/11122111/12222221/11011011/11111111'),
+  }),
+  // 100 Gilded Finale: Full-board finale with layered jelly, a frosted crown and turtles.
+  makeLevel(100, {
+    mode: 'jelly-order',
+    moves: 26,
+    colors: 5,
+    targetColor: 'purple',
+    targetCount: 34,
+    jelly: grid('11111111/11111111/11222211/11222211/11222211/11222211/11111111/11111111'),
+    frosting: grid('00000000/00111100/00222200/00022000/00022000/00222200/00111100/00000000'),
+    turtles: grid('00000000/00000000/00100100/00000000/00000000/00100100/00000000/00000000'),
   }),
 ]
