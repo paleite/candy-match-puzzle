@@ -495,10 +495,9 @@ class PlanBuilder {
     const deps: DepCandidate[] = [...this.baseDeps]
     const empty = this.cellEmptyOp.get(event.anchor)
     if (empty) deps.push({ op: empty, milestone: 'end', offset: 0 })
-    // Let falling fish and stripes scale into view during gravity. Keep the
-    // creation effect and readiness barrier for subsequent activations.
-    const canFallOnReveal = event.special === 'fish' || event.special === 'horizontal' || event.special === 'vertical'
-    const fallsOnReveal = canFallOnReveal && this.recording.events.some(next =>
+    // Gravity can start at reveal for any newly formed special. Activation
+    // still waits for the full creation effect through creationDeps.
+    const fallsOnReveal = this.recording.events.some(next =>
       next.kind === 'move' && next.reason === 'transport' && next.occupantId === event.occupantId)
     const effectDuration = event.special === 'bomb' ? this.timing.bombCreationSeconds : this.timing.specialCreationSeconds
     const reveal = fallsOnReveal ? 0 : effectDuration
