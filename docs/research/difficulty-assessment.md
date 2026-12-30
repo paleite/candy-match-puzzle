@@ -11,12 +11,69 @@ It also surfaces structural checks that explain why a level is hard. Reports are
 
 ## Run it
 
-- `pnpm difficulty` prints the default campaign report (20 calibration + 20 evaluation attempts per level).
+- `pnpm difficulty` prints the default all-level campaign report (20 calibration + 20 evaluation attempts per level).
 - `pnpm difficulty -- --runs 100` uses 100 attempts per split for stronger estimates.
+- `pnpm difficulty -- --new --runs 100` assesses only levels that are new or changed since the baseline.
+- `pnpm difficulty -- --old --runs 100` assesses only unchanged baseline levels.
+- `pnpm difficulty -- --all --runs 100` assesses every campaign level (equivalent selection to no selection flag).
 - `pnpm difficulty -- --out /tmp/difficulty.json` also writes the full structured report.
+- `pnpm difficulty -- --new --runs 100 --update-baseline` records passing selected levels in `docs/research/level-difficulty-baseline.json`.
+- Shortcuts: `pnpm assess:new`, `pnpm assess:old`, `pnpm assess:all` default to 100 calibration + 100 evaluation runs.
 - In the editor (`?editor`), the **Level structure** section updates with the edited board, and **Run calibration** displays attempts per solve and objective completion for both splits.
 
 The CLI and editor use the same domain engine and visible-state greedy agent. Calibration seeds start at `level.seed`; evaluation seeds start at `level.seed + 1_000_000`, so the two ranges are disjoint.
+
+## Campaign assessment procedure
+
+The current campaign assessment uses **100 calibration + 100 evaluation seeded greedy runs** per level through `assessLevelDifficulty()` in `src/simulation/difficulty.ts`, then applies the structural, solvability and not-too-easy checks in `tools/difficulty-report.mjs`. The report prints a pass summary and lists failures by level.
+
+### Baseline and selecting new vs old levels
+
+`docs/research/level-difficulty-baseline.json` is the assessed-level manifest. Each entry stores a SHA-256 fingerprint of the fields that can change simulation or opening-seed results: `moves`, `topology`, `targetColor`, `targetCount`, `weights`, `jelly`, `frosting`, `turtles`, `chocolate`, `licorice`, `overlay`, `seed` and `version` (title/star thresholds are not difficulty inputs).
+
+The CLI classifies each campaign level against that manifest:
+
+- **new or changed (`--new`)**: id absent from the manifest, or its difficulty fingerprint differs from the recorded one;
+- **old (`--old`)**: id present and fingerprint unchanged;
+- **all (`--all`)**: every level, including both groups (default when no selection flag is supplied).
+
+Typical workflow after adding or tuning levels:
+
+```sh
+# Assess newly added or edited levels; tune until they pass.
+# (assess:new already defaults to 100 calibration + 100 evaluation runs.)
+pnpm assess:new
+
+# Explicitly recheck old levels, or run the whole campaign audit.
+pnpm assess:old
+pnpm assess:all
+
+# After reviewing passing results, record selected levels as assessed.
+pnpm difficulty -- --new --runs 100 --update-baseline
+```
+
+If the baseline file is absent, `--new` treats every campaign level as new. `--old` requires an existing baseline.
+
+`--update-baseline` refuses to record a selection if any selected level fails structural, solvability or not-too-easy checks. The default `pnpm difficulty` remains all levels with 20 runs per split for quick screening; use 100 runs for an acceptance decision.
+
+### Pass criteria used for the 2026-12-30 campaign
+
+1. **Structural:** `components === 1`; every playable cell is on a normal 3+ line (`lineMatchableCells === playableCells` and `matchableCells === playableCells`); all jelly cells are on normal lines (`jellyCellsOnLines === jellyCells`); `jellyCellsRequiringSpecials === 0`; `frostingCellsRequiringSpecials === 0`.
+2. **Solvable:** at least one win in **both** calibration and evaluation splits (`wins > 0`). We also reviewed low estimates rather than stopping at a single win; the final campaign minimum was 23% (Level 19 evaluation).
+3. **Not too easy:** win rate is **at most 90%** in **both** calibration and evaluation splits (`1 / winRate` at least ~1.1 attempts per solve). The final campaign maximum was 89% (Level 30 evaluation); no level is a 100% win.
+4. **Diagnostics:** objective completion/shortfall and mean shuffles were inspected to distinguish near-misses from structural problems and deadlock churn.
+
+### Tuning method
+
+- Fix structural warnings first; increasing moves does not repair unreachable cells.
+- For levels above 90% on either split, reduce the move limit or increase objective density, then recheck both splits. Move reduction was the primary lever in the campaign pass; objective layers/colors were adjusted where a level remained trivial.
+- For zero-win or very hard levels, inspect objective completion and shortfall. Level 58 initially scored `0%/0%` with 44 frosting layers; its side-rampart frosting was simplified to 8 layers with a 30 target count, yielding `69%/79%`.
+- Use 50-run screening while iterating, then validate selected changes with 100 runs on both calibration and evaluation seeds. Preserve each level's shape and objective family where practical.
+- Tuning results are advisory measurements of the visible-state greedy agent, not proof of human difficulty or King parity.
+
+### Current campaign baseline
+
+At baseline creation, all **60** campaign levels pass all three checks with 100/100 runs: 60/60 structural, 60/60 solvable, 60/60 not too easy. Overall observed win rates span 23%–89% across the two splits. This baseline is recorded in `docs/research/level-difficulty-baseline.json`.
 
 ## Metrics
 

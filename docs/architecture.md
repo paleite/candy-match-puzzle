@@ -113,7 +113,7 @@ Evidence remains provisional. The [rule ledger](specification/rule-ledger.md) is
 | src/levels/campaign.ts | 60 original 8×8 campaign levels: 20 opening reference-inspired levels plus two 20-level campaign extensions, with shaped boards, jelly, frosting, turtles and target objectives; Level 3 includes four two-layer turtle blockers as a frosting-style visual variant |
 | src/simulation/simulator.ts | Seeded calibration/evaluation splits, move selection, `runCalibration`, attempts-per-win and objective-completion metrics |
 | src/simulation/difficulty.ts | `analyzeLevelStructure` match-geometry diagnostics and `assessLevelDifficulty` combined report |
-| tools/difficulty-report.mjs | Node/Vite SSR CLI (`pnpm difficulty`) printing or exporting campaign difficulty reports |
+| tools/difficulty-report.mjs | Node/Vite SSR CLI (`pnpm difficulty`, `pnpm assess:new|old|all`) printing or exporting campaign difficulty reports, with baseline selection (`docs/research/level-difficulty-baseline.json`) and structural/solvability/not-too-easy pass summaries |
 | src/evidence.ts | `EvidenceSchema`, `EvidenceListSchema` and coverage-indicator `missingRules` |
 | src/main.tsx | Entry routing, lifecycle installation, service worker registration and `UpdatePrompt` mount |
 
