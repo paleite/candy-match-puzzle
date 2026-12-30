@@ -1,0 +1,304 @@
+{
+  "candidateSprites": {
+    "VS-01-filled": {
+      "file": "candidates/vs01-plump-classic-filled.png",
+      "bbox": [
+        20,
+        20,
+        236,
+        236
+      ],
+      "bboxWidthFraction": 0.8438,
+      "bboxHeightFraction": 0.8438,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.3821
+    },
+    "VS-01-empty": {
+      "file": "candidates/vs01-plump-classic-empty.png",
+      "bbox": [
+        20,
+        20,
+        236,
+        236
+      ],
+      "bboxWidthFraction": 0.8438,
+      "bboxHeightFraction": 0.8438,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.3821
+    },
+    "VS-02-filled": {
+      "file": "candidates/vs02-balloon-gummy-filled.png",
+      "bbox": [
+        19,
+        19,
+        237,
+        237
+      ],
+      "bboxWidthFraction": 0.8516,
+      "bboxHeightFraction": 0.8516,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4789
+    },
+    "VS-02-empty": {
+      "file": "candidates/vs02-balloon-gummy-empty.png",
+      "bbox": [
+        19,
+        19,
+        237,
+        237
+      ],
+      "bboxWidthFraction": 0.8516,
+      "bboxHeightFraction": 0.8516,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4789
+    },
+    "VS-03-filled": {
+      "file": "candidates/vs03-crisp-gummy-filled.png",
+      "bbox": [
+        20,
+        21,
+        235,
+        236
+      ],
+      "bboxWidthFraction": 0.8398,
+      "bboxHeightFraction": 0.8398,
+      "centerOffsetFromCanvas": [
+        -0.5,
+        0.5
+      ],
+      "coverage": 0.309
+    },
+    "VS-03-empty": {
+      "file": "candidates/vs03-crisp-gummy-empty.png",
+      "bbox": [
+        20,
+        21,
+        235,
+        236
+      ],
+      "bboxWidthFraction": 0.8398,
+      "bboxHeightFraction": 0.8398,
+      "centerOffsetFromCanvas": [
+        -0.5,
+        0.5
+      ],
+      "coverage": 0.309
+    },
+    "VS-04-filled": {
+      "file": "candidates/vs04-soft-pillow-filled.png",
+      "bbox": [
+        20,
+        20,
+        236,
+        236
+      ],
+      "bboxWidthFraction": 0.8438,
+      "bboxHeightFraction": 0.8438,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.431
+    },
+    "VS-04-empty": {
+      "file": "candidates/vs04-soft-pillow-empty.png",
+      "bbox": [
+        20,
+        20,
+        236,
+        236
+      ],
+      "bboxWidthFraction": 0.8438,
+      "bboxHeightFraction": 0.8438,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.431
+    },
+    "VS-05-filled": {
+      "file": "candidates/vs05-chubby-swell-filled.png",
+      "bbox": [
+        20,
+        20,
+        236,
+        236
+      ],
+      "bboxWidthFraction": 0.8438,
+      "bboxHeightFraction": 0.8438,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4491
+    },
+    "VS-05-empty": {
+      "file": "candidates/vs05-chubby-swell-empty.png",
+      "bbox": [
+        20,
+        20,
+        236,
+        236
+      ],
+      "bboxWidthFraction": 0.8438,
+      "bboxHeightFraction": 0.8438,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4491
+    },
+    "VS-06-filled": {
+      "file": "candidates/vs06-deep-puff-filled.png",
+      "bbox": [
+        20,
+        20,
+        236,
+        236
+      ],
+      "bboxWidthFraction": 0.8438,
+      "bboxHeightFraction": 0.8438,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.3636
+    },
+    "VS-06-empty": {
+      "file": "candidates/vs06-deep-puff-empty.png",
+      "bbox": [
+        20,
+        20,
+        236,
+        236
+      ],
+      "bboxWidthFraction": 0.8438,
+      "bboxHeightFraction": 0.8438,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.3636
+    },
+    "VS-07-filled": {
+      "file": "candidates/vs07-juicy-candy-filled.png",
+      "bbox": [
+        20,
+        20,
+        236,
+        236
+      ],
+      "bboxWidthFraction": 0.8438,
+      "bboxHeightFraction": 0.8438,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.407
+    },
+    "VS-07-empty": {
+      "file": "candidates/vs07-juicy-candy-empty.png",
+      "bbox": [
+        20,
+        20,
+        236,
+        236
+      ],
+      "bboxWidthFraction": 0.8438,
+      "bboxHeightFraction": 0.8438,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.407
+    },
+    "VS-08-filled": {
+      "file": "candidates/vs08-sculpted-filled.png",
+      "bbox": [
+        20,
+        20,
+        236,
+        236
+      ],
+      "bboxWidthFraction": 0.8438,
+      "bboxHeightFraction": 0.8438,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4017
+    },
+    "VS-08-empty": {
+      "file": "candidates/vs08-sculpted-empty.png",
+      "bbox": [
+        20,
+        20,
+        236,
+        236
+      ],
+      "bboxWidthFraction": 0.8438,
+      "bboxHeightFraction": 0.8438,
+      "centerOffsetFromCanvas": [
+        0.0,
+        0.0
+      ],
+      "coverage": 0.4017
+    }
+  },
+  "filledEmptyParity": {
+    "VS-01": {
+      "bboxMatch": true,
+      "centerMatch": true
+    },
+    "VS-02": {
+      "bboxMatch": true,
+      "centerMatch": true
+    },
+    "VS-03": {
+      "bboxMatch": true,
+      "centerMatch": true
+    },
+    "VS-04": {
+      "bboxMatch": true,
+      "centerMatch": true
+    },
+    "VS-05": {
+      "bboxMatch": true,
+      "centerMatch": true
+    },
+    "VS-06": {
+      "bboxMatch": true,
+      "centerMatch": true
+    },
+    "VS-07": {
+      "bboxMatch": true,
+      "centerMatch": true
+    },
+    "VS-08": {
+      "bboxMatch": true,
+      "centerMatch": true
+    }
+  },
+  "actualDisplaySizes390x540": [
+    46.19,
+    63.96,
+    81.72
+  ],
+  "actualDisplaySizesDesktop": [
+    73.32,
+    101.52,
+    129.72
+  ]
+}
