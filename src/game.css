@@ -148,12 +148,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid #a450d7; outline-offs
 .victory p { margin: 0; }
 .victory-subtitle { font-weight: 600; color: #7d4a86; font-size: clamp(0.7rem, 1.7vh, 0.9rem); }
 .victory.victory-won .victory-subtitle { font-size: clamp(0.76rem, 1.9vh, 1rem); }
-.victory-stars { display: flex; align-items: center; justify-content: center; gap: clamp(3px, 1.2vw, 10px); min-height: clamp(54px, 11vh, 82px); flex: none; }
-.victory-star { position: relative; display: inline-grid; place-items: center; flex: none; }
-.victory-star .sprite { position: relative; z-index: 1; display: block; width: var(--star-size); height: var(--star-size); filter: saturate(0.72) drop-shadow(0 3px 5px #48234422); }
-.victory-star-1 { --star-size: clamp(36px, 7.4vh, 52px); }
-.victory-star-2 { --star-size: clamp(46px, 9.4vh, 66px); }
-.victory-star-3 { --star-size: clamp(56px, 11.4vh, 82px); }
+.victory-stars { position: relative; width: min(100%, 360px, 42vh); aspect-ratio: 360 / 205; flex: none; }
+.victory-star { position: absolute; display: grid; place-items: center; aspect-ratio: 1; }
+.victory-star .sprite { position: relative; z-index: 1; display: block; width: 100%; height: 100%; filter: saturate(0.72) drop-shadow(0 3px 5px #48234422); }
 .victory-star::after { content: ''; position: absolute; inset: -35%; border-radius: 50%; background: radial-gradient(circle, #fff3a8dd 0%, #ffd34a80 34%, #ffd34a00 70%); opacity: 0; pointer-events: none; }
 .victory-star.is-lit .sprite { filter: drop-shadow(0 0 10px #ffe27aaa) drop-shadow(0 0 3px #fff4bd) drop-shadow(0 4px 6px #7d4a8677); animation: victory-star-bump 0.62s cubic-bezier(0.2, 1.5, 0.35, 1) both; }
 .victory-star.is-lit::after { animation: victory-star-glow 0.8s ease-out both; }
