@@ -184,10 +184,13 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   }, [terminalPresented, game.status, generation])
 
   useEffect(() => {
-    if (game.status !== 'won' || presenting || reportedRef.current === generation) return
+    // Persist completion from authoritative state as soon as the win resolves;
+    // long terminal cascades must not delay progress or discard a win if the
+    // player leaves before presentation settles.
+    if (game.status !== 'won' || reportedRef.current === generation) return
     reportedRef.current = generation
     onWin(attemptResult(game))
-  }, [game, generation, onWin, presenting])
+  }, [game, generation, onWin])
 
   useEffect(() => {
     if (!persistAttempt || busy) return
@@ -346,6 +349,11 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
           <span className="combo-splash" aria-hidden="true" onAnimationEnd={() => setSplash(null)}>
             {splash.text}
           </span>
+        )}
+        {presenting && (game.status === 'won' || game.status === 'lost') && (
+          <div className={`victory-pending${game.status === 'lost' ? ' defeat' : ''}`} role="status" aria-live="polite">
+            {game.status === 'won' ? 'Level complete!' : 'Out of moves'}
+          </div>
         )}
         {terminalPresented && game.status === 'won' && <section className="victory victory-won" role="status" aria-label="Level complete" style={{ backgroundImage: `url("${imageUrl('ui-panel')}")` }}>
           <SpriteIcon id="ui-victory" className="victory-art" />
