@@ -1,7 +1,13 @@
-"""Extract a bitmap from a local Flash SWF. Usage: python3 extract.py FILE ID OUTPUT."""
+"""Extract a bitmap from a local Flash SWF.
+
+Usage: python3 extract.py FILE ID OUTPUT [--frame-index N --frame-width PX]
+
+Bitmap symbols can be horizontal animation strips; pass the frame options to
+crop one frame from such a strip.
+"""
+import argparse
 import io
 import struct
-import sys
 import zlib
 from pathlib import Path
 from PIL import Image
@@ -43,4 +49,16 @@ def extract(path, wanted):
 
 
 if __name__ == "__main__":
-    extract(sys.argv[1], int(sys.argv[2])).save(sys.argv[3])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("file")
+    parser.add_argument("bitmap", type=int)
+    parser.add_argument("output")
+    parser.add_argument("--frame-index", type=int, default=None)
+    parser.add_argument("--frame-width", type=int, default=None)
+    args = parser.parse_args()
+    image = extract(args.file, args.bitmap)
+    if args.frame_width is not None:
+        index = args.frame_index or 0
+        start = index * args.frame_width
+        image = image.crop((start, 0, start + args.frame_width, image.height))
+    image.save(args.output)

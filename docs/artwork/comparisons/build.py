@@ -132,6 +132,113 @@ def stripe_metrics(entry, original, recreation, original_mask, recreation_mask):
     }
 
 
+def mask_tile(mask, size, color=(235, 235, 235)):
+    tile = Image.new("RGB", mask.size, (24, 22, 30))
+    tile.paste(color, mask=mask)
+    return tile.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def overlay_tile(original_mask, recreation_mask, size):
+    base = Image.new("RGB", original_mask.size, (24, 22, 30))
+    base.paste((235, 235, 235), mask=ImageChops.darker(original_mask, recreation_mask))
+    base.paste((255, 72, 72), mask=ImageChops.subtract(original_mask, recreation_mask))
+    base.paste((0, 185, 255), mask=ImageChops.subtract(recreation_mask, original_mask))
+    return base.resize((size, size), Image.Resampling.LANCZOS)
+
+
+def build_ranked_sheet(entries, metrics):
+    records = {record["name"]: record for record in metrics}
+    items = [entry for entry in entries if entry["recreation"]]
+    items.sort(key=lambda entry: (
+        -records[entry["name"]]["silhouetteMismatch"],
+        -records[entry["name"]]["visualDelta"],
+        entry["name"],
+    ))
+
+    margin = 18
+    gap = 10
+    label_w = 230
+    tile = 132
+    sil = 116
+    row_h = 164
+    header_h = 140
+    x_ref = margin + label_w + gap
+    x_tgt = x_ref + tile + gap
+    x_diff = x_tgt + tile + gap
+    x_rsil = x_diff + tile + gap
+    x_tsil = x_rsil + sil + gap
+    x_sdiff = x_tsil + sil + gap
+    width = x_sdiff + sil + margin
+    height = header_h + row_h * len(items)
+
+    sheet = Image.new("RGB", (width, height), (24, 22, 30))
+    draw = ImageDraw.Draw(sheet)
+    title_font = ImageFont.load_default(size=23)
+    subtitle_font = ImageFont.load_default(size=14)
+    header_font = ImageFont.load_default(size=15)
+    name_font = ImageFont.load_default(size=15)
+    rank_font = ImageFont.load_default(size=22)
+    metric_font = ImageFont.load_default(size=13)
+
+    draw.text((margin, 14), "All production artwork comparisons - ranked by silhouette mismatch (most to least)",
+              font=title_font, fill="white")
+    draw.text((margin, 46), "37 matched pairs. Each input is cropped and fitted independently to 256px. "
+              "Silhouette overlay: white = overlap, red = reference only, cyan = target only.",
+              font=subtitle_font, fill=(200, 194, 214))
+    headers = [
+        (x_ref, ("Reference",)),
+        (x_tgt, ("Target",)),
+        (x_diff, ("Abs RGB diff",)),
+        (x_rsil, ("Reference", "silhouette")),
+        (x_tsil, ("Target", "silhouette")),
+        (x_sdiff, ("Silhouette", "overlay")),
+    ]
+    for x, lines in headers:
+        for line_index, title in enumerate(lines):
+            draw.text((x, 80 + line_index * 18), title, font=header_font, fill="white")
+    draw.line((margin, header_h - 8, width - margin, header_h - 8), fill=(72, 67, 84), width=1)
+
+    for index, entry in enumerate(items):
+        record = records[entry["name"]]
+        y = header_h + index * row_h
+        if index % 2:
+            draw.rectangle((0, y, width, y + row_h - 1), fill=(29, 27, 37))
+        draw.line((margin, y + row_h - 1, width - margin, y + row_h - 1), fill=(46, 43, 56), width=1)
+
+        original_path = ROOT / entry["original"]
+        recreation_path = ROOT / entry["recreation"]
+        original = fitted_image(original_path)
+        recreation = fitted_image(recreation_path)
+        difference = ImageChops.difference(original, recreation)
+        original_canvas = silhouette_canvas(original_path)
+        recreation_canvas = silhouette_canvas(recreation_path)
+        original_mask = silhouette_mask(original_canvas)
+        recreation_mask = silhouette_mask(recreation_canvas)
+
+        draw.text((margin, y + 14), f"#{index + 1}", font=rank_font, fill=(246, 200, 95))
+        draw.text((margin + 52, y + 18), entry["name"], font=name_font, fill="white")
+        draw.text((margin, y + 54), f"visual delta: {record['visualDelta']:.2f}%", font=metric_font, fill=(214, 208, 228))
+        draw.text((margin, y + 76), f"silhouette delta: {record['silhouetteMismatch']:.2f}%", font=metric_font, fill=(214, 208, 228))
+        stripe = record.get("stripe")
+        if stripe:
+            draw.text((margin, y + 98), f"stripe corr: {stripe['profileCorrelation']:.3f}", font=metric_font,
+                      fill=(170, 164, 188))
+
+        tile_y = y + (row_h - tile) // 2
+        sil_y = y + (row_h - sil) // 2
+        sheet.paste(original.resize((tile, tile), Image.Resampling.LANCZOS), (x_ref, tile_y))
+        sheet.paste(recreation.resize((tile, tile), Image.Resampling.LANCZOS), (x_tgt, tile_y))
+        sheet.paste(difference.resize((tile, tile), Image.Resampling.LANCZOS), (x_diff, tile_y))
+        sheet.paste(mask_tile(original_mask, sil), (x_rsil, sil_y))
+        sheet.paste(mask_tile(recreation_mask, sil), (x_tsil, sil_y))
+        sheet.paste(overlay_tile(original_mask, recreation_mask, sil), (x_sdiff, sil_y))
+
+    output = ROOT / "sheets" / "ranked-all.png"
+    output.parent.mkdir(exist_ok=True)
+    sheet.save(output)
+    return output
+
+
 def main():
     entries = json.loads((ROOT / "manifest.json").read_text())
     blends = ROOT / "blends"
@@ -186,7 +293,7 @@ def main():
     groups = {}
     for entry in entries:
         name = entry["name"]
-        group = "boosters" if name.startswith("booster-") else name.rsplit("-", 1)[1]
+        group = "boosters" if name.startswith("booster-") else name.rsplit("-", 1)[-1]
         groups.setdefault(group, []).append(entry)
     font = ImageFont.load_default(size=17)
     for group, items in groups.items():
@@ -208,6 +315,8 @@ def main():
                 else:
                     draw.text((x + 12, y + 60), "Reference only" if column == 0 else "Unavailable", font=font, fill="#aaa2b5")
         sheet.save(sheets / (group + ".png"))
+    output = build_ranked_sheet(entries, metrics)
+    print(f"wrote {output} ({len(metrics)} pairs)")
 
 
 if __name__ == "__main__":

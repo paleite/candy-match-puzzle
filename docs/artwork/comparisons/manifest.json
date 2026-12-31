@@ -366,22 +366,27 @@
   },
   {
     "name": "candy-color-bomb",
-    "original": "originals/candy-color-bomb.png",
+    "original": "originals/board-color-bomb-normal.png",
     "recreation": "recreations/candy-color-bomb.png",
-    "source": "assets/CharmShopAssets.swf",
-    "bitmap": 143,
-    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237",
-    "note": "In-game board Color Bomb (docs/artwork/source/candy-color-bomb.png) compared with the chocolate-and-pearl Color Bomb bitmap from the shop asset sheet. The tested SWF assets contain no separate chocolate board-special bitmap; this is the closest chocolate Color Bomb reference. The rainbow Flash board reference is kept separately as board-color-bomb.",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 45,
+    "symbol": "GA_ColorBomb_normal",
+    "frame": 0,
+    "frameWidth": 69,
+    "frameHeight": 68,
+    "frameCount": 19,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5",
+    "note": "In-game board Color Bomb original: CandyCrushGame.swf symbol #45 GA_ColorBomb_normal, first frame of the 19-frame 69x68 horizontal animation strip. Target is docs/artwork/source/candy-color-bomb.png. The shop Color Bomb icon (CharmShopAssets.swf #143) is kept as booster-color-bomb.",
     "recreationAsset": "candy-color-bomb.png"
   },
   {
-    "name": "board-color-bomb",
-    "original": "originals/board-color-bomb.png",
-    "recreation": "recreations/candy-color-bomb.png",
+    "name": "rainbow",
+    "original": "originals/rainbow.png",
+    "recreation": null,
     "source": "assets/graphics_mode_all.swf",
     "bitmap": 93,
+    "symbol": "GA_rainbow",
     "source_sha256": "b178111139e707ce7d7a8993776e95523e373c2b0ff38837d13879e09feafae8",
-    "note": "Standalone Flash board Color Bomb reference (GA_rainbow rainbow swirl). The modern production board Color Bomb is the chocolate-and-sugar-pearl sphere in candy-color-bomb.png, so the palette/appearance difference is intentional.",
-    "recreationAsset": "candy-color-bomb.png"
+    "note": "GA_rainbow bitmap; not the board Color Bomb and has no production counterpart. Kept as reference-only after correcting the board Color Bomb pairing."
   }
 ]
