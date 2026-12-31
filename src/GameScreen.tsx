@@ -28,6 +28,7 @@ import { celebrationText } from './presentation/celebration'
 import { buildPresentationPlan } from './presentation/plan'
 import { PRESENTATION_TIMING, type PresentationTiming } from './presentation/timing'
 import { ConfirmDialog } from './ui/ConfirmDialog'
+import { DefeatAward } from './ui/DefeatAward'
 import { GameHud } from './ui/GameHud'
 import { JellyButton } from './ui/JellyButton'
 import { VictoryAward } from './ui/VictoryAward'
@@ -448,15 +449,29 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
             </div>
           </section>
         </dialog>}
-        {terminalPresented && (game.status === 'lost' || game.status === 'failed') && <section ref={resultRef} className="victory defeat" role="status" aria-label={defeatTitle}>
-          <SpriteIcon id="ui-failure" className="victory-art" />
-          <h2>{defeatTitle}</h2>
-          <p>{game.status === 'failed' ? 'The board could not continue. Retry to start a new board.' : 'The objectives remain. Try this level again.'}</p>
-          <div className="victory-actions">
-            <JellyButton className="next-level retry-level" onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Retry</JellyButton>
-            <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
-          </div>
-        </section>}
+        {terminalPresented && (game.status === 'lost' || game.status === 'failed') && <dialog
+          ref={victoryDialogRef}
+          className="victory-dialog"
+          aria-label={defeatTitle}
+          onBlur={event => { delete event.currentTarget.dataset.initialFocus }}
+          onKeyDown={event => { delete event.currentTarget.dataset.initialFocus }}
+          onCancel={event => event.preventDefault()}
+        >
+          <section ref={resultRef} className="victory victory-lost" role="status" aria-label={defeatTitle}>
+            <header>
+              <p className="victory-level">{level.title}</p>
+              <h2>{defeatTitle}</h2>
+            </header>
+            <DefeatAward score={result.score} />
+            <p className="result-message">{game.status === 'failed' ? 'The board could not continue. Retry to start a new board.' : 'The objectives remain. Try this level again.'}</p>
+            <div className="victory-actions">
+              <JellyButton className="next-level retry-level" onClick={() => requestAction({ kind: 'restart', seed: Date.now() })}>Retry</JellyButton>
+              <div className="result-secondary">
+                <JellyButton onClick={() => requestAction({ kind: 'exit' })}>Campaign</JellyButton>
+              </div>
+            </div>
+          </section>
+        </dialog>}
       </div>
     </div>
     {dialog && <ConfirmDialog

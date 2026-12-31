@@ -96,29 +96,53 @@ scene.camera.data.ortho_scale = 2.25
 A.reset_render(scene, resolution=(320,320), samples=24, depth='8', view_transform='Standard')
 scene.render.image_settings.file_format = 'WEBP'
 scene.render.image_settings.quality = 94
-for state, color, glow in [('filled', (1,.36,.020), .92), ('empty', (.39,.29,.49), .30)]:
+for state, color, glow in [('filled', (1,.36,.020), .92), ('empty', (.39,.29,.49), .30), ('crying', (.45,.34,.60), .34)]:
     A.clear_scene(scene)
     star = body(candy(state, color, glow))
     face = []
-    if state == 'filled':
-        amber = candy('Amber', (.62, .14, .003), .36)
-        def bead(x, z, radius):
-            y = -height(x, z) + .014
+    if state in ('filled', 'crying'):
+        face_material = candy('Amber', (.62, .14, .003), .36) if state == 'filled' else candy('Plum', (.20, .09, .30), .22)
+        def bead(x, z, radius, mat=face_material, lift=.014, stretch=1.0):
+            y = -height(x, z) + lift
             return stars.artlib.uv_sphere('Face', loc=(x, y, z),
-                scale=(radius, .034, radius), mat=amber, segments=40, rings=20)
+                scale=(radius, .034, radius * stretch), mat=mat, segments=40, rings=20)
 
         eye_offset = .267
         face_lift = .035
-        face = [bead(x, face_lift + .025, .078) for x in (-eye_offset, eye_offset)]
-        # Mirror the arc about the midpoint of the eyes.
-        smile = []
-        for i in range(-24, 25):
-            t = math.pi * .36 * i / 24
-            x = .16 * math.sin(t)
-            z = face_lift - .05 - .155 * math.cos(t)
-            smile.append(stars.Vector((x, -height(x, z) + .014, z)))
-        face.append(stars._make_tube('Smile', smile, .029, amber))
-        face.extend(bead(point.x, point.z, .029) for point in (smile[0], smile[-1]))
+        if state == 'filled':
+            face = [bead(x, face_lift + .025, .078) for x in (-eye_offset, eye_offset)]
+            # Mirror the arc about the midpoint of the eyes.
+            smile = []
+            for i in range(-24, 25):
+                t = math.pi * .36 * i / 24
+                x = .16 * math.sin(t)
+                z = face_lift - .05 - .155 * math.cos(t)
+                smile.append(stars.Vector((x, -height(x, z) + .014, z)))
+            face.append(stars._make_tube('Smile', smile, .029, face_material))
+            face.extend(bead(point.x, point.z, .029) for point in (smile[0], smile[-1]))
+        else:
+            face = [bead(x, face_lift + .020, .072) for x in (-eye_offset, eye_offset)]
+            tears = candy('Tear', (.18, .60, .98), .62)
+            # Inner brows lift for a worried expression.
+            for sign in (-1, 1):
+                brow = []
+                for i in range(-8, 9):
+                    t = i / 8
+                    x = sign * (.205 + .115 * t)
+                    z = face_lift + .150 - .050 * t
+                    brow.append(stars.Vector((x, -height(x, z) + .014, z)))
+                face.append(stars._make_tube('Brow', brow, .021, face_material))
+            frown = []
+            for i in range(-24, 25):
+                t = math.pi * .36 * i / 24
+                x = .16 * math.sin(t)
+                z = face_lift - .20 + .13 * math.cos(t)
+                frown.append(stars.Vector((x, -height(x, z) + .014, z)))
+            face.append(stars._make_tube('Frown', frown, .026, face_material))
+            face.extend(bead(point.x, point.z, .026) for point in (frown[0], frown[-1]))
+            for sign in (-1, 1):
+                face.append(bead(sign * .275, face_lift - .075, .044, mat=tears, lift=.020, stretch=1.45))
+                face.append(bead(sign * .290, face_lift - .180, .032, mat=tears, lift=.020, stretch=1.35))
         for obj in face:
             for vertex in obj.data.vertices:
                 vertex.co += obj.location
