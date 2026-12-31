@@ -53,6 +53,8 @@
     "recreation": "recreations/red-horizontal.png",
     "source": "CandyCrushGame.swf",
     "bitmap": 170,
+    "referenceLayers": { "colored": 170, "white": 167 },
+    "composite": "white-under-colored at shared (0,0) placement origin",
     "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
   },
   {
@@ -61,6 +63,8 @@
     "recreation": "recreations/orange-horizontal.png",
     "source": "CandyCrushGame.swf",
     "bitmap": 121,
+    "referenceLayers": { "colored": 121, "white": 124 },
+    "composite": "white-under-colored at shared (0,0) placement origin",
     "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
   },
   {
@@ -69,6 +73,8 @@
     "recreation": "recreations/yellow-horizontal.png",
     "source": "CandyCrushGame.swf",
     "bitmap": 177,
+    "referenceLayers": { "colored": 177, "white": 174 },
+    "composite": "white-under-colored at shared (0,0) placement origin",
     "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
   },
   {
@@ -77,6 +83,8 @@
     "recreation": "recreations/green-horizontal.png",
     "source": "CandyCrushGame.swf",
     "bitmap": 360,
+    "referenceLayers": { "colored": 360, "white": 363 },
+    "composite": "white-under-colored at shared (0,0) placement origin",
     "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
   },
   {
@@ -85,6 +93,8 @@
     "recreation": "recreations/blue-horizontal.png",
     "source": "CandyCrushGame.swf",
     "bitmap": 163,
+    "referenceLayers": { "colored": 163, "white": 160 },
+    "composite": "white-under-colored at shared (0,0) placement origin",
     "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
   },
   {
@@ -93,6 +103,8 @@
     "recreation": "recreations/purple-horizontal.png",
     "source": "CandyCrushGame.swf",
     "bitmap": 193,
+    "referenceLayers": { "colored": 193, "white": 190 },
+    "composite": "white-under-colored at shared (0,0) placement origin",
     "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
   },
   {
@@ -101,6 +113,8 @@
     "recreation": "recreations/red-vertical.png",
     "source": "CandyCrushGame.swf",
     "bitmap": 98,
+    "referenceLayers": { "colored": 98, "white": 95 },
+    "composite": "white-under-colored at shared (0,0) placement origin",
     "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
   },
   {
@@ -109,6 +123,8 @@
     "recreation": "recreations/orange-vertical.png",
     "source": "CandyCrushGame.swf",
     "bitmap": 197,
+    "referenceLayers": { "colored": 197, "white": 200 },
+    "composite": "white-under-colored at shared (0,0) placement origin",
     "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
   },
   {
@@ -117,6 +133,8 @@
     "recreation": "recreations/yellow-vertical.png",
     "source": "CandyCrushGame.swf",
     "bitmap": 356,
+    "referenceLayers": { "colored": 356, "white": 353 },
+    "composite": "white-under-colored at shared (0,0) placement origin",
     "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
   },
   {
@@ -125,6 +143,8 @@
     "recreation": "recreations/green-vertical.png",
     "source": "CandyCrushGame.swf",
     "bitmap": 320,
+    "referenceLayers": { "colored": 320, "white": 323 },
+    "composite": "white-under-colored at shared (0,0) placement origin",
     "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
   },
   {
@@ -133,6 +153,8 @@
     "recreation": "recreations/blue-vertical.png",
     "source": "CandyCrushGame.swf",
     "bitmap": 316,
+    "referenceLayers": { "colored": 316, "white": 313 },
+    "composite": "white-under-colored at shared (0,0) placement origin",
     "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
   },
   {
@@ -141,6 +163,8 @@
     "recreation": "recreations/purple-vertical.png",
     "source": "CandyCrushGame.swf",
     "bitmap": 85,
+    "referenceLayers": { "colored": 85, "white": 82 },
+    "composite": "white-under-colored at shared (0,0) placement origin",
     "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
   },
   {
@@ -274,10 +298,11 @@
   {
     "name": "booster-swedish-fish",
     "original": "originals/booster-swedish-fish.png",
-    "recreation": "recreations/booster-swedish-fish.png",
+    "recreation": null,
     "source": "assets/CharmShopAssets.swf",
     "bitmap": 141,
-    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237",
+    "note": "Shop artwork shows a three-fish booster cluster; no production counterpart. docs/artwork/source/special-fish.png is the separate single right-facing swimming-effect fish and must not be compared as this booster."
   },
   {
     "name": "booster-extra-moves",
@@ -293,15 +318,26 @@
     "recreation": null,
     "source": "assets/CharmShopAssets.swf",
     "bitmap": 145,
-    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237",
+    "note": "Reference-only booster with no production counterpart."
+  },
+  {
+    "name": "booster-sweet-teeth",
+    "original": "originals/booster-sweet-teeth.png",
+    "recreation": null,
+    "source": "assets/CharmShopAssets.swf",
+    "bitmap": 147,
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237",
+    "note": "Teeth-shaped GA_sweet_teeth artwork; previously mislabeled as Lucky Candy. Reference-only."
   },
   {
     "name": "booster-lucky-candy",
     "original": "originals/booster-lucky-candy.png",
     "recreation": null,
     "source": "assets/CharmShopAssets.swf",
-    "bitmap": 147,
-    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+    "bitmap": 157,
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237",
+    "note": "Checkmark-on-pink-circle shop icon; reference-only with no production counterpart."
   },
   {
     "name": "booster-extra-time",
@@ -309,7 +345,8 @@
     "recreation": null,
     "source": "assets/CharmShopAssets.swf",
     "bitmap": 153,
-    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237",
+    "note": "Reference-only booster with no production counterpart."
   },
   {
     "name": "booster-stripe-brush",
@@ -317,6 +354,16 @@
     "recreation": "recreations/booster-stripe-brush.png",
     "source": "assets/striped_brush.swf",
     "bitmap": 1,
-    "source_sha256": "47fc115e2abfb941f0943f91e3d9f26025ec40d0fe22d4621b265d6db8d84d45"
+    "source_sha256": "47fc115e2abfb941f0943f91e3d9f26025ec40d0fe22d4621b265d6db8d84d45",
+    "note": "Portrait reference (120x400); recreation is upright on the square runtime cell."
+  },
+  {
+    "name": "board-color-bomb",
+    "original": "originals/board-color-bomb.png",
+    "recreation": "recreations/candy-color-bomb.png",
+    "source": "assets/graphics_mode_all.swf",
+    "bitmap": 93,
+    "source_sha256": "b178111139e707ce7d7a8993776e95523e373c2b0ff38837d13879e09feafae8",
+    "note": "Standalone Flash board Color Bomb reference (GA_rainbow rainbow swirl). The modern production board Color Bomb is the chocolate-and-sugar-pearl sphere in candy-color-bomb.png, so the palette/appearance difference is intentional."
   }
 ]

@@ -1,0 +1,260 @@
+{
+  "method": {
+    "size": 256,
+    "margin": 12,
+    "background": "#302D38",
+    "visualDelta": "mean absolute RGB difference (0-100) between independently fitted review canvases",
+    "silhouetteMismatch": "100 * (1 - IoU) of alpha > 0.35 masks cropped and aspect-fitted to 254px",
+    "stripe": {
+      "interiorVisualDelta": "visual delta inside the eroded overlapping silhouette",
+      "profileCorrelation": "Pearson correlation of the mean luminance profile along the stripe-normal axis inside the eroded intersection"
+    }
+  },
+  "pairs": [
+    {
+      "name": "red-normal",
+      "visualDelta": 9.22,
+      "silhouetteMismatch": 8.32
+    },
+    {
+      "name": "orange-normal",
+      "visualDelta": 7.41,
+      "silhouetteMismatch": 1.88
+    },
+    {
+      "name": "yellow-normal",
+      "visualDelta": 8.83,
+      "silhouetteMismatch": 3.27
+    },
+    {
+      "name": "green-normal",
+      "visualDelta": 6.95,
+      "silhouetteMismatch": 2.81
+    },
+    {
+      "name": "blue-normal",
+      "visualDelta": 9.59,
+      "silhouetteMismatch": 3.94
+    },
+    {
+      "name": "purple-normal",
+      "visualDelta": 8.79,
+      "silhouetteMismatch": 4.52
+    },
+    {
+      "name": "red-horizontal",
+      "visualDelta": 13.11,
+      "silhouetteMismatch": 11.89,
+      "stripe": {
+        "axis": "horizontal",
+        "interiorVisualDelta": 25.8,
+        "profileCorrelation": 0.243
+      }
+    },
+    {
+      "name": "orange-horizontal",
+      "visualDelta": 12.79,
+      "silhouetteMismatch": 1.96,
+      "stripe": {
+        "axis": "horizontal",
+        "interiorVisualDelta": 25.85,
+        "profileCorrelation": 0.154
+      }
+    },
+    {
+      "name": "yellow-horizontal",
+      "visualDelta": 11.84,
+      "silhouetteMismatch": 4.21,
+      "stripe": {
+        "axis": "horizontal",
+        "interiorVisualDelta": 20.92,
+        "profileCorrelation": 0.37
+      }
+    },
+    {
+      "name": "green-horizontal",
+      "visualDelta": 20.23,
+      "silhouetteMismatch": 3.72,
+      "stripe": {
+        "axis": "horizontal",
+        "interiorVisualDelta": 30.14,
+        "profileCorrelation": 0.246
+      }
+    },
+    {
+      "name": "blue-horizontal",
+      "visualDelta": 16.01,
+      "silhouetteMismatch": 2.92,
+      "stripe": {
+        "axis": "horizontal",
+        "interiorVisualDelta": 27.57,
+        "profileCorrelation": 0.248
+      }
+    },
+    {
+      "name": "purple-horizontal",
+      "visualDelta": 13.06,
+      "silhouetteMismatch": 3.11,
+      "stripe": {
+        "axis": "horizontal",
+        "interiorVisualDelta": 20.2,
+        "profileCorrelation": 0.216
+      }
+    },
+    {
+      "name": "red-vertical",
+      "visualDelta": 14.7,
+      "silhouetteMismatch": 11.92,
+      "stripe": {
+        "axis": "vertical",
+        "interiorVisualDelta": 30.08,
+        "profileCorrelation": -0.066
+      }
+    },
+    {
+      "name": "orange-vertical",
+      "visualDelta": 11.5,
+      "silhouetteMismatch": 1.98,
+      "stripe": {
+        "axis": "vertical",
+        "interiorVisualDelta": 22.8,
+        "profileCorrelation": 0.055
+      }
+    },
+    {
+      "name": "yellow-vertical",
+      "visualDelta": 13.57,
+      "silhouetteMismatch": 4.2,
+      "stripe": {
+        "axis": "vertical",
+        "interiorVisualDelta": 24.59,
+        "profileCorrelation": -0.448
+      }
+    },
+    {
+      "name": "green-vertical",
+      "visualDelta": 22.75,
+      "silhouetteMismatch": 3.71,
+      "stripe": {
+        "axis": "vertical",
+        "interiorVisualDelta": 35.09,
+        "profileCorrelation": -0.313
+      }
+    },
+    {
+      "name": "blue-vertical",
+      "visualDelta": 14.08,
+      "silhouetteMismatch": 2.97,
+      "stripe": {
+        "axis": "vertical",
+        "interiorVisualDelta": 23.59,
+        "profileCorrelation": 0.18
+      }
+    },
+    {
+      "name": "purple-vertical",
+      "visualDelta": 10.36,
+      "silhouetteMismatch": 3.11,
+      "stripe": {
+        "axis": "vertical",
+        "interiorVisualDelta": 15.05,
+        "profileCorrelation": 0.589
+      }
+    },
+    {
+      "name": "red-wrapped",
+      "visualDelta": 7.99,
+      "silhouetteMismatch": 6.75
+    },
+    {
+      "name": "orange-wrapped",
+      "visualDelta": 10.73,
+      "silhouetteMismatch": 6.99
+    },
+    {
+      "name": "yellow-wrapped",
+      "visualDelta": 10.97,
+      "silhouetteMismatch": 6.96
+    },
+    {
+      "name": "green-wrapped",
+      "visualDelta": 9.2,
+      "silhouetteMismatch": 6.56
+    },
+    {
+      "name": "blue-wrapped",
+      "visualDelta": 10.54,
+      "silhouetteMismatch": 6.91
+    },
+    {
+      "name": "purple-wrapped",
+      "visualDelta": 11.58,
+      "silhouetteMismatch": 6.96
+    },
+    {
+      "name": "red-fish",
+      "visualDelta": 3.79,
+      "silhouetteMismatch": 16.88
+    },
+    {
+      "name": "orange-fish",
+      "visualDelta": 4.49,
+      "silhouetteMismatch": 17.39
+    },
+    {
+      "name": "yellow-fish",
+      "visualDelta": 4.7,
+      "silhouetteMismatch": 17.41
+    },
+    {
+      "name": "green-fish",
+      "visualDelta": 3.97,
+      "silhouetteMismatch": 17.18
+    },
+    {
+      "name": "blue-fish",
+      "visualDelta": 4.48,
+      "silhouetteMismatch": 16.93
+    },
+    {
+      "name": "purple-fish",
+      "visualDelta": 4.37,
+      "silhouetteMismatch": 17.28
+    },
+    {
+      "name": "booster-hammer",
+      "visualDelta": 18.51,
+      "silhouetteMismatch": 22.46
+    },
+    {
+      "name": "booster-free-switch",
+      "visualDelta": 16.14,
+      "silhouetteMismatch": 27.47
+    },
+    {
+      "name": "booster-color-bomb",
+      "visualDelta": 21.37,
+      "silhouetteMismatch": 11.54
+    },
+    {
+      "name": "booster-striped-wrapped",
+      "visualDelta": 18.26,
+      "silhouetteMismatch": 20.3
+    },
+    {
+      "name": "booster-extra-moves",
+      "visualDelta": 16.43,
+      "silhouetteMismatch": 11.95
+    },
+    {
+      "name": "booster-stripe-brush",
+      "visualDelta": 7.21,
+      "silhouetteMismatch": 28.19
+    },
+    {
+      "name": "board-color-bomb",
+      "visualDelta": 21.8,
+      "silhouetteMismatch": 9.17
+    }
+  ]
+}
