@@ -33,7 +33,7 @@ TARGET_COVERAGE = {
     'red': 0.310, 'purple': 0.470, 'yellow': 0.400,
 }
 WRAPPED_TARGET = 0.482
-FISH_TARGET = 0.362
+FISH_TARGET = 0.28
 BOMB_TARGET = 0.475
 
 
@@ -112,7 +112,7 @@ def render_masters(scene, out: Path, shots, args):
                               resolution=1024, samples=args.special_samples,
                               targetCoverage=TARGET_COVERAGE[color],
                               material=color + ' striped', stripeMapping=master_stripe_mapping(color),
-                              stripeWhite=A.STRIPE_WHITE))
+                              stripeWhite=A.STRIPE_LIGHTS[color]))
     # 6 wrapped
     for color in FAMILIES:
         A.clear_scene(scene)
@@ -124,7 +124,7 @@ def render_masters(scene, out: Path, shots, args):
                           resolution=1024, samples=args.special_samples,
                           targetCoverage=WRAPPED_TARGET,
                           material='conformal packaging film + enclosed candy',
-                          notes='Gathered/crimped film ends, no decorative fasteners.'))
+                          notes='Sealed rectangular translucent film pouch with serrated ends, crimped edge seals and enclosed candy.'))
     # 6 fish
     for color in FAMILIES:
         A.clear_scene(scene)
@@ -136,7 +136,7 @@ def render_masters(scene, out: Path, shots, args):
                           resolution=1024, samples=args.special_samples,
                           targetCoverage=FISH_TARGET,
                           material='translucent gummy fish',
-                          notes='Streamlined body, integrated fins, subtle molded eye.'))
+                          notes='Left-facing molded gummy fish with rounded dorsal hump and short fan tail; no cartoon eye or sharp fins.'))
     # 1 color bomb
     A.clear_scene(scene)
     A.make_color_bomb(prefix='master_color_bomb')
@@ -429,6 +429,7 @@ def main():
         'baselineLightRig': A.BASELINE_LIGHT_RIG,
         'palette': A.PALETTE,
         'stripeWhite': A.STRIPE_WHITE,
+        'stripeLights': A.STRIPE_LIGHTS,
         'stripeCenters': list(A.STRIPE_CENTERS),
         'stripeWidth': A.STRIPE_WIDTH,
         'materials': A.MATERIALS,

@@ -737,6 +737,9 @@ export function createBoardEffect(
     fishGroup.position.set(from.x, from.y)
     container.addChild(fishGroup)
     const fishArt = (event.color ? `candy-${event.color}-fish` : 'special-fish') as ImageId
+    const hasColoredFish = Boolean(event.color) && textures.has(fishArt)
+    // Colored fish artwork faces left; special-fish and the fallback graphic face right.
+    const fishFacingOffset = hasColoredFish ? Math.PI : 0
     const fish = addSprite(textures.has(fishArt) ? fishArt : 'special-fish', 0, 0, 58, 58, 1, 0.5, 0.5, fishGroup)
     if (fish) showSprite(fish, 0, 1)
     else {
@@ -763,7 +766,7 @@ export function createBoardEffect(
       }
       fishGroup.addChild(decoration)
     }
-    fishGroup.rotation = direction
+    fishGroup.rotation = direction + fishFacingOffset
     fishGroup.scale.set(0.86, 0.86)
     const travel = { t: 0 }
     timeline.to(travel, {
@@ -774,7 +777,7 @@ export function createBoardEffect(
         const t = travel.t, inverse = 1 - t
         fishGroup.x = inverse * inverse * from.x + 2 * inverse * t * controlX + t * t * to.x
         fishGroup.y = inverse * inverse * from.y + 2 * inverse * t * controlY + t * t * to.y
-        fishGroup.rotation = direction + Math.sin(t * Math.PI * 5) * 0.14
+        fishGroup.rotation = direction + fishFacingOffset + Math.sin(t * Math.PI * 5) * 0.14
         fishGroup.scale.set(0.86 + 0.14 * Math.abs(Math.sin(t * Math.PI * 6)), 0.92 + 0.08 * Math.cos(t * Math.PI * 12))
       },
     }, 0)

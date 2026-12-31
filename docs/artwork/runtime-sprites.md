@@ -30,7 +30,8 @@ The game serves artwork from WebP sprite atlases with PNG fallbacks. Individual 
 ## Rebuilding
 
 ```sh
+blender -b --python tools/blender/render_booster_art.py -- --out docs/artwork/source --samples 64
 pnpm sprites
 ```
 
-`tools/build_sprites.py` reads `src/assets/manifest.ts` and `docs/artwork/source/`, writes both tiers and the standalone background, then regenerates `src/assets/sprite-atlas.ts`. It requires Python 3 with Pillow and NumPy, matching the existing Blender artwork tooling. Commit the generated sprites and metadata together.
+`tools/blender/render_booster_art.py` renders the six standalone booster sources (`booster-hammer`, `booster-free-switch`, `booster-stripe-brush`, `booster-extra-moves`, `booster-start-color-bomb`, `booster-start-striped-wrapped`) at 256px with the shared studio rig and an 86% framing occupancy. `tools/build_sprites.py` reads `src/assets/manifest.ts` and `docs/artwork/source/`, writes both tiers and the standalone background, then regenerates `src/assets/sprite-atlas.ts`. It requires Python 3 with Pillow and NumPy, matching the existing Blender artwork tooling. Commit the generated sprites and metadata together.

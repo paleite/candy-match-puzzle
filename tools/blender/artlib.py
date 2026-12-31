@@ -1623,90 +1623,160 @@ def make_board_portal(prefix, kind):
     return None
 
 def make_booster_hammer(prefix='booster-hammer'):
-    pink = make_material(prefix + '_pink', '#F04F9A', **material_kwargs('sugar'))
-    cream = make_material(prefix + '_cream', '#FFE7C8', **material_kwargs('sugar'))
-    gold = make_material(prefix + '_gold', '#E7B64C', roughness=0.18, coat=0.42, coat_roughness=0.06, metallic=0.65, bump_strength=0.012)
-    wafer = make_striped_material(prefix + '_handle_mat', '#F6D7AE', 'horizontal', 'sugar')
-    rounded_box(prefix + '_head', loc=(0, -0.05, 0.52), size=(2.05, 0.86, 0.86), radius=0.38, mat=pink, segments=9)
-    for sx in (-1, 1):
-        rounded_box(prefix + f'_band_{sx}', loc=(sx * 0.78, -0.06, 0.52), size=(0.18, 0.90, 0.90), radius=0.3, mat=cream, segments=7)
-    cylinder(prefix + '_handle', loc=(0, -0.04, -0.46), radius=0.165, depth=1.42, mat=wafer, vertices=48, bevel=0.10, segments=5)
-    cylinder(prefix + '_ferrule', loc=(0, -0.04, 0.08), radius=0.25, depth=0.22, mat=gold, vertices=48, bevel=0.06, segments=4)
-    uv_sphere(prefix + '_cap', loc=(0, -0.04, -1.17), scale=(0.19, 0.19, 0.15), mat=gold, segments=32, rings=16)
-    group_transform(prefix, scale=1.0, rotation_y=math.radians(-24), loc=(0.0, 0.0, 0.0))
+    pink = make_material(prefix + '_pink', '#F45AB8', roughness=0.13, coat=0.55, coat_roughness=0.035,
+                         specular=0.68, bump_strength=0.012, bump_scale=30.0)
+    seam = make_material(prefix + '_seam', '#C92B91', roughness=0.2, coat=0.35, coat_roughness=0.06)
+    cream = make_material(prefix + '_stick', '#FFF0D4', roughness=0.18, coat=0.45, coat_roughness=0.06,
+                          specular=0.55, bump_strength=0.012)
+    gold = make_material(prefix + '_gold', '#E7B64C', roughness=0.18, coat=0.42, coat_roughness=0.06,
+                         metallic=0.55, bump_strength=0.012)
+    hx, hz = -0.16, 0.34
+    uv_sphere(prefix + '_head', loc=(hx, 0.0, hz), scale=(0.98, 0.56, 0.98), mat=pink, segments=72, rings=40)
+    seam_pts = []
+    for i in range(-12, 13):
+        t = i / 12.0
+        dx = t * 0.76
+        dz = -t * 0.68
+        y = -0.56 * sqrt(max(0.08, 1.0 - dx * dx - dz * dz)) - 0.018
+        seam_pts.append((hx + dx, y, hz + dz))
+    curve_tube(prefix + '_seam', seam_pts, radius=0.022, mat=seam, resolution=12, bevel_res=3)
+    angle = math.radians(-32)
+    direction = (sin(-angle), 0.0, -cos(angle))
+    top = (hx + 0.56, 0.0, hz - 0.70)
+    length = 0.78
+    center = (top[0] + direction[0] * length * 0.5, 0.0, top[2] + direction[2] * length * 0.5)
+    cylinder(prefix + '_stick', loc=center, radius=0.105, depth=length, mat=cream, vertices=40,
+             rotation=(0.0, angle, 0.0), bevel=0.06, segments=5)
+    end = (top[0] + direction[0] * length, 0.0, top[2] + direction[2] * length)
+    uv_sphere(prefix + '_stick_cap', loc=end, scale=(0.12, 0.11, 0.12), mat=gold, segments=24, rings=12)
+    cylinder(prefix + '_stick_collar', loc=(top[0] + direction[0] * 0.05, 0.0, top[2] + direction[2] * 0.05),
+             radius=0.145, depth=0.10, mat=gold, vertices=40, rotation=(0.0, angle, 0.0), bevel=0.035, segments=4)
+    group_transform(prefix, scale=1.0, rotation_y=math.radians(-8), loc=(0.0, 0.0, 0.0))
     return None
 
 def make_booster_free_switch(prefix='booster-free-switch'):
     gummy = make_material(prefix + '_gummy', '#E83C4B', **material_kwargs('gummy'))
-    arrow_mat = make_material(prefix + '_arrow', '#FFEAC2', **material_kwargs('sugar'))
-    palm = uv_sphere(prefix + '_palm', loc=(0, 0, -0.06), scale=(0.56, 0.40, 0.64), mat=gummy, segments=48, rings=24)
+    palm = uv_sphere(prefix + '_palm', loc=(0.0, 0.0, -0.16), scale=(0.58, 0.40, 0.66), mat=gummy, segments=48, rings=24)
     objs = [palm]
-    finger_defs = [(-0.37, 0.60, 0.8), (-0.13, 0.82, 0.25), (0.13, 0.86, -0.1), (0.37, 0.74, -0.5)]
+    finger_defs = [(-0.42, 0.82, -0.12), (-0.14, 1.02, -0.04), (0.14, 0.98, 0.05), (0.42, 0.78, 0.17)]
     for i, (x, top, bend) in enumerate(finger_defs):
-        c, a, b = capsule(prefix + f'_finger_{i}', (x, 0, 0.18), (x + bend * 0.12, 0, top), 0.135, gummy, vertices=32)
+        c, a, b = capsule(prefix + f'_finger_{i}', (x, 0.0, 0.18), (x + bend, 0.0, top), 0.142, gummy, vertices=32)
         objs.extend([c, a, b])
-    c, a, b = capsule(prefix + '_thumb', (-0.38, 0, 0.0), (-0.86, 0, 0.44), 0.16, gummy, vertices=32)
+    c, a, b = capsule(prefix + '_thumb', (-0.36, 0.0, -0.10), (-0.98, 0.0, 0.43), 0.17, gummy, vertices=32)
     objs.extend([c, a, b])
     joined = join_objects(objs, prefix + '_hand_joined')
-    remesh_voxel(joined, voxel_size=0.055, smooth_iterations=2)
-    # curved swap arrows around hand
-    def arc_points(cx, cz, r, a0, a1, y=-0.03, steps=32):
-        pts = []
-        for i in range(steps):
-            t = i / (steps - 1)
-            a = a0 + (a1 - a0) * t
-            pts.append((cx + r * cos(a), y, cz + r * sin(a)))
-        return pts
-    arc1 = arc_points(0, 0, 1.12, math.radians(-25), math.radians(160), steps=36)
-    curve_tube(prefix + '_arc_top', arc1, radius=0.075, mat=arrow_mat, resolution=12, bevel_res=4, smooth=False)
-    arrow_head_xz((-1.19, 0.22), math.radians(190), length=0.38, width=0.34, mat=arrow_mat, y=-0.03)
-    arc2 = arc_points(0, 0, 1.12, math.radians(155), math.radians(340), steps=36)
-    curve_tube(prefix + '_arc_bottom', arc2, radius=0.075, mat=arrow_mat, resolution=12, bevel_res=4, smooth=False)
-    arrow_head_xz((1.19, -0.22), math.radians(-10), length=0.38, width=0.34, mat=arrow_mat, y=-0.03)
-    group_transform(prefix, scale=1.0, rotation_y=math.radians(10), loc=(0.0, 0.0, 0.0))
+    remesh_voxel(joined, voxel_size=0.045, smooth_iterations=2)
+    group_transform(prefix, scale=1.0, rotation_y=math.radians(-6), loc=(0.0, 0.0, 0.0))
     return None
 
 def make_booster_stripe_brush(prefix='booster-stripe-brush'):
-    gold = make_material(prefix + '_gold', '#D9C07B', roughness=0.2, coat=0.35, coat_roughness=0.06, metallic=0.8, bump_strength=0.014)
-    wafer = make_striped_material(prefix + '_handle_mat', '#F1CFA1', 'horizontal', 'sugar')
-    cylinder(prefix + '_handle', loc=(0, -0.02, -0.74), radius=0.155, depth=1.02, mat=wafer, vertices=40, bevel=0.09, segments=5)
-    uv_sphere(prefix + '_handle_cap', loc=(0, -0.02, -1.27), scale=(0.17, 0.17, 0.145), mat=gold, segments=32, rings=16)
-    cylinder(prefix + '_ferrule', loc=(0, -0.02, -0.12), radius=0.225, depth=0.34, mat=gold, vertices=48, bevel=0.07, segments=4)
-    bristle_cols = [PALETTE['red'], PALETTE['orange'], PALETTE['yellow'], PALETTE['green'], PALETTE['blue'], PALETTE['purple'], '#FFF0D0']
-    offsets = [-0.30, -0.20, -0.10, 0.0, 0.10, 0.20, 0.30]
-    for i, (xoff, col) in enumerate(zip(offsets, bristle_cols)):
-        mat = make_material(prefix + f'_bristle_mat_{i}', col, **material_kwargs('sugar'))
-        cone(prefix + f'_bristle_{i}', loc=(xoff * 0.82, -0.02, 0.46), radius1=0.105, radius2=0.022, depth=0.92, mat=mat, vertices=28, rotation=(0, xoff * 0.75, 0), bevel=0.022, segments=3)
-    # frosting stripes around bristles base
-    torus(prefix + '_dip_ring', loc=(0, -0.02, 0.06), major=0.22, minor=0.055, mat=make_material(prefix + '_dip', CREAM, **material_kwargs('frosting')), rotation=(pi / 2, 0, 0))
-    group_transform(prefix, scale=1.0, rotation_y=math.radians(-27), loc=(0.0, 0.0, 0.0))
+    red = make_material(prefix + '_red', '#E21F1F', roughness=0.15, coat=0.50, coat_roughness=0.04,
+                        specular=0.60, bump_strength=0.012, bump_scale=32.0)
+    silver = make_material(prefix + '_silver', '#D9DCE8', roughness=0.21, coat=0.30, coat_roughness=0.06,
+                           metallic=0.82, bump_strength=0.012)
+    handle_pts = [
+        (-0.58, -0.08), (-0.50, -0.27), (-0.25, -0.44), (-0.17, -0.72),
+        (-0.25, -1.01), (-0.33, -1.28), (-0.25, -1.49), (-0.08, -1.60),
+        (0.08, -1.60), (0.25, -1.49), (0.33, -1.28), (0.25, -1.01),
+        (0.17, -0.72), (0.25, -0.44), (0.50, -0.27), (0.58, -0.08),
+    ]
+    prism_polygon(prefix + '_handle', handle_pts, depth=0.46, mat=red, loc=(0.0, 0.0, 0.0),
+                  bevel=0.11, segments=6, smooth=True)
+    rounded_box(prefix + '_ferrule', loc=(0.0, -0.02, 0.04), size=(1.50, 0.52, 0.26), radius=0.08, mat=silver, segments=7)
+    rounded_box(prefix + '_ferrule_lip', loc=(0.0, -0.03, -0.12), size=(1.58, 0.58, 0.14), radius=0.06, mat=silver, segments=6)
+    columns = [PALETTE['red'], PALETTE['orange'], PALETTE['yellow'], PALETTE['green'], PALETTE['blue'], PALETTE['purple'], '#E83FB3']
+    n_cols = len(columns)
+    span = 1.34
+    col_w = span / n_cols
+    for i, col in enumerate(columns):
+        mat = make_material(prefix + f'_bristle_{i}', col, **material_kwargs('sugar'))
+        height = 0.66 + 0.045 * sin(i * 1.13)
+        x = -span * 0.5 + (i + 0.5) * col_w
+        rounded_box(prefix + f'_bristle_col_{i}', loc=(x, -0.02, 0.30 + height * 0.5),
+                    size=(col_w - 0.016, 0.44, height), radius=0.035, mat=mat, segments=4)
+    straw = make_material(prefix + '_straw', '#EB9454', roughness=0.24, coat=0.30, coat_roughness=0.08,
+                          specular=0.45, bump_strength=0.02)
+    for i in range(21):
+        x = -0.62 + 1.24 * i / 20
+        wave = 0.045 * sin(i * 0.72)
+        cylinder(prefix + f'_straw_{i}', loc=(x, -0.035, 0.20 + wave),
+                 radius=0.030, depth=0.36, mat=straw, vertices=18, bevel=0.008, segments=2)
+    group_transform(prefix, scale=1.0, rotation_y=0.0, loc=(0.0, 0.0, 0.0))
     return None
 
 def make_booster_extra_moves(prefix='booster-extra-moves'):
-    gold = make_material(prefix + '_gold', '#EDA840', roughness=0.22, coat=0.4, coat_roughness=0.08, bump_strength=0.025)
-    cream = make_material(prefix + '_cream', '#FFF0D2', **material_kwargs('frosting'))
-    choc = make_material(prefix + '_choc', '#3D1D13', roughness=0.22, coat=0.38, coat_roughness=0.07, bump_strength=0.018)
-    cylinder(prefix + '_coin', loc=(0, 0, 0), radius=1.04, depth=0.34, mat=gold, vertices=96, rotation=(pi / 2.0, 0.0, 0.0), bevel=0.14, segments=8)
-    cylinder(prefix + '_center', loc=(0, -0.18, 0), radius=0.79, depth=0.14, mat=cream, vertices=96, rotation=(pi / 2.0, 0.0, 0.0), bevel=0.065, segments=6)
-    torus(prefix + '_piped_rim', loc=(0, -0.19, 0), major=0.90, minor=0.072, mat=cream, rotation=(pi / 2.0, 0.0, 0.0))
-    extruded_text(prefix + '_text', '+5', size=1.16, loc=(0, -0.31, 0.0), mat=choc, extrude=0.10, bevel=0.02)
-    for a in (0.0, pi / 2, pi, 3 * pi / 2):
-        uv_sphere(prefix + f'_bead_{a:.2f}', loc=(1.04 * cos(a), -0.16, 1.04 * sin(a)), scale=(0.075, 0.07, 0.075), mat=gold, segments=24, rings=12)
+    pink = make_material(prefix + '_pink', '#EE4AC4', roughness=0.14, coat=0.52, coat_roughness=0.04,
+                         specular=0.65, bump_strength=0.012, bump_scale=32.0)
+    cream = make_material(prefix + '_cream', '#FFF4DD', **material_kwargs('sugar'))
+    silver = make_material(prefix + '_silver', '#C8C6D2', roughness=0.23, coat=0.32, coat_roughness=0.06,
+                           metallic=0.62, bump_strength=0.012)
+    dark = make_material(prefix + '_key', '#4B4348', roughness=0.24, coat=0.34, coat_roughness=0.08,
+                         specular=0.52, bump_strength=0.014)
+    gold = make_material(prefix + '_gold', '#FFB52D', roughness=0.20, coat=0.42, coat_roughness=0.07,
+                         specular=0.58, bump_strength=0.014)
+    outline = make_material(prefix + '_outline', '#8A320E', roughness=0.26, coat=0.25)
+    # Glossy pink stopwatch body, offset from the dial for an asymmetric outline.
+    uv_sphere(prefix + '_body', loc=(0.12, 0.0, 0.18), scale=(0.93, 0.56, 0.95), mat=pink, segments=64, rings=32)
+    cylinder(prefix + '_dial', loc=(-0.16, -0.34, -0.28), radius=0.62, depth=0.14, mat=cream,
+             vertices=72, rotation=(pi / 2.0, 0.0, 0.0), bevel=0.06, segments=6)
+    torus(prefix + '_dial_rim', loc=(-0.16, -0.43, -0.28), major=0.62, minor=0.035, mat=silver,
+          rotation=(pi / 2.0, 0.0, 0.0))
+    prism_polygon(prefix + '_dial_hand',
+                  [(-0.24, -0.20), (-0.10, -0.20), (-0.10, -0.44), (-0.17, -0.52), (-0.24, -0.44)],
+                  depth=0.05, mat=dark, loc=(0.0, -0.44, 0.0), bevel=0.01, segments=2, smooth=False)
+    # Winding key protruding from the upper-right shoulder.
+    key_dir = (sin(math.radians(48)), 0.0, cos(math.radians(48)))
+    key_base = (0.48, 0.0, 0.64)
+    key_len = 0.62
+    key_mid = (key_base[0] + key_dir[0] * key_len * 0.5, 0.0, key_base[2] + key_dir[2] * key_len * 0.5)
+    cylinder(prefix + '_key_shaft', loc=key_mid, radius=0.095, depth=key_len, mat=dark,
+             vertices=36, rotation=(0.0, math.radians(48), 0.0), bevel=0.035, segments=4)
+    key_tip = (key_base[0] + key_dir[0] * key_len, 0.0, key_base[2] + key_dir[2] * key_len)
+    ring = uv_sphere(prefix + '_key_handle', loc=key_tip, scale=(0.25, 0.13, 0.17), mat=dark, segments=32, rings=16)
+    ring.rotation_euler = (0.0, math.radians(48), 0.0)
+    torus(prefix + '_key_collar', loc=key_base, major=0.17, minor=0.04, mat=dark,
+          rotation=(pi / 2.0, math.radians(48), 0.0), scale=(1.0, 1.0, 1.0))
+    # Raised +5 numeral with a dark backing outline.
+    extruded_text(prefix + '_text_outline', '+5', size=1.22, loc=(-0.12, -0.44, -0.16),
+                  mat=outline, extrude=0.08, bevel=0.02)
+    extruded_text(prefix + '_text', '+5', size=1.10, loc=(-0.12, -0.50, -0.16),
+                  mat=gold, extrude=0.10, bevel=0.025)
     return None
 
 def make_booster_start_color_bomb(prefix='booster-start-color-bomb'):
-    make_color_bomb(prefix, scale=0.80, loc=(0, 0, -0.02), decorations=30)
-    sparkle_mat = make_material(prefix + '_sparkle', '#FFE37A', roughness=0.16, coat=0.5, emission_hex='#FFD95A', emission_strength=0.5, bump_strength=0.0)
-    for i, (x, z, s) in enumerate([(-0.86, 0.80, 0.25), (0.86, 0.57, 0.19), (0.72, -0.86, 0.21)]):
-        prism_polygon(prefix + f'_sparkle_{i}', sparkle_points(outer=s, inner=s * 0.22, diagonal=s * 0.36), depth=0.09, mat=sparkle_mat, loc=(x, -0.18, z), bevel=0.025, segments=4, smooth=True)
+    make_color_bomb(prefix, scale=1.02, loc=(0.0, 0.0, 0.0), decorations=42)
     return None
 
 def make_booster_start_striped_wrapped(prefix='booster-start-striped-wrapped'):
-    CANDY_BUILDERS['blue'](prefix + '_stripe', color='blue', stripes='horizontal', scale=0.64, loc=(-0.38, 0.0, 0.32))
-    make_wrapped(prefix + '_wrap', 'purple')
-    group_transform(prefix + '_wrap', scale=0.62, rotation_y=math.radians(7), loc=(0.38, -0.02, -0.30))
-    sparkle_mat = make_material(prefix + '_sparkle', '#FFE37A', roughness=0.16, coat=0.5, emission_hex='#FFD95A', emission_strength=0.42, bump_strength=0.0)
-    prism_polygon(prefix + '_sparkle', sparkle_points(outer=0.22, inner=0.05, diagonal=0.08), depth=0.08, mat=sparkle_mat, loc=(0.18, -0.22, 0.86), bevel=0.02, segments=4, smooth=True)
+    # Purple sealed packet upper-left, blue striped candy overlapping lower-right.
+    film = make_material(prefix + '_film', lighten_hex(PALETTE['purple'], 0.24), roughness=0.10,
+                         coat=0.62, coat_roughness=0.04, alpha=0.90, blend=True, specular=0.62,
+                         transmission=0.10, bump_strength=0.014)
+    seal = make_material(prefix + '_seal', lighten_hex(PALETTE['purple'], 0.12), roughness=0.14,
+                         coat=0.45, coat_roughness=0.06, specular=0.50, bump_strength=0.012)
+    rounded_box(prefix + '_wrap', loc=(-0.18, 0.12, 0.24), size=(1.20, 0.26, 1.04), radius=0.15,
+                mat=film, rotation=(0.0, math.radians(-8), 0.0), segments=7)
+    for sx in (-1, 1):
+        rounded_box(prefix + f'_wrap_seal_{sx}', loc=(-0.18 + sx * 0.55, 0.04, 0.24),
+                    size=(0.11, 0.32, 1.06), radius=0.06, mat=seal,
+                    rotation=(0.0, math.radians(-8), 0.0), segments=5)
+        for i in range(6):
+            z = -0.18 + i * 0.17
+            uv_sphere(prefix + f'_serration_{sx}_{i}', loc=(-0.18 + sx * 0.60, 0.02, z),
+                      scale=(0.075, 0.22, 0.075), mat=seal, segments=16, rings=8)
+    CANDY_BUILDERS['purple'](prefix + '_wrap_candy', color='purple', scale=0.40, loc=(-0.18, -0.20, 0.24))
+    CANDY_BUILDERS['blue'](prefix + '_stripe', color='blue', stripes='horizontal', scale=0.58,
+                           loc=(0.40, -0.22, -0.28))
+    # Bold plus sign at lower-left, with dark backing for a readable silhouette.
+    plus_dark = make_material(prefix + '_plus_dark', '#7A250A', roughness=0.24, coat=0.30)
+    plus = make_material(prefix + '_plus', '#F7A928', roughness=0.18, coat=0.45, coat_roughness=0.06,
+                         specular=0.58, bump_strength=0.012)
+    for mat, y, scale in ((plus_dark, -0.42, 1.16), (plus, -0.50, 1.0)):
+        rounded_box(prefix + f'_plus_v_{scale}', loc=(-0.46, y, -0.52), size=(0.24 * scale, 0.22, 0.82 * scale),
+                    radius=0.09, mat=mat, segments=5)
+        rounded_box(prefix + f'_plus_h_{scale}', loc=(-0.46, y, -0.42), size=(0.82 * scale, 0.22, 0.24 * scale),
+                    radius=0.09, mat=mat, segments=5)
+    group_transform(prefix, scale=1.0, rotation_y=math.radians(-5), loc=(0.0, 0.0, 0.0))
     return None
 def alpha_stop(pos, alpha):
     return (pos, (1.0, 1.0, 1.0, alpha))

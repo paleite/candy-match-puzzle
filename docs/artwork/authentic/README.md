@@ -78,10 +78,10 @@ All regular shapes are original parametric meshes. Parameters are recorded in
 `renders/metadata.json` under `geometryParams`.
 
 ### Red — kidney-shaped jelly bean
-- Swept centerline with longitudinal curvature, asymmetric ends and a stronger
-  bend (`bend` 0.42) so the inner silhouette is concave rather than an oval.
-- Selected: length 1.78, half-width 0.66, half-thickness 0.45, bend 0.42,
-  rotation -40°, taper asymmetry 0.11, end bulge 0.05.
+- Swept centerline with longitudinal curvature, slimmer width, rounded ends and
+  a deeper inner concavity so the bean profile matches the reference silhouette.
+- Selected: length 1.90, half-width 0.575, half-thickness 0.45, bend 0.50,
+  rotation -41°, taper asymmetry -0.06, end bulge 0.08.
 
 ### Blue — ridged candy sphere
 - Revolved body with a fuller upper dome (`upper_dome_swell` 0.075) and a
@@ -94,10 +94,10 @@ All regular shapes are original parametric meshes. Parameters are recorded in
 - Selected: body radius 0.985, half-height 1.00, inclination 12°.
 
 ### Green — waisted gum pillow
-- Superellipse planform with concave lateral edges, flared corners, a fuller
-  front surface and shallow molded upper/lower lips.
-- Selected: width 2.08, height 2.00, waist depth 0.14, front inflation 0.60,
-  superellipse exponent 3.15, lip relief 0.032 at |z| 0.62.
+- Square superellipse planform with deeper concave lateral edges, flared
+  corners, a fuller front surface and more defined molded upper/lower lips.
+- Selected: width 2.08, height 2.00, waist depth 0.20, front inflation 0.60,
+  superellipse exponent 4.0, lip relief 0.050 at |z| 0.64, lip width 0.16.
 
 ### Orange — oval molded lozenge
 - Vertical oval with a concentric perimeter ridge, annular recessed channel and
@@ -176,37 +176,49 @@ complexity after visual comparison. Exact candidate renders are in
   transverse centerline bands and longitudinal bands across the curved body;
   orange/yellow: meridional mapping converging toward rounded ends/apex; green:
   pillow-coordinate bands; purple: lobe-modulated planar coordinates.
-- **Color mixing:** shader mixes the family color and near-neutral white
-  `#F5F6FA` before the Principled BSDF base color. Surface normals, roughness,
-  coat, IOR and height are shared; there is no emission, displacement, raised
-  stripe geometry or post-render overlay.
+- **Color mixing:** shader mixes the family color with a lightly family-tinted
+  light stripe color before the Principled BSDF base color (`#FAC7C4` red,
+  `#FFECC8` orange, `#FEF6B7` yellow, `#C5FC9E` green, `#C3E7FB` blue,
+  `#FFF6FE` purple). Surface normals, roughness, coat, IOR and height are
+  shared; there is no emission, displacement, raised stripe geometry or
+  post-render overlay.
 - **Band layout:** three bands at 0.23 / 0.50 / 0.77 with half-width 0.064.
 - **Why:** the legacy Generated Z/X mapping produced planar straight bands on
   curved forms and used warm cream `#FFF4D9`. Geometry-aware attributes curve
-  bands with the surface; neutral white reduces the blue/red/purple warm cast.
+  bands with the surface. Correcting the reference archive to composite the
+  colored and complementary light layers at their shared origin showed that the
+  reference stripes are lightly tinted toward each family rather than neutral
+  white; the per-family tints above match those light layers.
 
 ## Wrapped candies
 
-- Replaced the rigid square pillow + front-mounted candy + metallic fasteners
-  with a predominantly opaque colored film shell (0.12 transmission; not a
-  transparent film), an enclosed candy core, pleated gathered film ends and
-  crimp rings in the same film family.
-- Added shallow film crease tubes on the shell for fold/contact definition.
-- No gold fasteners, metallic shading or decorative hardware remain.
-- **Remaining uncertainty:** the supplied reference atlas does not conclusively
-  establish the exact construction of all six wrapped variants; the result is a
-  physically plausible packaging interpretation, not a claim of King parity.
+- Rebuilt all six as rectangular sealed film packets: closed translucent
+  colored film pouch with wavy top/bottom hems, seven-tooth zigzag side
+  serrations, shallow surface ripples and corrugated seal bands at both edges.
+- The inner candy is built with the family's regular-candy geometry and remains
+  visible through the translucent film (`alpha 0.46`), scaled per family
+  (`red` 0.60, `orange` 0.76, `yellow` 0.92, `green` 0.49, `blue` 0.51,
+  `purple` 0.49) so it fits the packet.
+- No gold fasteners, metallic hardware, bow-tie fans or detached wrapper
+  sparkles remain.
+- Rendered at target coverage 0.482; reference wrappers are wrapped
+  presentations, so comparison is diagnostic rather than pixel parity.
 
-## Jelly Fish
+## Gummy Fish
 
-- Replaced the spheroid trunk and protruding cartoon anatomy with a streamlined
-  ring-built body, tapered caudal peduncle, integrated caudal/dorsal/pectoral
-  fins merged by voxel remesh (0.032, 3 smoothing passes).
-- Reduced eye scale and removed the tube mouth; preserved the recognizable gummy
-  fish silhouette and color coding.
+- Rebuilt all six as left-facing molded gummy fish: slim snout, broad rounded
+  dorsal hump built from Catmull-Rom profile curves, and a short rounded fan
+  tail joined by voxel union (0.028, 2 smoothing passes).
+- Removed the cartoon eyeball, mouth tube and separate sharp pectoral/dorsal
+  fins; the fish read as a single molded gummy silhouette.
+- Rendered at target coverage 0.28 to prevent horizontal clipping at the image
+  edges. The colored fish sprites face left like the board reference; the
+  separate right-facing `special-fish` swimming effect is unchanged, and
+  `src/assets/pixi-effects.ts` applies the half-turn offset only when a colored
+  fish sprite is used for the travel effect.
 - Gummy material uses subsurface scattering plus modest transmission.
-- **Remaining uncertainty:** clearer reference imagery for all six fish variants
-  would be needed before further anatomical changes.
+- **Remaining uncertainty:** the tail reads slightly rounder than the reference
+  fan at gameplay size; further refinement needs clearer reference shapes.
 
 ## Color Bomb
 

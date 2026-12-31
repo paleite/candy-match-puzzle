@@ -51,6 +51,16 @@ PALETTE = {
 }
 COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple']
 STRIPE_WHITE = '#F5F6FA'
+# Reference stripe layers are lightly tinted toward each candy family rather
+# than neutral white; keep sharing normals, roughness and coat with the body.
+STRIPE_LIGHTS = {
+    'red': '#FAC7C4',
+    'orange': '#FFECC8',
+    'yellow': '#FEF6B7',
+    'green': '#C5FC9E',
+    'blue': '#C3E7FB',
+    'purple': '#FFF6FE',
+}
 STRIPE_CENTERS = (0.23, 0.50, 0.77)
 STRIPE_WIDTH = 0.064
 CREAM = '#FFF4D9'
@@ -207,14 +217,14 @@ REGULAR_PARAMS = {
         'width': 2.08,
         'height': 2.00,
         'thickness_ratio': 0.56,
-        'superellipse_exponent': 3.15,
-        'waist_depth': 0.140,
+        'superellipse_exponent': 4.0,
+        'waist_depth': 0.20,
         'front_inflation': 0.60,
         'rear_inflation': 0.44,
         'front_profile_exponent': 0.56,
-        'lip_relief': 0.032,
-        'lip_position': 0.62,
-        'lip_width': 0.20,
+        'lip_relief': 0.050,
+        'lip_position': 0.64,
+        'lip_width': 0.16,
     },
     'orange': {
         'width_to_height': 0.75,
@@ -232,14 +242,14 @@ REGULAR_PARAMS = {
         'rear_profile_exponent': 0.65,
     },
     'red': {
-        'length': 1.78,
-        'half_width': 0.66,
+        'length': 1.90,
+        'half_width': 0.575,
         'half_thickness': 0.45,
-        'bend': 0.42,
-        'rotation_degrees': -40.0,
-        'taper_asymmetry': 0.11,
+        'bend': 0.50,
+        'rotation_degrees': -41.0,
+        'taper_asymmetry': -0.06,
         'section_exponent': 2.08,
-        'end_bulge': 0.05,
+        'end_bulge': 0.08,
     },
     'yellow': {
         'width_to_height': 0.80,
@@ -862,11 +872,13 @@ BUILDERS = {
 
 
 def make_regular_candy(color, prefix=None, stripes=None, material=None, params=None,
-                       loc=(0, 0, 0), scale=1.0, overrides=None, stripe_white=STRIPE_WHITE,
+                       loc=(0, 0, 0), scale=1.0, overrides=None, stripe_white=None,
                        stripe_mapping='attribute', directional_micro=0.0,
                        stripe_inclination=0.0):
     prefix = prefix or f'candy_{color}'
     kind = material or color
+    if stripe_white is None:
+        stripe_white = STRIPE_LIGHTS.get(color, STRIPE_WHITE)
     mat = make_confection_material(prefix + '_mat', PALETTE[color], kind, stripes,
                                    overrides=overrides, stripe_white=stripe_white,
                                    stripe_mapping=stripe_mapping,
@@ -879,93 +891,143 @@ def make_regular_candy(color, prefix=None, stripes=None, material=None, params=N
 # Wrapped film construction
 # ---------------------------------------------------------------------------
 
-def _fan_mesh(name, sign, mat, inner_x=0.60, outer_x=1.16, inner_h=0.42, outer_h=0.68,
-              y_center=0.0, folds=4.0):
-    nx, nz = 12, 24
+WRAPPED_WIDTH = 2.04
+WRAPPED_HEIGHT = 1.60
+WRAPPED_DEPTH = 0.34
+WRAPPED_CORE_SCALE = {
+    'red': 0.60, 'orange': 0.76, 'yellow': 0.92,
+    'green': 0.49, 'blue': 0.51, 'purple': 0.49,
+}
+
+
+def _smoothstep(value):
+    t = min(1.0, max(0.0, value))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _wrapped_packet_mesh(name, mat):
+    """Closed translucent film pouch with wavy hems and serrated seals."""
+    nu, nv = 88, 68
+    teeth = 7.0
+
+    def surface_point(u, v, side):
+        au, av = abs(u), abs(v)
+        edge_u = _smoothstep((au - 0.78) / 0.22)
+        edge_v = _smoothstep((av - 0.74) / 0.26)
+        tri = 2.0 * abs(((v * 0.5 + 0.5) * teeth) % 1.0 - 0.5)
+        x = u * WRAPPED_WIDTH * 0.5
+        x -= (1.0 if u >= 0 else -1.0) * 0.075 * tri * edge_u
+        z = v * WRAPPED_HEIGHT * 0.5
+        z += (1.0 if v >= 0 else -1.0) * 0.032 * sin(u * pi * 2.2 + 0.35) * edge_v
+        x *= 1.0 - 0.045 * (edge_v ** 2)
+        z *= 1.0 - 0.030 * (edge_u ** 2)
+        puff = (max(0.0, 1.0 - au ** 4) ** 0.32) * (max(0.0, 1.0 - av ** 4) ** 0.32)
+        ripple = 0.013 * sin(5.5 * u + 0.8) * sin(4.2 * v + 0.25) * puff
+        y = side * (0.032 + WRAPPED_DEPTH * puff + ripple)
+        return (x, y, z)
+
     verts = []
-    for ix in range(nx):
-        t = ix / (nx - 1)
-        x_abs = inner_x + (outer_x - inner_x) * t
-        half_h = inner_h + (outer_h - inner_h) * t
-        for iz in range(nz):
-            s = -1.0 + 2.0 * iz / (nz - 1)
-            x = sign * x_abs
-            z = s * half_h
-            phase = s * folds * pi
-            y = y_center + 0.055 * cos(phase) * (0.30 + 0.70 * t) + 0.035 * sin(pi * t)
-            if ix == nx - 1:
-                x = sign * (x_abs - 0.028 * abs(sin(phase)))
-            verts.append((x, y, z))
+    for side in (-1.0, 1.0):
+        for ix in range(nu + 1):
+            u = -1.0 + 2.0 * ix / nu
+            for iz in range(nv + 1):
+                v = -1.0 + 2.0 * iz / nv
+                verts.append(surface_point(u, v, side))
+    stride = nv + 1
+    plane = (nu + 1) * stride
     faces = []
-    for ix in range(nx - 1):
-        for iz in range(nz - 1):
-            a = ix * nz + iz
-            b = (ix + 1) * nz + iz
-            c = (ix + 1) * nz + iz + 1
-            d = ix * nz + iz + 1
-            faces.append((a, b, c, d) if sign > 0 else (a, d, c, b))
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
-    bm = bmesh.new()
-    bm.from_mesh(mesh)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(mesh)
-    bm.free()
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    sol = obj.modifiers.new('Solidify', 'SOLIDIFY')
-    sol.thickness = 0.026
-    sol.offset = 0.0
-    artlib.shade_smooth(obj)
-    artlib.link_mat(obj, mat)
+    for ix in range(nu):
+        for iz in range(nv):
+            a = ix * stride + iz
+            b = (ix + 1) * stride + iz
+            c = (ix + 1) * stride + iz + 1
+            d = ix * stride + iz + 1
+            faces.append((a, b, c, d))
+            faces.append((plane + a, plane + d, plane + c, plane + b))
+    for ix in range(nu):
+        f0 = ix * stride
+        f1 = (ix + 1) * stride
+        b0 = plane + f0
+        b1 = plane + f1
+        faces.append((f0, b0, b1, f1))
+        f0z = ix * stride + nv
+        f1z = (ix + 1) * stride + nv
+        b0z = plane + f0z
+        b1z = plane + f1z
+        faces.append((f0z, f1z, b1z, b0z))
+    for iz in range(nv):
+        f0 = iz
+        f1 = iz + 1
+        b0 = plane + f0
+        b1 = plane + f1
+        faces.append((f0, f1, b1, b0))
+        f0x = nu * stride + iz
+        f1x = nu * stride + iz + 1
+        b0x = plane + f0x
+        b1x = plane + f1x
+        faces.append((f0x, b0x, b1x, f1x))
+    obj = artlib._finish_mesh(name, verts, faces, mat)
     return obj
 
 
 def make_wrapped(prefix, color):
-    """Conformal wrapper shell with gathered/crimped film ends.
+    """Translucent sealed film packet enclosing the molded candy.
 
-    The wrapper shell follows the candy volume, is opaque colored film with a
-    thin-film coat, and has pleated gathered ends. Decorative fasteners from
-    the previous pass are removed.
+    The silhouette is an almost rectangular pouch: gently undulating top and
+    bottom hems, zigzag seal serrations at both ends, and a continuous film
+    face over the enclosed candy. No gathered bow-tie ends or fasteners.
     """
-    film_hex = artlib.lighten_hex(PALETTE[color], 0.10)
-    film_mat = make_confection_material(prefix + '_film', film_hex, 'film')
-    # Slightly darker crease material shares optical properties but is not a
-    # separate fastener; it simply gives folds readable shadow contacts.
-    crease_mat = make_confection_material(prefix + '_crease', artlib.lighten_hex(PALETTE[color], 0.04),
-                                          'film', overrides={'coat_roughness': 0.04, 'roughness': 0.09})
-    p = {
-        'width': 1.46, 'height': 1.56, 'thickness_ratio': 0.48,
-        'superellipse_exponent': 3.05, 'waist_depth': 0.075,
-        'front_inflation': 0.58, 'rear_inflation': 0.42,
-        'front_profile_exponent': 0.58,
-    }
-    total_depth = p['thickness_ratio'] * p['width']
-    front_depth = total_depth * p['front_inflation'] / (p['front_inflation'] + p['rear_inflation'])
-    rear_depth = total_depth - front_depth
-    outline = _superellipse_outline(p)
-    shell = artlib._puffed_surface(prefix + '_shell', outline, _puff_front(p, front_depth),
-                                   _puff_back(p, rear_depth), film_mat, angular_steps=192,
-                                   radial_steps=52)
-    # Hidden core body: keeps the construction physically honest (film encloses
-    # candy) and produces contact shading through the wrapper cavity.
+    film_hex = artlib.lighten_hex(PALETTE[color], 0.22)
+    film_mat = make_confection_material(
+        prefix + '_film', film_hex, 'film',
+        overrides={'alpha': 0.46, 'roughness': 0.065, 'coat': 0.86,
+                   'coat_roughness': 0.022, 'transmission': 0.0,
+                   'bump_strength': 0.004, 'bump_scale': 36.0},
+    )
+    seal_mat = make_confection_material(
+        prefix + '_seal', artlib.lighten_hex(PALETTE[color], 0.13), 'film',
+        overrides={'alpha': 0.82, 'roughness': 0.10, 'coat': 0.62,
+                   'coat_roughness': 0.035, 'transmission': 0.0,
+                   'bump_strength': 0.006, 'bump_scale': 44.0},
+    )
+    shell = _wrapped_packet_mesh(prefix + '_shell', film_mat)
     core_mat = make_confection_material(prefix + '_core_mat', PALETTE[color], color)
-    BUILDERS[color](prefix + '_core', core_mat, loc=(0, -0.03, 0), scale=0.72)
-    # Gathered fan ends; both use the same film and have pleated folds.
-    _fan_mesh(prefix + '_fan_left', -1, film_mat, inner_x=0.64, outer_x=1.18, inner_h=0.44, outer_h=0.70)
-    _fan_mesh(prefix + '_fan_right', 1, film_mat, inner_x=0.64, outer_x=1.18, inner_h=0.44, outer_h=0.70)
-    # Crimp seal bands at the gathered neck, same film (not metallic fasteners).
+    BUILDERS[color](prefix + '_core', core_mat, loc=(0.0, 0.03, 0.0), scale=WRAPPED_CORE_SCALE[color])
+    # Corrugated vertical seal bands along the serrated ends.
     for sx in (-1, 1):
-        artlib.torus(prefix + f'_crimp_{sx}', loc=(sx * 0.70, -0.01, 0), major=0.34, minor=0.022,
-                     mat=crease_mat, rotation=(0.0, pi / 2.0, 0.0), scale=(1.0, 1.0, 1.45))
-    # Subtle folds on the wrapper face; shallow tubes follow the shell curvature.
-    for i, (sz, x0, x1) in enumerate(((-1, -0.48, 0.42), (1, -0.42, 0.48))):
-        pts = [(x0, -0.36, sz * 0.72), ((x0 + x1) * 0.5, -0.39, sz * 0.76), (x1, -0.36, sz * 0.70)]
-        artlib.curve_tube(prefix + f'_fold_{i}', pts, radius=0.010, mat=crease_mat, resolution=10, bevel_res=2)
-    for sx in (-1, 1):
-        pts = [(sx * 0.57, -0.35, -0.56), (sx * 0.61, -0.38, 0.0), (sx * 0.56, -0.35, 0.56)]
-        artlib.curve_tube(prefix + f'_side_fold_{sx}', pts, radius=0.009, mat=crease_mat, resolution=10, bevel_res=2)
+        nx, nz = 12, 72
+        cx = sx * (WRAPPED_WIDTH * 0.5 - 0.10)
+        verts, faces = [], []
+        for ix in range(nx + 1):
+            t = ix / nx
+            x_local = -sx * 0.10 + sx * 0.20 * t
+            x_g = cx + x_local
+            for iz in range(nz + 1):
+                v = -1.0 + 2.0 * iz / nz
+                av = abs(v)
+                u_g = x_g / (WRAPPED_WIDTH * 0.5)
+                au_g = abs(u_g)
+                edge_u = _smoothstep((au_g - 0.78) / 0.22)
+                edge_v = _smoothstep((av - 0.74) / 0.26)
+                tri = 2.0 * abs(((v * 0.5 + 0.5) * 7.0) % 1.0 - 0.5)
+                x_pos = x_g - (1.0 if u_g >= 0 else -1.0) * 0.075 * tri * edge_u
+                x_pos *= 1.0 - 0.045 * (edge_v ** 2)
+                z = v * WRAPPED_HEIGHT * 0.5
+                z += (1.0 if v >= 0 else -1.0) * 0.032 * sin(u_g * pi * 2.2 + 0.35) * edge_v
+                z *= 1.0 - 0.030 * (edge_u ** 2)
+                puff = (max(0.0, 1.0 - au_g ** 4) ** 0.32) * (max(0.0, 1.0 - av ** 4) ** 0.32)
+                ripple = 0.013 * sin(5.5 * u_g + 0.8) * sin(4.2 * v + 0.25) * puff
+                y = -(0.046 + WRAPPED_DEPTH * puff + ripple + 0.010 * cos(tri * pi * 2.0) * (0.25 + 0.75 * edge_u))
+                verts.append((x_pos - cx, y, z))
+        for ix in range(nx):
+            for iz in range(nz):
+                a = ix * (nz + 1) + iz
+                b = (ix + 1) * (nz + 1) + iz
+                c = (ix + 1) * (nz + 1) + iz + 1
+                d = ix * (nz + 1) + iz + 1
+                faces.append((a, d, c, b) if sx > 0 else (a, b, c, d))
+        band = artlib._finish_mesh(prefix + f'_seal_{sx}', verts, faces, seal_mat)
+        band.location = (cx, 0.0, 0.0)
     return shell
 
 
@@ -973,38 +1035,60 @@ def make_wrapped(prefix, color):
 # Gummy fish
 # ---------------------------------------------------------------------------
 
+FISH_TOP_KEYS = (
+    (0.00, 0.03), (0.12, 0.18), (0.30, 0.42), (0.48, 0.58),
+    (0.58, 0.60), (0.70, 0.48), (0.84, 0.29), (1.00, 0.15),
+)
+FISH_BOTTOM_KEYS = (
+    (0.00, -0.03), (0.12, -0.18), (0.28, -0.31), (0.45, -0.38),
+    (0.60, -0.35), (0.76, -0.23), (0.90, -0.16), (1.00, -0.12),
+)
+
+
+def _smooth_curve(keys, t):
+    """Catmull-Rom interpolation over sparse profile control points."""
+    count = len(keys)
+    for i in range(count - 1):
+        if t <= keys[i + 1][0]:
+            u = (t - keys[i][0]) / max(keys[i + 1][0] - keys[i][0], 1e-9)
+            p0 = keys[max(i - 1, 0)][1]
+            p1 = keys[i][1]
+            p2 = keys[i + 1][1]
+            p3 = keys[min(i + 2, count - 1)][1]
+            u2, u3 = u * u, u * u * u
+            return 0.5 * ((2.0 * p1) + (-p0 + p2) * u +
+                          (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * u2 +
+                          (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * u3)
+    return keys[-1][1]
+
+
 def _fish_body_mesh(name, mat):
-    """Streamlined molded gummy fish body along +X with tapered peduncle."""
-    rings_n = 72
-    segments = 72
+    """Left-facing gummy fish: slim body, rounded dorsal hump, blunt snout."""
+    rings_n = 84
+    segments = 76
     verts = []
     faces = []
-
-    def profile(s):
-        t = (s + 1.0) * 0.5
-        base = sqrt(max(0.0, 1.0 - s * s))
-        # Narrow peduncle near the tail, full belly around the middle, rounded
-        # snout. The transition is smooth so it reads as one molded body.
-        tail_factor = 0.34 + 0.66 * min(1.0, max(0.0, t / 0.46)) ** 0.85
-        snout_factor = 1.0 - 0.24 * max(0.0, (t - 0.72) / 0.28) ** 1.7
-        height = 0.58 * base * tail_factor * snout_factor
-        depth = 0.36 * base * tail_factor * (0.94 + 0.06 * t)
-        x = 0.98 * s + 0.06 * t
-        zc = 0.035 * sin(pi * t) - 0.015 * t
-        return x, height, depth, zc
-
     for i in range(1, rings_n):
-        s = -1.0 + 2.0 * i / rings_n
-        x, h, d, zc = profile(s)
+        t = i / rings_n
+        top = _smooth_curve(FISH_TOP_KEYS, t)
+        bottom = _smooth_curve(FISH_BOTTOM_KEYS, t)
+        zc = (top + bottom) * 0.5
+        h = (top - bottom) * 0.5
+        depth = 0.34 * (max(0.0, sin(pi * t)) ** 0.58) * (1.0 - 0.12 * t) + 0.075 * t
+        x = -1.04 + 1.64 * t
         for j in range(segments):
             th = 2.0 * pi * j / segments
-            verts.append((x, d * sin(th), zc + h * cos(th)))
-    x0, _, _, zc0 = profile(-1.0)
-    x1, _, _, zc1 = profile(1.0)
+            c = _signed_pow(cos(th), 2.0 / 2.15)
+            ss = _signed_pow(sin(th), 2.0 / 2.15)
+            verts.append((x, depth * ss, zc + h * c))
+    x0 = -1.04
+    zc0 = (_smooth_curve(FISH_TOP_KEYS, 0.0) + _smooth_curve(FISH_BOTTOM_KEYS, 0.0)) * 0.5
+    x1 = 0.60
+    zc1 = (_smooth_curve(FISH_TOP_KEYS, 1.0) + _smooth_curve(FISH_BOTTOM_KEYS, 1.0)) * 0.5
     verts.append((x0, 0.0, zc0))
     verts.append((x1, 0.0, zc1))
-    bottom = len(verts) - 2
-    top = len(verts) - 1
+    bottom_pole = len(verts) - 2
+    top_pole = len(verts) - 1
     for i in range(rings_n - 2):
         for j in range(segments):
             jn = (j + 1) % segments
@@ -1015,42 +1099,29 @@ def _fish_body_mesh(name, mat):
             faces.append((a, b, c, d))
     for j in range(segments):
         jn = (j + 1) % segments
-        faces.append((bottom, jn, j))
+        faces.append((bottom_pole, jn, j))
         last = (rings_n - 2) * segments
-        faces.append((top, last + j, last + jn))
+        faces.append((top_pole, last + j, last + jn))
     return artlib._finish_mesh(name, verts, faces, mat)
 
 
 def make_fish(prefix, color):
     mat = make_confection_material(prefix + '_gummy', PALETTE[color], 'fish')
-    dark = make_confection_material(prefix + '_eye_dark', '#1A1118', 'pearl',
-                                    overrides={'roughness': 0.09, 'coat': 0.6, 'coat_roughness': 0.025})
-    white = make_confection_material(prefix + '_eye_white', '#F7F5EC', 'pearl',
-                                     overrides={'roughness': 0.14, 'coat': 0.45})
     body = _fish_body_mesh(prefix + '_body', mat)
-    # Caudal fin with a rounded fork, integrated by voxel union.
-    tail_pts = [(-0.72, 0.0), (-0.74, 0.19), (-1.13, 0.50), (-1.05, 0.17),
-                (-1.17, 0.0), (-1.05, -0.17), (-1.13, -0.50), (-0.74, -0.19)]
-    tail = artlib.prism_polygon(prefix + '_tail', tail_pts, depth=0.13, mat=mat, loc=(0, 0.01, 0),
-                                bevel=0.075, segments=6, smooth=True)
-    # Lower, less exaggerated dorsal fin.
-    dorsal_pts = [(-0.34, 0.42), (-0.04, 0.69), (0.25, 0.46), (0.06, 0.42)]
-    dorsal = artlib.prism_polygon(prefix + '_dorsal', dorsal_pts, depth=0.11, mat=mat, loc=(0, 0.01, 0),
-                                  bevel=0.065, segments=5, smooth=True)
-    # Small pectoral fin conforming to the flank.
-    pec_pts = [(-0.10, -0.10), (-0.32, -0.35), (-0.06, -0.39), (0.10, -0.20)]
-    pec = artlib.prism_polygon(prefix + '_pectoral', pec_pts, depth=0.075, mat=mat, loc=(0, -0.30, 0),
-                               bevel=0.050, segments=5, smooth=True)
-    # Integrate all parts into one continuous gummy volume.
-    joined = artlib.join_objects([body, tail, dorsal, pec], prefix + '_joined')
+    # Match the tail polygon to the body's recentered coordinates.
+    cx = 0.5 * (-1.04 + 0.60)
+    cz = 0.5 * (max(v for _, v in FISH_TOP_KEYS) + min(v for _, v in FISH_BOTTOM_KEYS))
+    tail_pts = [
+        (0.50 - cx, 0.12 - cz), (0.56 - cx, 0.23 - cz), (0.70 - cx, 0.30 - cz),
+        (0.86 - cx, 0.31 - cz), (0.98 - cx, 0.24 - cz), (1.06 - cx, 0.12 - cz),
+        (1.03 - cx, 0.0 - cz), (1.06 - cx, -0.12 - cz), (0.98 - cx, -0.23 - cz),
+        (0.86 - cx, -0.30 - cz), (0.70 - cx, -0.28 - cz), (0.56 - cx, -0.20 - cz),
+        (0.50 - cx, -0.10 - cz),
+    ]
+    tail = artlib.prism_polygon(prefix + '_tail', tail_pts, depth=0.24, mat=mat, loc=(0, 0.0, 0),
+                                bevel=0.078, segments=6, smooth=True)
+    joined = artlib.join_objects([body, tail], prefix + '_joined')
     joined = artlib.remesh_voxel(joined, voxel_size=0.032, smooth_iterations=3)
-    # Small, less anthropomorphic eye; no cartoon mouth tube.
-    artlib.uv_sphere(prefix + '_eye_white', loc=(0.59, -0.28, 0.12),
-                     scale=(0.105, 0.045, 0.105), mat=white, segments=28, rings=14)
-    artlib.uv_sphere(prefix + '_eye_pupil', loc=(0.63, -0.315, 0.125),
-                     scale=(0.058, 0.030, 0.058), mat=dark, segments=28, rings=14)
-    artlib.uv_sphere(prefix + '_eye_glint', loc=(0.655, -0.338, 0.155),
-                     scale=(0.018, 0.010, 0.018), mat=white, segments=16, rings=8)
     return joined
 
 
