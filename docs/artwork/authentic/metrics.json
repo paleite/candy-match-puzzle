@@ -823,20 +823,20 @@
       "aspect": 1.068,
       "visualCentroidX": 127.5,
       "visualCentroidY": 126.39,
-      "luminanceP05": 0.0116,
-      "luminanceP50": 0.1965,
-      "luminanceP95": 0.294,
-      "midtoneOklchChroma": 0.1751,
-      "midtoneOklchLightness": 0.5979,
+      "luminanceP05": 0.0119,
+      "luminanceP50": 0.1962,
+      "luminanceP95": 0.3224,
+      "midtoneOklchChroma": 0.1745,
+      "midtoneOklchLightness": 0.6006,
       "neutralWhiteRGB": [
-        0.835,
-        0.8698,
-        0.9931
+        0.8279,
+        0.8626,
+        0.992
       ],
-      "neutralWhiteBlueRedRatio": 1.1893,
-      "highlightAreaFraction": 0.0235,
-      "highlightPrincipalAngleDeg": 138.59,
-      "highlightElongation": 1.805
+      "neutralWhiteBlueRedRatio": 1.1983,
+      "highlightAreaFraction": 0.0171,
+      "highlightPrincipalAngleDeg": 141.07,
+      "highlightElongation": 2.214
     },
     "purple-normal": {
       "coverageAlpha02": 0.4661,
@@ -964,17 +964,17 @@
       "luminanceP05": 0.012,
       "luminanceP50": 0.2458,
       "luminanceP95": 0.7689,
-      "midtoneOklchChroma": 0.1605,
-      "midtoneOklchLightness": 0.5886,
+      "midtoneOklchChroma": 0.1556,
+      "midtoneOklchLightness": 0.5906,
       "neutralWhiteRGB": [
-        0.7528,
-        0.8801,
-        0.9517
+        0.7508,
+        0.8793,
+        0.9501
       ],
-      "neutralWhiteBlueRedRatio": 1.2642,
-      "highlightAreaFraction": 0.2843,
-      "highlightPrincipalAngleDeg": 174.85,
-      "highlightElongation": 1.743
+      "neutralWhiteBlueRedRatio": 1.2653,
+      "highlightAreaFraction": 0.2799,
+      "highlightPrincipalAngleDeg": 175.05,
+      "highlightElongation": 1.744
     },
     "purple-horizontal": {
       "coverageAlpha02": 0.4661,
@@ -1099,20 +1099,20 @@
       "aspect": 1.068,
       "visualCentroidX": 127.5,
       "visualCentroidY": 126.39,
-      "luminanceP05": 0.0142,
-      "luminanceP50": 0.2389,
-      "luminanceP95": 0.7676,
-      "midtoneOklchChroma": 0.162,
-      "midtoneOklchLightness": 0.5751,
+      "luminanceP05": 0.0141,
+      "luminanceP50": 0.2384,
+      "luminanceP95": 0.7689,
+      "midtoneOklchChroma": 0.1561,
+      "midtoneOklchLightness": 0.5773,
       "neutralWhiteRGB": [
-        0.7561,
-        0.8831,
-        0.9556
+        0.7544,
+        0.8834,
+        0.9548
       ],
-      "neutralWhiteBlueRedRatio": 1.2639,
-      "highlightAreaFraction": 0.2855,
-      "highlightPrincipalAngleDeg": 177.28,
-      "highlightElongation": 1.421
+      "neutralWhiteBlueRedRatio": 1.2656,
+      "highlightAreaFraction": 0.2806,
+      "highlightPrincipalAngleDeg": 177.58,
+      "highlightElongation": 1.424
     },
     "purple-vertical": {
       "coverageAlpha02": 0.4661,
@@ -1239,18 +1239,18 @@
       "visualCentroidY": 127.44,
       "luminanceP05": 0.0554,
       "luminanceP50": 0.2185,
-      "luminanceP95": 0.2865,
+      "luminanceP95": 0.2871,
       "midtoneOklchChroma": 0.1751,
-      "midtoneOklchLightness": 0.6052,
+      "midtoneOklchLightness": 0.6055,
       "neutralWhiteRGB": [
-        0.8757,
-        0.8997,
-        0.9936
+        0.8754,
+        0.9004,
+        0.9934
       ],
-      "neutralWhiteBlueRedRatio": 1.1346,
-      "highlightAreaFraction": 0.01,
-      "highlightPrincipalAngleDeg": 9.64,
-      "highlightElongation": 1.682
+      "neutralWhiteBlueRedRatio": 1.1347,
+      "highlightAreaFraction": 0.0091,
+      "highlightPrincipalAngleDeg": 7.48,
+      "highlightElongation": 1.685
     },
     "purple-wrapped": {
       "coverageAlpha02": 0.4783,
@@ -1283,20 +1283,20 @@
       "aspect": 2.0847,
       "visualCentroidX": 126.03,
       "visualCentroidY": 133.55,
-      "luminanceP05": 0.0166,
-      "luminanceP50": 0.1879,
-      "luminanceP95": 0.2563,
-      "midtoneOklchChroma": 0.2279,
-      "midtoneOklchLightness": 0.602,
+      "luminanceP05": 0.0096,
+      "luminanceP50": 0.1215,
+      "luminanceP95": 0.2576,
+      "midtoneOklchChroma": 0.2101,
+      "midtoneOklchLightness": 0.527,
       "neutralWhiteRGB": [
-        0.9908,
-        0.8348,
-        0.835
+        0.9854,
+        0.8511,
+        0.8527
       ],
-      "neutralWhiteBlueRedRatio": 0.8427,
-      "highlightAreaFraction": 0.0194,
-      "highlightPrincipalAngleDeg": 177.55,
-      "highlightElongation": 3.757
+      "neutralWhiteBlueRedRatio": 0.8653,
+      "highlightAreaFraction": 0.0111,
+      "highlightPrincipalAngleDeg": 178.35,
+      "highlightElongation": 3.322
     },
     "orange-fish": {
       "coverageAlpha02": 0.2743,
@@ -1306,20 +1306,20 @@
       "aspect": 2.0847,
       "visualCentroidX": 126.03,
       "visualCentroidY": 133.55,
-      "luminanceP05": 0.031,
-      "luminanceP50": 0.3663,
-      "luminanceP95": 0.4308,
-      "midtoneOklchChroma": 0.157,
-      "midtoneOklchLightness": 0.7268,
+      "luminanceP05": 0.0181,
+      "luminanceP50": 0.2544,
+      "luminanceP95": 0.4281,
+      "midtoneOklchChroma": 0.1526,
+      "midtoneOklchLightness": 0.6479,
       "neutralWhiteRGB": [
-        0.9896,
-        0.8592,
-        0.8101
+        0.9826,
+        0.8547,
+        0.8177
       ],
-      "neutralWhiteBlueRedRatio": 0.8186,
-      "highlightAreaFraction": 0.0283,
-      "highlightPrincipalAngleDeg": 179.53,
-      "highlightElongation": 4.051
+      "neutralWhiteBlueRedRatio": 0.8322,
+      "highlightAreaFraction": 0.0223,
+      "highlightPrincipalAngleDeg": 179.93,
+      "highlightElongation": 3.866
     },
     "yellow-fish": {
       "coverageAlpha02": 0.2743,
@@ -1329,20 +1329,20 @@
       "aspect": 2.0847,
       "visualCentroidX": 126.03,
       "visualCentroidY": 133.55,
-      "luminanceP05": 0.0602,
-      "luminanceP50": 0.6885,
-      "luminanceP95": 0.7458,
-      "midtoneOklchChroma": 0.1433,
-      "midtoneOklchLightness": 0.6901,
+      "luminanceP05": 0.0337,
+      "luminanceP50": 0.4867,
+      "luminanceP95": 0.7111,
+      "midtoneOklchChroma": 0.156,
+      "midtoneOklchLightness": 0.7569,
       "neutralWhiteRGB": [
-        0.9907,
-        0.9615,
-        0.8269
+        0.9856,
+        0.9508,
+        0.8374
       ],
-      "neutralWhiteBlueRedRatio": 0.8347,
-      "highlightAreaFraction": 0.7186,
-      "highlightPrincipalAngleDeg": 4.0,
-      "highlightElongation": 3.073
+      "neutralWhiteBlueRedRatio": 0.8496,
+      "highlightAreaFraction": 0.3687,
+      "highlightPrincipalAngleDeg": 5.48,
+      "highlightElongation": 3.179
     },
     "green-fish": {
       "coverageAlpha02": 0.2743,
@@ -1352,20 +1352,20 @@
       "aspect": 2.0847,
       "visualCentroidX": 126.03,
       "visualCentroidY": 133.55,
-      "luminanceP05": 0.0256,
-      "luminanceP50": 0.3857,
-      "luminanceP95": 0.5561,
-      "midtoneOklchChroma": 0.2325,
-      "midtoneOklchLightness": 0.706,
+      "luminanceP05": 0.014,
+      "luminanceP50": 0.2304,
+      "luminanceP95": 0.4615,
+      "midtoneOklchChroma": 0.1947,
+      "midtoneOklchLightness": 0.6,
       "neutralWhiteRGB": [
-        0.8879,
-        0.987,
-        0.8886
+        0.8844,
+        0.9701,
+        0.8871
       ],
-      "neutralWhiteBlueRedRatio": 1.0008,
-      "highlightAreaFraction": 0.0657,
-      "highlightPrincipalAngleDeg": 2.62,
-      "highlightElongation": 3.439
+      "neutralWhiteBlueRedRatio": 1.0031,
+      "highlightAreaFraction": 0.0321,
+      "highlightPrincipalAngleDeg": 0.48,
+      "highlightElongation": 3.774
     },
     "blue-fish": {
       "coverageAlpha02": 0.2743,
@@ -1375,20 +1375,20 @@
       "aspect": 2.0847,
       "visualCentroidX": 126.03,
       "visualCentroidY": 133.55,
-      "luminanceP05": 0.0157,
-      "luminanceP50": 0.2052,
-      "luminanceP95": 0.2758,
-      "midtoneOklchChroma": 0.1903,
-      "midtoneOklchLightness": 0.5982,
+      "luminanceP05": 0.0092,
+      "luminanceP50": 0.136,
+      "luminanceP95": 0.2857,
+      "midtoneOklchChroma": 0.1853,
+      "midtoneOklchLightness": 0.5267,
       "neutralWhiteRGB": [
-        0.8312,
-        0.8615,
-        0.9908
+        0.8603,
+        0.87,
+        0.987
       ],
-      "neutralWhiteBlueRedRatio": 1.1919,
-      "highlightAreaFraction": 0.0192,
-      "highlightPrincipalAngleDeg": 177.38,
-      "highlightElongation": 3.79
+      "neutralWhiteBlueRedRatio": 1.1472,
+      "highlightAreaFraction": 0.0104,
+      "highlightPrincipalAngleDeg": 178.13,
+      "highlightElongation": 3.313
     },
     "purple-fish": {
       "coverageAlpha02": 0.2743,
@@ -1398,20 +1398,20 @@
       "aspect": 2.0847,
       "visualCentroidX": 126.03,
       "visualCentroidY": 133.55,
-      "luminanceP05": 0.0168,
-      "luminanceP50": 0.1874,
-      "luminanceP95": 0.2562,
-      "midtoneOklchChroma": 0.2686,
-      "midtoneOklchLightness": 0.6102,
+      "luminanceP05": 0.0096,
+      "luminanceP50": 0.124,
+      "luminanceP95": 0.2605,
+      "midtoneOklchChroma": 0.2595,
+      "midtoneOklchLightness": 0.5405,
       "neutralWhiteRGB": [
-        0.9273,
-        0.8475,
-        0.9913
+        0.9268,
+        0.8794,
+        0.9892
       ],
-      "neutralWhiteBlueRedRatio": 1.0691,
-      "highlightAreaFraction": 0.0188,
-      "highlightPrincipalAngleDeg": 177.51,
-      "highlightElongation": 3.824
+      "neutralWhiteBlueRedRatio": 1.0674,
+      "highlightAreaFraction": 0.0101,
+      "highlightPrincipalAngleDeg": 178.27,
+      "highlightElongation": 3.321
     },
     "color-bomb": {
       "coverageAlpha02": 0.4707,

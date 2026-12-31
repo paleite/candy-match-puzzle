@@ -366,6 +366,149 @@ def _add_tangent_field(mat, bsdf):
     links.new(norm.outputs['Vector'], bsdf.inputs['Tangent'])
 
 
+def _map_range(nodes, links, value, from_min, from_max, to_min, to_max, smooth=False):
+    node = nodes.new('ShaderNodeMapRange')
+    node.clamp = True
+    if smooth:
+        node.interpolation_type = 'SMOOTHSTEP'
+    node.inputs['From Min'].default_value = from_min
+    node.inputs['From Max'].default_value = from_max
+    node.inputs['To Min'].default_value = to_min
+    node.inputs['To Max'].default_value = to_max
+    links.new(value, node.inputs['Value'])
+    return node.outputs['Result']
+
+
+def _math_node(nodes, links, operation, a, b=None):
+    node = nodes.new('ShaderNodeMath')
+    node.operation = operation
+    for socket, value in ((node.inputs[0], a), (node.inputs[1], b)):
+        if value is None:
+            continue
+        if isinstance(value, (int, float)):
+            socket.default_value = value
+        else:
+            links.new(value, socket)
+    return node.outputs['Value']
+
+
+def _math_multiply(nodes, links, a, b):
+    return _math_node(nodes, links, 'MULTIPLY', a, b)
+
+
+def _math_add(nodes, links, a, b):
+    return _math_node(nodes, links, 'ADD', a, b)
+
+
+def _add_fish_surface_detail(mat, bsdf, cfg):
+    """Molded scale rows on the body, fin rays on the tail and fine gummy grain."""
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+    tc = nodes.new('ShaderNodeTexCoord')
+    sep = nodes.new('ShaderNodeSeparateXYZ')
+    links.new(tc.outputs['Object'], sep.inputs['Vector'])
+    x, z = sep.outputs['X'], sep.outputs['Z']
+
+    # Staggered rows of rounded plates read as molded fish scales instead of
+    # random pebbles. Each row shifts laterally by half a scale, and a
+    # low-frequency warp keeps the grid from looking machine-perfect.
+    warp = nodes.new('ShaderNodeTexNoise')
+    warp.inputs['Scale'].default_value = 3.2
+    warp.inputs['Detail'].default_value = 2.0
+    warp.inputs['Roughness'].default_value = 0.55
+    links.new(tc.outputs['Object'], warp.inputs['Vector'])
+    warp_sep = nodes.new('ShaderNodeSeparateXYZ')
+    links.new(warp.outputs['Color'], warp_sep.inputs['Vector'])
+    warp_x = _math_multiply(nodes, links, _math_node(nodes, links, 'SUBTRACT', warp_sep.outputs['X'], 0.5), 0.055)
+    warp_z = _math_multiply(nodes, links, _math_node(nodes, links, 'SUBTRACT', warp_sep.outputs['Y'], 0.5), 0.055)
+    warped_x = _math_add(nodes, links, x, warp_x)
+    warped_z = _math_add(nodes, links, z, warp_z)
+    scale_x = _math_multiply(nodes, links, warped_x, 14.0)
+    scale_z = _math_multiply(nodes, links, warped_z, 11.5)
+    row = _math_node(nodes, links, 'FLOOR', scale_z)
+    parity = _math_node(nodes, links, 'FLOORED_MODULO', row, 2.0)
+    offset = _math_multiply(nodes, links, parity, 0.5)
+    staggered = _math_add(nodes, links, scale_x, offset)
+    u = _math_add(nodes, links, _math_node(nodes, links, 'FRACT', staggered), -0.5)
+    v = _math_add(nodes, links, _math_node(nodes, links, 'FRACT', scale_z), -0.5)
+    u2 = _math_multiply(nodes, links, _math_multiply(nodes, links, u, 1.85),
+                        _math_multiply(nodes, links, u, 1.85))
+    v2 = _math_multiply(nodes, links, _math_multiply(nodes, links, v, 2.15),
+                        _math_multiply(nodes, links, v, 2.15))
+    radial = _math_add(nodes, links, u2, v2)
+    scale_height = _map_range(nodes, links, radial, 0.0, 1.0, 1.0, 0.0, smooth=True)
+    head_mask = _map_range(nodes, links, x, -0.40, -0.14, 0.0, 1.0, smooth=True)
+    tail_mask = _map_range(nodes, links, x, 0.58, 0.76, 1.0, 0.0, smooth=True)
+    body_mask = _math_multiply(nodes, links, head_mask, tail_mask)
+    scales = _math_multiply(nodes, links, scale_height, body_mask)
+
+    # Fan rays radiate from a point inside the peduncle rather than crossing
+    # the tail as parallel bands.
+    dx = _math_node(nodes, links, 'SUBTRACT', x, 0.55)
+    angle = _math_node(nodes, links, 'ARCTAN2', z, dx)
+    phase = _math_multiply(nodes, links, angle, 18.0)
+    sine = _math_node(nodes, links, 'SINE', phase)
+    fan = _math_add(nodes, links, _math_multiply(nodes, links, sine, 0.5), 0.5)
+    ray_mask = _map_range(nodes, links, x, 0.66, 0.84, 0.0, 1.0, smooth=True)
+    ray_height = _math_multiply(nodes, links, fan, ray_mask)
+    ray_height = _math_multiply(nodes, links, ray_height, 0.68)
+
+    grain = nodes.new('ShaderNodeTexNoise')
+    grain.inputs['Scale'].default_value = 44.0
+    grain.inputs['Detail'].default_value = 2.0
+    grain.inputs['Roughness'].default_value = 0.55
+    links.new(tc.outputs['Object'], grain.inputs['Vector'])
+    grain_height = _math_multiply(nodes, links, grain.outputs['Factor'], 0.08)
+
+    height = _math_add(nodes, links, scales, ray_height)
+    height = _math_add(nodes, links, height, grain_height)
+    bump = nodes.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = 0.56
+    bump.inputs['Distance'].default_value = 0.022
+    links.new(height, bump.inputs['Height'])
+    links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
+
+    base_rgba = tuple(bsdf.inputs['Base Color'].default_value)
+    base_color = tuple(base_rgba[:3]) + (1.0,)
+    dark_color = tuple(channel * 0.56 for channel in base_rgba[:3]) + (1.0,)
+    color_mix = nodes.new('ShaderNodeMixRGB')
+    color_mix.blend_type = 'MIX'
+    color_mix.inputs['Color1'].default_value = dark_color
+    color_mix.inputs['Color2'].default_value = base_color
+    color_factor = _map_range(nodes, links, height, 0.0, 1.35, 0.0, 0.82)
+    links.new(color_factor, color_mix.inputs['Factor'])
+    links.new(color_mix.outputs['Color'], bsdf.inputs['Base Color'])
+    roughness = _map_range(nodes, links, height, 0.0, 1.2,
+                           cfg.get('roughness', 0.155) * 0.78,
+                           cfg.get('roughness', 0.155) * 1.32)
+    links.new(roughness, bsdf.inputs['Roughness'])
+
+
+def _add_blue_brushed_detail(mat, bsdf, cfg):
+    """Horizontal brushed micro-normal and roughness modulation for blue candy."""
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+    tc = nodes.new('ShaderNodeTexCoord')
+    mapping = nodes.new('ShaderNodeMapping')
+    mapping.inputs['Scale'].default_value = (1.8, 3.2, 32.0)
+    links.new(tc.outputs['Object'], mapping.inputs['Vector'])
+    streaks = nodes.new('ShaderNodeTexNoise')
+    streaks.inputs['Scale'].default_value = 1.0
+    streaks.inputs['Detail'].default_value = 2.4
+    streaks.inputs['Roughness'].default_value = 0.52
+    streaks.inputs['Distortion'].default_value = 0.35
+    links.new(mapping.outputs['Vector'], streaks.inputs['Vector'])
+    bump = nodes.new('ShaderNodeBump')
+    bump.inputs['Strength'].default_value = 0.26
+    bump.inputs['Distance'].default_value = 0.020
+    links.new(streaks.outputs['Factor'], bump.inputs['Height'])
+    links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
+    roughness = _map_range(nodes, links, streaks.outputs['Factor'],
+                           0.30, 0.72, cfg.get('roughness', 0.12) * 0.82,
+                           cfg.get('roughness', 0.12) * 1.35)
+    links.new(roughness, bsdf.inputs['Roughness'])
+
+
 def _add_directional_micro(mat, bsdf, strength: float, scale: float = 1.0):
     nodes = mat.node_tree.nodes
     links = mat.node_tree.links
@@ -441,7 +584,11 @@ def make_confection_material(
             pass
     if cfg.get('anisotropic', 0.0) > 0.0:
         _add_tangent_field(mat, bsdf)
-    if directional_micro > 0:
+    if kind == 'fish':
+        _add_fish_surface_detail(mat, bsdf, cfg)
+    elif kind == 'blue' and directional_micro <= 0 and not (overrides and 'anisotropic' in overrides):
+        _add_blue_brushed_detail(mat, bsdf, cfg)
+    elif directional_micro > 0:
         _add_directional_micro(mat, bsdf, directional_micro)
     elif cfg.get('bump_strength', 0.0) > 0:
         tex = nodes.new('ShaderNodeTexNoise')

@@ -136,7 +136,7 @@ def render_masters(scene, out: Path, shots, args):
                           resolution=1024, samples=args.special_samples,
                           targetCoverage=FISH_TARGET,
                           material='translucent gummy fish',
-                          notes='Left-facing molded gummy fish with rounded dorsal hump and short fan tail; no cartoon eye or sharp fins.'))
+                          notes='Left-facing molded gummy fish with rounded dorsal hump, short fan tail and embossed scale/fin-ray surface detail; no cartoon eye or sharp fins.'))
     # 1 color bomb
     A.clear_scene(scene)
     A.make_color_bomb(prefix='master_color_bomb')

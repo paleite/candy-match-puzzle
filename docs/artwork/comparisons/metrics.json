@@ -33,7 +33,7 @@
     },
     {
       "name": "blue-normal",
-      "visualDelta": 9.59,
+      "visualDelta": 9.6,
       "silhouetteMismatch": 3.94
     },
     {
@@ -83,12 +83,12 @@
     },
     {
       "name": "blue-horizontal",
-      "visualDelta": 16.01,
+      "visualDelta": 16.05,
       "silhouetteMismatch": 2.92,
       "stripe": {
         "axis": "horizontal",
-        "interiorVisualDelta": 27.57,
-        "profileCorrelation": 0.248
+        "interiorVisualDelta": 27.63,
+        "profileCorrelation": 0.249
       }
     },
     {
@@ -147,7 +147,7 @@
       "silhouetteMismatch": 2.97,
       "stripe": {
         "axis": "vertical",
-        "interiorVisualDelta": 23.59,
+        "interiorVisualDelta": 23.58,
         "profileCorrelation": 0.18
       }
     },
@@ -193,32 +193,32 @@
     },
     {
       "name": "red-fish",
-      "visualDelta": 3.79,
+      "visualDelta": 3.98,
       "silhouetteMismatch": 16.88
     },
     {
       "name": "orange-fish",
-      "visualDelta": 4.49,
+      "visualDelta": 5.06,
       "silhouetteMismatch": 17.39
     },
     {
       "name": "yellow-fish",
-      "visualDelta": 4.7,
+      "visualDelta": 5.15,
       "silhouetteMismatch": 17.41
     },
     {
       "name": "green-fish",
-      "visualDelta": 3.97,
+      "visualDelta": 4.45,
       "silhouetteMismatch": 17.18
     },
     {
       "name": "blue-fish",
-      "visualDelta": 4.48,
+      "visualDelta": 4.9,
       "silhouetteMismatch": 16.93
     },
     {
       "name": "purple-fish",
-      "visualDelta": 4.37,
+      "visualDelta": 4.5,
       "silhouetteMismatch": 17.28
     },
     {

@@ -91,6 +91,10 @@ All regular shapes are original parametric meshes. Parameters are recorded in
 - Circumferential tangent field is stored per vertex as `anisotropic_tangent`
   in the molded flange axis, then rotated with the presentation tilt; the
   anisotropic Principled `Tangent` socket reads that geometry-aware vector.
+- The master blue material also carries a stretched horizontal brushed
+  micro-normal and roughness modulation (long along screen X, fine along Z) to
+  reproduce the brushed quality in the reference blue normal, striped and
+  wrapped variants instead of a perfectly polished surface.
 - Selected: body radius 0.985, half-height 1.00, inclination 12°.
 
 ### Green — waisted gum pillow
@@ -126,7 +130,7 @@ Exact selected values are in `renders/metadata.json` under `materials`.
 | Family | Physical direction | Selected mechanisms |
 |---|---|---|
 | Red | Polished sugar-coated jelly bean | Roughness 0.11, coat 0.22/0.04, SSS 0.01, transmission 0 |
-| Blue | Polished molded hard sugar | Roughness 0.12, coat 0.18/0.05, circumferential anisotropy 0.60, SSS 0 |
+| Blue | Brushed molded hard sugar | Roughness 0.12 ± 0.03 from streak mask, coat 0.18/0.05, circumferential anisotropy 0.60, brushed micro-normal, SSS 0 |
 | Green | Glossy sugar-coated gum | Roughness 0.15, coat 0.26/0.05, SSS 0.03, transmission 0.01 |
 | Orange | Translucent hard-boiled sugar | Roughness 0.10, coat 0.20/0.04, SSS 0.04, transmission 0.02, IOR 1.53 |
 | Yellow | Translucent hard-boiled sugar | Roughness 0.095, coat 0.22/0.04, SSS 0.08, transmission 0.05, IOR 1.53 |
@@ -165,6 +169,13 @@ horizontal reflection elongation while keeping the surface polished and
 non-metallic. Directional micro-normal variation was rejected as unnecessary
 complexity after visual comparison. Exact candidate renders are in
 `experiments/blue-dir-*.png` and `blue-directional-comparison.png`.
+
+**Later refinement:** the isolated experiment record above remains the
+baseline comparison. After re-reviewing the reference blue normal, striped and
+wrapped surfaces, the master material gained a dedicated brushed micro-normal
+and roughness variation layered over the selected anisotropy + strip-light
+configuration; treating the reference's brush marks as noise-free polish was
+too clean. The five mechanism-isolation experiment inputs are unchanged.
 
 ## Stripe construction
 
@@ -211,12 +222,18 @@ complexity after visual comparison. Exact candidate renders are in
   tail joined by voxel union (0.028, 2 smoothing passes).
 - Removed the cartoon eyeball, mouth tube and separate sharp pectoral/dorsal
   fins; the fish read as a single molded gummy silhouette.
+- The gummy fish material now carries staggered rows of embossed scales across
+  the body, radial fan rays on the tail, fine grain, and subtle groove
+  darkening/roughness variation. The head fades smoothly into the scaled body
+  and the scales stop at the peduncle so the tail rays read separately.
 - Rendered at target coverage 0.28 to prevent horizontal clipping at the image
   edges. The colored fish sprites face left like the board reference; the
   separate right-facing `special-fish` swimming effect is unchanged, and
   `src/assets/pixi-effects.ts` applies the half-turn offset only when a colored
   fish sprite is used for the travel effect.
-- Gummy material uses subsurface scattering plus modest transmission.
+- Gummy material uses subsurface scattering plus modest transmission; the
+  scale/fin-ray bump and groove tint break up specular highlights so the
+  surface no longer reads as a perfectly smooth molded plastic.
 - **Remaining uncertainty:** the tail reads slightly rounder than the reference
   fan at gameplay size; further refinement needs clearer reference shapes.
 
@@ -335,10 +352,11 @@ from reference RGB pixels.
 | Blue anisotropy + strip light | Inferred mechanism; experimentally verified | Blue directional 5-way ablation; vertex tangent follows molded axis |
 | Isolated lighting contributions | Controlled incremental ablation | Lighting sheet: environment → key → fill → strip → rim |
 | Reject stripe inclination | Controlled ablation | Stripe sheet: 0.06 inclination vs selected geometry-aware neutral |
-| No directional micro-normal for blue | Experimentally rejected complexity | Micro-only vs selected combined |
+| Brushed micro-normal for blue | Later reference review override | Reference blue normal/striped/wrapped show brush streaks; layered over anisotropy + strip light |
 | Separate transmission vs SSS per family | Inferred material direction; visual validation | Material ablations + family sheet |
 | Wrapped film redesign | Inferred from confectionery packaging; reference inconclusive | Wrapped comparison sheet; documented uncertainty |
 | Gummy fish remesh | Inferred + reference stylization preserved | Specials sheet |
+| Fish scales + tail fin rays | Directly observed reference surface detail | Fish comparison sheet; embossed staggered scales and fan rays |
 | Poisson sugar pearls on chocolate | Directly observed reference direction + deterministic implementation | Color Bomb comparison sheet |
 
 ## Acceptance checklist
@@ -352,6 +370,7 @@ atlas. The previous production sources remain recoverable from git history.
 - [x] Red reads as curved kidney jelly bean
 - [x] Green has concave waist, flared corners, fuller front and molded lips
 - [x] Blue has a rounded circumferential flange and dome/shoulder transitions
+- [x] Blue has brushed micro-normal and roughness streaks instead of perfect polish
 - [x] Six color families have stronger chroma and deeper shadows
 - [x] Specular highlights concentrated by key + strip rig
 - [x] Materials differentiated and all dielectric
@@ -359,6 +378,7 @@ atlas. The previous production sources remain recoverable from git history.
 - [x] Stripes conform to geometry and preserve continuous shading/reflections
 - [x] Wrapped candy uses conformal film, gathered/crimped ends, no fasteners
 - [x] Fish uses molded gummy body and integrated fins
+- [x] Fish displays molded scale rows and radial tail fin rays
 - [x] Color Bomb has separate chocolate/pearl materials and embedded pearls
 - [x] Recognizable at gameplay sizes (readability sheets + board preview)
 - [x] Blue anisotropy tangent follows the molded flange axis, not a world axis
