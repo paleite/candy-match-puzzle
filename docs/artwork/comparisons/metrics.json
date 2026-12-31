@@ -252,6 +252,11 @@
       "silhouetteMismatch": 28.19
     },
     {
+      "name": "candy-color-bomb",
+      "visualDelta": 22.64,
+      "silhouetteMismatch": 7.39
+    },
+    {
       "name": "board-color-bomb",
       "visualDelta": 21.8,
       "silhouetteMismatch": 9.17

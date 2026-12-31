@@ -20,6 +20,20 @@ This folder contains full-color PNGs for comparing the game's artwork with refer
 - **Board Color Bomb:** `graphics_mode_all.swf` bitmap `93` (`GA_rainbow`) is the standalone Flash board Color Bomb reference and is recorded as `board-color-bomb`. The modern production artwork in `candy-color-bomb.png` is a chocolate sphere with sugar pearls; that appearance difference is intentional and explained in the manifest note.
 - **Reference-only boosters:** Coconut Wheel (`145`), Extra Time (`153`), Sweet Teeth (`147`) and Lucky Candy (`157`) have no matching production assets and are recorded with `recreation: null`. `graphics_mode_all.swf` defines a `GA_shuffle_bag` symbol (character `56`), but no standalone Shuffle shop bitmap was extracted into this archive, so Shuffle is not paired or invented here.
 
+## Production asset coverage
+
+- **All 31 candy sources** in `docs/artwork/source/` are compared: six normals, twelve striped variants, six wrapped, six fish and `candy-color-bomb.png`.
+- **In-game Color Bomb:** `candy-color-bomb.png` is the board special sprite used by `src/assets/pixi-art.ts`. It is compared as `candy-color-bomb` against `CharmShopAssets.swf` bitmap `143`, the chocolate-and-pearl Color Bomb reference. The tested SWFs do not contain a separate chocolate board-special bitmap, so bitmap `143` is the closest chocolate reference and its provenance is recorded in the manifest. The historical Flash board reference (`graphics_mode_all.swf` bitmap `93`, `GA_rainbow`) remains as the separate `board-color-bomb` row because its palette intentionally differs from the modern chocolate artwork.
+- **Booster source PNGs:** all six are compared, although two comparison names follow the shop booster rather than the production filename:
+  - `booster-hammer.png` -> `booster-hammer`
+  - `booster-free-switch.png` -> `booster-free-switch`
+  - `booster-stripe-brush.png` -> `booster-stripe-brush`
+  - `booster-extra-moves.png` -> `booster-extra-moves`
+  - `booster-start-color-bomb.png` -> `booster-color-bomb`
+  - `booster-start-striped-wrapped.png` -> `booster-striped-wrapped`
+- **In-game booster UI:** `BOOSTER_IDS` exposes `hammer`, `shuffle` and `extraMoves`. Hammer and Extra Moves use `booster-hammer.png` and `booster-extra-moves.png`; Shuffle uses the inline `ShuffleIcon` SVG in `GameScreen.tsx`, while the campaign screen uses `booster-free-switch.png` for the Shuffle inventory label (compared above). `booster-stripe-brush.png`, `booster-start-color-bomb.png` and `booster-start-striped-wrapped.png` are present in the manifest/atlas but have no current runtime reference in `src/`.
+- **Not compared:** `docs/artwork/source/special-fish.png` is the in-game swimming-effect fish and has no matching reference row in this archive (it is not the three-fish Swedish Fish booster). The reference-only shop boosters Coconut Wheel, Extra Time, Sweet Teeth, Lucky Candy and Swedish Fish have originals but no production counterpart. No standalone Shuffle shop bitmap was extracted; `graphics_mode_all.swf` defines a `GA_shuffle_bag` symbol (character `56`), but its bitmap mapping is unresolved.
+
 ## How the blends were made
 
 The original and recreation are opened as RGBA. Each is cropped to the bounding box of alpha values of at least 32, resized to fit a 232-pixel square and centered on a 256-pixel canvas with a dark neutral background. Aspect ratio is preserved. The blend uses Pillow's `ImageChops.difference`, which computes the absolute difference in each RGB channel. Identical pixels are black. Bright pixels indicate differing color or coverage.

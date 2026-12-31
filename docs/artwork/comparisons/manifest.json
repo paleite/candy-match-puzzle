@@ -277,7 +277,9 @@
     "recreation": "recreations/booster-free-switch.png",
     "source": "assets/CharmShopAssets.swf",
     "bitmap": 151,
-    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237",
+    "note": "Shop Free Switch reference; docs/artwork/source/booster-free-switch.png is the hand icon used for the Shuffle inventory label in the campaign screen. The in-game Shuffle button itself uses an inline SVG icon.",
+    "recreationAsset": "booster-free-switch.png"
   },
   {
     "name": "booster-color-bomb",
@@ -285,7 +287,9 @@
     "recreation": "recreations/booster-color-bomb.png",
     "source": "assets/CharmShopAssets.swf",
     "bitmap": 143,
-    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237",
+    "note": "Shop Color Bomb booster reference paired with the starting Color Bomb booster icon.",
+    "recreationAsset": "booster-start-color-bomb.png"
   },
   {
     "name": "booster-striped-wrapped",
@@ -293,7 +297,9 @@
     "recreation": "recreations/booster-striped-wrapped.png",
     "source": "assets/CharmShopAssets.swf",
     "bitmap": 139,
-    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237",
+    "note": "Shop Striped + Wrapped booster reference paired with the starting Striped + Wrapped booster icon.",
+    "recreationAsset": "booster-start-striped-wrapped.png"
   },
   {
     "name": "booster-swedish-fish",
@@ -355,7 +361,18 @@
     "source": "assets/striped_brush.swf",
     "bitmap": 1,
     "source_sha256": "47fc115e2abfb941f0943f91e3d9f26025ec40d0fe22d4621b265d6db8d84d45",
-    "note": "Portrait reference (120x400); recreation is upright on the square runtime cell."
+    "note": "Portrait reference (120x400); recreation is upright on the square runtime cell.",
+    "recreationAsset": "booster-stripe-brush.png"
+  },
+  {
+    "name": "candy-color-bomb",
+    "original": "originals/candy-color-bomb.png",
+    "recreation": "recreations/candy-color-bomb.png",
+    "source": "assets/CharmShopAssets.swf",
+    "bitmap": 143,
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237",
+    "note": "In-game board Color Bomb (docs/artwork/source/candy-color-bomb.png) compared with the chocolate-and-pearl Color Bomb bitmap from the shop asset sheet. The tested SWF assets contain no separate chocolate board-special bitmap; this is the closest chocolate Color Bomb reference. The rainbow Flash board reference is kept separately as board-color-bomb.",
+    "recreationAsset": "candy-color-bomb.png"
   },
   {
     "name": "board-color-bomb",
@@ -364,6 +381,7 @@
     "source": "assets/graphics_mode_all.swf",
     "bitmap": 93,
     "source_sha256": "b178111139e707ce7d7a8993776e95523e373c2b0ff38837d13879e09feafae8",
-    "note": "Standalone Flash board Color Bomb reference (GA_rainbow rainbow swirl). The modern production board Color Bomb is the chocolate-and-sugar-pearl sphere in candy-color-bomb.png, so the palette/appearance difference is intentional."
+    "note": "Standalone Flash board Color Bomb reference (GA_rainbow rainbow swirl). The modern production board Color Bomb is the chocolate-and-sugar-pearl sphere in candy-color-bomb.png, so the palette/appearance difference is intentional.",
+    "recreationAsset": "candy-color-bomb.png"
   }
 ]
