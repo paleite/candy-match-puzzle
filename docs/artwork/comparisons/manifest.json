@@ -1,0 +1,322 @@
+[
+  {
+    "name": "red-normal",
+    "original": "originals/red-normal.png",
+    "recreation": "recreations/red-normal.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 50,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "orange-normal",
+    "original": "originals/orange-normal.png",
+    "recreation": "recreations/orange-normal.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 42,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "yellow-normal",
+    "original": "originals/yellow-normal.png",
+    "recreation": "recreations/yellow-normal.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 53,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "green-normal",
+    "original": "originals/green-normal.png",
+    "recreation": "recreations/green-normal.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 60,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "blue-normal",
+    "original": "originals/blue-normal.png",
+    "recreation": "recreations/blue-normal.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 56,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "purple-normal",
+    "original": "originals/purple-normal.png",
+    "recreation": "recreations/purple-normal.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 61,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "red-horizontal",
+    "original": "originals/red-horizontal.png",
+    "recreation": "recreations/red-horizontal.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 170,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "orange-horizontal",
+    "original": "originals/orange-horizontal.png",
+    "recreation": "recreations/orange-horizontal.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 121,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "yellow-horizontal",
+    "original": "originals/yellow-horizontal.png",
+    "recreation": "recreations/yellow-horizontal.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 177,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "green-horizontal",
+    "original": "originals/green-horizontal.png",
+    "recreation": "recreations/green-horizontal.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 360,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "blue-horizontal",
+    "original": "originals/blue-horizontal.png",
+    "recreation": "recreations/blue-horizontal.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 163,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "purple-horizontal",
+    "original": "originals/purple-horizontal.png",
+    "recreation": "recreations/purple-horizontal.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 193,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "red-vertical",
+    "original": "originals/red-vertical.png",
+    "recreation": "recreations/red-vertical.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 98,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "orange-vertical",
+    "original": "originals/orange-vertical.png",
+    "recreation": "recreations/orange-vertical.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 197,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "yellow-vertical",
+    "original": "originals/yellow-vertical.png",
+    "recreation": "recreations/yellow-vertical.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 356,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "green-vertical",
+    "original": "originals/green-vertical.png",
+    "recreation": "recreations/green-vertical.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 320,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "blue-vertical",
+    "original": "originals/blue-vertical.png",
+    "recreation": "recreations/blue-vertical.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 316,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "purple-vertical",
+    "original": "originals/purple-vertical.png",
+    "recreation": "recreations/purple-vertical.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 85,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "red-wrapped",
+    "original": "originals/red-wrapped.png",
+    "recreation": "recreations/red-wrapped.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 59,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "orange-wrapped",
+    "original": "originals/orange-wrapped.png",
+    "recreation": "recreations/orange-wrapped.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 37,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "yellow-wrapped",
+    "original": "originals/yellow-wrapped.png",
+    "recreation": "recreations/yellow-wrapped.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 46,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "green-wrapped",
+    "original": "originals/green-wrapped.png",
+    "recreation": "recreations/green-wrapped.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 41,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "blue-wrapped",
+    "original": "originals/blue-wrapped.png",
+    "recreation": "recreations/blue-wrapped.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 54,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "purple-wrapped",
+    "original": "originals/purple-wrapped.png",
+    "recreation": "recreations/purple-wrapped.png",
+    "source": "CandyCrushGame.swf",
+    "bitmap": 47,
+    "source_sha256": "40fc784f46d567d0f39cab6a2f21773230dadee10db643804c6ee3d5a8e18dc5"
+  },
+  {
+    "name": "red-fish",
+    "original": "originals/red-fish.png",
+    "recreation": "recreations/red-fish.png",
+    "source": "assets/graphics_mode_all.swf",
+    "bitmap": 115,
+    "source_sha256": "b178111139e707ce7d7a8993776e95523e373c2b0ff38837d13879e09feafae8"
+  },
+  {
+    "name": "orange-fish",
+    "original": "originals/orange-fish.png",
+    "recreation": "recreations/orange-fish.png",
+    "source": "assets/graphics_mode_all.swf",
+    "bitmap": 127,
+    "source_sha256": "b178111139e707ce7d7a8993776e95523e373c2b0ff38837d13879e09feafae8"
+  },
+  {
+    "name": "yellow-fish",
+    "original": "originals/yellow-fish.png",
+    "recreation": "recreations/yellow-fish.png",
+    "source": "assets/graphics_mode_all.swf",
+    "bitmap": 109,
+    "source_sha256": "b178111139e707ce7d7a8993776e95523e373c2b0ff38837d13879e09feafae8"
+  },
+  {
+    "name": "green-fish",
+    "original": "originals/green-fish.png",
+    "recreation": "recreations/green-fish.png",
+    "source": "assets/graphics_mode_all.swf",
+    "bitmap": 133,
+    "source_sha256": "b178111139e707ce7d7a8993776e95523e373c2b0ff38837d13879e09feafae8"
+  },
+  {
+    "name": "blue-fish",
+    "original": "originals/blue-fish.png",
+    "recreation": "recreations/blue-fish.png",
+    "source": "assets/graphics_mode_all.swf",
+    "bitmap": 141,
+    "source_sha256": "b178111139e707ce7d7a8993776e95523e373c2b0ff38837d13879e09feafae8"
+  },
+  {
+    "name": "purple-fish",
+    "original": "originals/purple-fish.png",
+    "recreation": "recreations/purple-fish.png",
+    "source": "assets/graphics_mode_all.swf",
+    "bitmap": 121,
+    "source_sha256": "b178111139e707ce7d7a8993776e95523e373c2b0ff38837d13879e09feafae8"
+  },
+  {
+    "name": "booster-hammer",
+    "original": "originals/booster-hammer.png",
+    "recreation": "recreations/booster-hammer.png",
+    "source": "assets/CharmShopAssets.swf",
+    "bitmap": 155,
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+  },
+  {
+    "name": "booster-free-switch",
+    "original": "originals/booster-free-switch.png",
+    "recreation": "recreations/booster-free-switch.png",
+    "source": "assets/CharmShopAssets.swf",
+    "bitmap": 151,
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+  },
+  {
+    "name": "booster-color-bomb",
+    "original": "originals/booster-color-bomb.png",
+    "recreation": "recreations/booster-color-bomb.png",
+    "source": "assets/CharmShopAssets.swf",
+    "bitmap": 143,
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+  },
+  {
+    "name": "booster-striped-wrapped",
+    "original": "originals/booster-striped-wrapped.png",
+    "recreation": "recreations/booster-striped-wrapped.png",
+    "source": "assets/CharmShopAssets.swf",
+    "bitmap": 139,
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+  },
+  {
+    "name": "booster-swedish-fish",
+    "original": "originals/booster-swedish-fish.png",
+    "recreation": "recreations/booster-swedish-fish.png",
+    "source": "assets/CharmShopAssets.swf",
+    "bitmap": 141,
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+  },
+  {
+    "name": "booster-extra-moves",
+    "original": "originals/booster-extra-moves.png",
+    "recreation": "recreations/booster-extra-moves.png",
+    "source": "assets/CharmShopAssets.swf",
+    "bitmap": 149,
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+  },
+  {
+    "name": "booster-coconut-wheel",
+    "original": "originals/booster-coconut-wheel.png",
+    "recreation": null,
+    "source": "assets/CharmShopAssets.swf",
+    "bitmap": 145,
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+  },
+  {
+    "name": "booster-lucky-candy",
+    "original": "originals/booster-lucky-candy.png",
+    "recreation": null,
+    "source": "assets/CharmShopAssets.swf",
+    "bitmap": 147,
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+  },
+  {
+    "name": "booster-extra-time",
+    "original": "originals/booster-extra-time.png",
+    "recreation": null,
+    "source": "assets/CharmShopAssets.swf",
+    "bitmap": 153,
+    "source_sha256": "9fc41dc9268c3f2edf60998d65dc91c0f813397bceaddf1202c62051a37a4237"
+  },
+  {
+    "name": "booster-stripe-brush",
+    "original": "originals/booster-stripe-brush.png",
+    "recreation": "recreations/booster-stripe-brush.png",
+    "source": "assets/striped_brush.swf",
+    "bitmap": 1,
+    "source_sha256": "47fc115e2abfb941f0943f91e3d9f26025ec40d0fe22d4621b265d6db8d84d45"
+  }
+]
