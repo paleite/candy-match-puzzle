@@ -183,6 +183,7 @@ class PlanBuilder {
   readonly bombSchedules = new Map<string, BombSchedule>()
   readonly comboLines = new Map<string, Readonly<{ opId: string; offset: number }>>()
   readonly lastDamageByCell = new Map<number, Readonly<{ op: PlanOperation; delay: number; tick: number }>>()
+  readonly lastLayerByCell = new Map<number, PlanOperation>()
   readonly cueKeys = new Set<string>()
   readonly hammerDamageEvents = new Set<string>()
   activeHammer: Readonly<{ anchor: number; activateOp: PlanOperation; impactOp: PlanOperation | null }> | null = null
@@ -550,8 +551,11 @@ class PlanBuilder {
     const deps: DepCandidate[] = [...this.baseDeps]
     const source = this.lastDamageByCell.get(event.index)
     if (source && source.tick === event.tick) deps.push({ op: source.op, milestone: 'start', offset: source.delay })
+    const previous = this.lastLayerByCell.get(event.index)
+    if (previous) deps.push({ op: previous, milestone: 'end', offset: 0 })
     const op = this.operation(event, { kind: 'layer', event, cell: event.index }, deps, this.baseTime, 0)
     this.emit(op)
+    this.lastLayerByCell.set(event.index, op)
   }
 
   hud(event: HudEvent): void {
