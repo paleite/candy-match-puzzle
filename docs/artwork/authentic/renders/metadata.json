@@ -158,6 +158,15 @@
     0.77
   ],
   "stripeWidth": 0.064,
+  "stripeBorders": {
+    "red": "#7E0005",
+    "orange": "#A65300",
+    "yellow": "#B08A00",
+    "green": "#0F6900",
+    "blue": "#004A96",
+    "purple": "#70008F"
+  },
+  "stripeBorderWidth": 0.016,
   "materials": {
     "red": {
       "roughness": 0.11,
@@ -1956,7 +1965,9 @@
       "targetCoverage": 0.31,
       "material": "red striped",
       "stripeMapping": "planar",
-      "stripeWhite": "#FAC7C4"
+      "stripeWhite": "#FAC7C4",
+      "stripeBorder": "#7E0005",
+      "stripeBorderWidth": 0.016
     },
     {
       "name": "candy-red-vertical",
@@ -1968,7 +1979,9 @@
       "targetCoverage": 0.31,
       "material": "red striped",
       "stripeMapping": "planar",
-      "stripeWhite": "#FAC7C4"
+      "stripeWhite": "#FAC7C4",
+      "stripeBorder": "#7E0005",
+      "stripeBorderWidth": 0.016
     },
     {
       "name": "candy-orange-horizontal",
@@ -1980,7 +1993,9 @@
       "targetCoverage": 0.26,
       "material": "orange striped",
       "stripeMapping": "attribute",
-      "stripeWhite": "#FFECC8"
+      "stripeWhite": "#FFECC8",
+      "stripeBorder": "#A65300",
+      "stripeBorderWidth": 0.016
     },
     {
       "name": "candy-orange-vertical",
@@ -1992,7 +2007,9 @@
       "targetCoverage": 0.26,
       "material": "orange striped",
       "stripeMapping": "attribute",
-      "stripeWhite": "#FFECC8"
+      "stripeWhite": "#FFECC8",
+      "stripeBorder": "#A65300",
+      "stripeBorderWidth": 0.016
     },
     {
       "name": "candy-yellow-horizontal",
@@ -2004,7 +2021,9 @@
       "targetCoverage": 0.4,
       "material": "yellow striped",
       "stripeMapping": "attribute",
-      "stripeWhite": "#FEF6B7"
+      "stripeWhite": "#FEF6B7",
+      "stripeBorder": "#B08A00",
+      "stripeBorderWidth": 0.016
     },
     {
       "name": "candy-yellow-vertical",
@@ -2016,7 +2035,9 @@
       "targetCoverage": 0.4,
       "material": "yellow striped",
       "stripeMapping": "attribute",
-      "stripeWhite": "#FEF6B7"
+      "stripeWhite": "#FEF6B7",
+      "stripeBorder": "#B08A00",
+      "stripeBorderWidth": 0.016
     },
     {
       "name": "candy-green-horizontal",
@@ -2028,7 +2049,9 @@
       "targetCoverage": 0.6,
       "material": "green striped",
       "stripeMapping": "attribute",
-      "stripeWhite": "#C5FC9E"
+      "stripeWhite": "#C5FC9E",
+      "stripeBorder": "#0F6900",
+      "stripeBorderWidth": 0.016
     },
     {
       "name": "candy-green-vertical",
@@ -2040,7 +2063,9 @@
       "targetCoverage": 0.6,
       "material": "green striped",
       "stripeMapping": "attribute",
-      "stripeWhite": "#C5FC9E"
+      "stripeWhite": "#C5FC9E",
+      "stripeBorder": "#0F6900",
+      "stripeBorderWidth": 0.016
     },
     {
       "name": "candy-blue-horizontal",
@@ -2052,7 +2077,9 @@
       "targetCoverage": 0.52,
       "material": "blue striped",
       "stripeMapping": "planar",
-      "stripeWhite": "#C3E7FB"
+      "stripeWhite": "#C3E7FB",
+      "stripeBorder": "#004A96",
+      "stripeBorderWidth": 0.016
     },
     {
       "name": "candy-blue-vertical",
@@ -2064,7 +2091,9 @@
       "targetCoverage": 0.52,
       "material": "blue striped",
       "stripeMapping": "planar",
-      "stripeWhite": "#C3E7FB"
+      "stripeWhite": "#C3E7FB",
+      "stripeBorder": "#004A96",
+      "stripeBorderWidth": 0.016
     },
     {
       "name": "candy-purple-horizontal",
@@ -2076,7 +2105,9 @@
       "targetCoverage": 0.47,
       "material": "purple striped",
       "stripeMapping": "attribute",
-      "stripeWhite": "#FFF6FE"
+      "stripeWhite": "#FFF6FE",
+      "stripeBorder": "#70008F",
+      "stripeBorderWidth": 0.016
     },
     {
       "name": "candy-purple-vertical",
@@ -2088,7 +2119,9 @@
       "targetCoverage": 0.47,
       "material": "purple striped",
       "stripeMapping": "attribute",
-      "stripeWhite": "#FFF6FE"
+      "stripeWhite": "#FFF6FE",
+      "stripeBorder": "#70008F",
+      "stripeBorderWidth": 0.016
     },
     {
       "name": "candy-red-wrapped",

@@ -112,7 +112,9 @@ def render_masters(scene, out: Path, shots, args):
                               resolution=1024, samples=args.special_samples,
                               targetCoverage=TARGET_COVERAGE[color],
                               material=color + ' striped', stripeMapping=master_stripe_mapping(color),
-                              stripeWhite=A.STRIPE_LIGHTS[color]))
+                              stripeWhite=A.STRIPE_LIGHTS[color],
+                              stripeBorder=A.STRIPE_BORDERS[color],
+                              stripeBorderWidth=A.STRIPE_BORDER_WIDTH))
     # 6 wrapped
     for color in FAMILIES:
         A.clear_scene(scene)
@@ -432,6 +434,8 @@ def main():
         'stripeLights': A.STRIPE_LIGHTS,
         'stripeCenters': list(A.STRIPE_CENTERS),
         'stripeWidth': A.STRIPE_WIDTH,
+        'stripeBorders': A.STRIPE_BORDERS,
+        'stripeBorderWidth': A.STRIPE_BORDER_WIDTH,
         'materials': A.MATERIALS,
         'geometryParams': A.REGULAR_PARAMS,
         'targetCoverage': {

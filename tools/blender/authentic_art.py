@@ -63,6 +63,19 @@ STRIPE_LIGHTS = {
 }
 STRIPE_CENTERS = (0.23, 0.50, 0.77)
 STRIPE_WIDTH = 0.064
+# Narrow darker rim immediately outside each light stripe. The reference
+# striped layers carry a soft dark edge along the stripe boundaries; it matters
+# most on bright yellow, green and orange bodies where the light band otherwise
+# washes into the albedo.
+STRIPE_BORDERS = {
+    'red': '#7E0005',
+    'orange': '#A65300',
+    'yellow': '#B08A00',
+    'green': '#0F6900',
+    'blue': '#004A96',
+    'purple': '#70008F',
+}
+STRIPE_BORDER_WIDTH = 0.016
 CREAM = '#FFF4D9'
 GOLD = '#E6B43C'
 
@@ -633,7 +646,9 @@ def make_confection_material(
         # the band positions/widths are explicit and reproducible.
         centers = STRIPE_CENTERS
         width = STRIPE_WIDTH
+        border_width = STRIPE_BORDER_WIDTH
         mask = None
+        border_mask = None
         for c in centers:
             sub = nodes.new('ShaderNodeMath')
             sub.operation = 'SUBTRACT'
@@ -654,10 +669,35 @@ def make_confection_material(
                 links.new(mask.outputs[0], mx.inputs[0])
                 links.new(lt.outputs[0], mx.inputs[1])
                 mask = mx
+            lt_outer = nodes.new('ShaderNodeMath')
+            lt_outer.operation = 'LESS_THAN'
+            lt_outer.inputs[1].default_value = width + border_width
+            links.new(ab.outputs[0], lt_outer.inputs[0])
+            gt_inner = nodes.new('ShaderNodeMath')
+            gt_inner.operation = 'GREATER_THAN'
+            gt_inner.inputs[1].default_value = width
+            links.new(ab.outputs[0], gt_inner.inputs[0])
+            edge = nodes.new('ShaderNodeMath')
+            edge.operation = 'MULTIPLY'
+            links.new(lt_outer.outputs[0], edge.inputs[0])
+            links.new(gt_inner.outputs[0], edge.inputs[1])
+            if border_mask is None:
+                border_mask = edge
+            else:
+                mx = nodes.new('ShaderNodeMath')
+                mx.operation = 'MAXIMUM'
+                links.new(border_mask.outputs[0], mx.inputs[0])
+                links.new(edge.outputs[0], mx.inputs[1])
+                border_mask = mx
+        border_mix = nodes.new('ShaderNodeMixRGB')
+        border_mix.blend_type = 'MIX'
+        links.new(border_mask.outputs[0], border_mix.inputs['Fac'])
+        border_mix.inputs['Color1'].default_value = artlib.hex_rgba(color_hex)
+        border_mix.inputs['Color2'].default_value = artlib.hex_rgba(STRIPE_BORDERS.get(kind, '#000000'))
         mix = nodes.new('ShaderNodeMixRGB')
         mix.blend_type = 'MIX'
         links.new(mask.outputs[0], mix.inputs['Fac'])
-        mix.inputs['Color1'].default_value = artlib.hex_rgba(color_hex)
+        links.new(border_mix.outputs['Color'], mix.inputs['Color1'])
         mix.inputs['Color2'].default_value = artlib.hex_rgba(stripe_white)
         links.new(mix.outputs['Color'], bsdf.inputs['Base Color'])
     return mat

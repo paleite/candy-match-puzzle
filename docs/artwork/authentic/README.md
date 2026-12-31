@@ -193,8 +193,16 @@ too clean. The five mechanism-isolation experiment inputs are unchanged.
   `#FFF6FE` purple). Surface normals, roughness, coat, IOR and height are
   shared; there is no emission, displacement, raised stripe geometry or
   post-render overlay.
-- **Band layout:** three bands at 0.23 / 0.50 / 0.77 with half-width 0.064.
-- **Why:** the legacy Generated Z/X mapping produced planar straight bands on
+ - **Band layout:** three bands at 0.23 / 0.50 / 0.77 with half-width 0.064.
+ - **Contrast border:** each light band is ringed by a narrow darker family
+   color (`0.016` stripe-coordinate half-width outside the 0.064 band):
+   `#7E0005` red, `#A65300` orange, `#B08A00` yellow, `#0F6900` green,
+   `#004A96` blue and `#70008F` purple. The reference striped layers show the
+   same darker edging where the light band meets the body; it is most
+   important on bright yellow, green and orange surfaces, where the light band
+   otherwise washes into the albedo. The border shares the same normals and
+   coating as the rest of the candy.
+ - **Why:** the legacy Generated Z/X mapping produced planar straight bands on
   curved forms and used warm cream `#FFF4D9`. Geometry-aware attributes curve
   bands with the surface. Correcting the reference archive to composite the
   colored and complementary light layers at their shared origin showed that the
@@ -349,6 +357,7 @@ from reference RGB pixels.
 | Khronos PBR Neutral | Experimentally verified improvement | 3-way transform sheet |
 | Geometry-aware vertex stripe coordinates | Directly observed reference characteristic (curved, conforming stripes) + experiment | Stripe construction sheet; red/blue/purple comparisons |
 | Neutral `#F5F6FA` white stripes | Directly observed reference (brighter, less cream) + experiment | Stripe sheet + `neutralWhiteBlueRedRatio` metric |
+| Dark stripe-edge border | Directly observed reference + contrast fix | Reference yellow/green/orange stripe boundaries; per-family dark border in stripe shader |
 | Blue anisotropy + strip light | Inferred mechanism; experimentally verified | Blue directional 5-way ablation; vertex tangent follows molded axis |
 | Isolated lighting contributions | Controlled incremental ablation | Lighting sheet: environment → key → fill → strip → rim |
 | Reject stripe inclination | Controlled ablation | Stripe sheet: 0.06 inclination vs selected geometry-aware neutral |
@@ -376,6 +385,7 @@ atlas. The previous production sources remain recoverable from git history.
 - [x] Materials differentiated and all dielectric
 - [x] White stripes brighter and closer to neutral
 - [x] Stripes conform to geometry and preserve continuous shading/reflections
+- [x] Light stripes carry a darker contrast border, strongest on bright yellow/green surfaces
 - [x] Wrapped candy uses conformal film, gathered/crimped ends, no fasteners
 - [x] Fish uses molded gummy body and integrated fins
 - [x] Fish displays molded scale rows and radial tail fin rays

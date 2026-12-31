@@ -43,122 +43,122 @@
     },
     {
       "name": "red-horizontal",
-      "visualDelta": 13.11,
+      "visualDelta": 13.57,
       "silhouetteMismatch": 11.89,
       "stripe": {
         "axis": "horizontal",
-        "interiorVisualDelta": 25.8,
-        "profileCorrelation": 0.243
+        "interiorVisualDelta": 27.04,
+        "profileCorrelation": 0.209
       }
     },
     {
       "name": "orange-horizontal",
-      "visualDelta": 12.79,
+      "visualDelta": 13.48,
       "silhouetteMismatch": 1.96,
       "stripe": {
         "axis": "horizontal",
-        "interiorVisualDelta": 25.85,
-        "profileCorrelation": 0.154
+        "interiorVisualDelta": 27.43,
+        "profileCorrelation": 0.123
       }
     },
     {
       "name": "yellow-horizontal",
-      "visualDelta": 11.84,
+      "visualDelta": 12.47,
       "silhouetteMismatch": 4.21,
       "stripe": {
         "axis": "horizontal",
-        "interiorVisualDelta": 20.92,
-        "profileCorrelation": 0.37
+        "interiorVisualDelta": 22.34,
+        "profileCorrelation": 0.302
       }
     },
     {
       "name": "green-horizontal",
-      "visualDelta": 20.23,
+      "visualDelta": 20.97,
       "silhouetteMismatch": 3.72,
       "stripe": {
         "axis": "horizontal",
-        "interiorVisualDelta": 30.14,
-        "profileCorrelation": 0.246
+        "interiorVisualDelta": 31.33,
+        "profileCorrelation": 0.212
       }
     },
     {
       "name": "blue-horizontal",
-      "visualDelta": 16.05,
+      "visualDelta": 16.58,
       "silhouetteMismatch": 2.92,
       "stripe": {
         "axis": "horizontal",
-        "interiorVisualDelta": 27.63,
-        "profileCorrelation": 0.249
+        "interiorVisualDelta": 28.71,
+        "profileCorrelation": 0.242
       }
     },
     {
       "name": "purple-horizontal",
-      "visualDelta": 13.06,
+      "visualDelta": 14.09,
       "silhouetteMismatch": 3.11,
       "stripe": {
         "axis": "horizontal",
-        "interiorVisualDelta": 20.2,
-        "profileCorrelation": 0.216
+        "interiorVisualDelta": 22.18,
+        "profileCorrelation": 0.213
       }
     },
     {
       "name": "red-vertical",
-      "visualDelta": 14.7,
+      "visualDelta": 15.18,
       "silhouetteMismatch": 11.92,
       "stripe": {
         "axis": "vertical",
-        "interiorVisualDelta": 30.08,
-        "profileCorrelation": -0.066
+        "interiorVisualDelta": 31.4,
+        "profileCorrelation": -0.087
       }
     },
     {
       "name": "orange-vertical",
-      "visualDelta": 11.5,
+      "visualDelta": 12.05,
       "silhouetteMismatch": 1.98,
       "stripe": {
         "axis": "vertical",
-        "interiorVisualDelta": 22.8,
-        "profileCorrelation": 0.055
+        "interiorVisualDelta": 24.0,
+        "profileCorrelation": 0.041
       }
     },
     {
       "name": "yellow-vertical",
-      "visualDelta": 13.57,
+      "visualDelta": 13.88,
       "silhouetteMismatch": 4.2,
       "stripe": {
         "axis": "vertical",
-        "interiorVisualDelta": 24.59,
-        "profileCorrelation": -0.448
+        "interiorVisualDelta": 25.34,
+        "profileCorrelation": -0.36
       }
     },
     {
       "name": "green-vertical",
-      "visualDelta": 22.75,
+      "visualDelta": 23.23,
       "silhouetteMismatch": 3.71,
       "stripe": {
         "axis": "vertical",
-        "interiorVisualDelta": 35.09,
-        "profileCorrelation": -0.313
+        "interiorVisualDelta": 36.04,
+        "profileCorrelation": -0.279
       }
     },
     {
       "name": "blue-vertical",
-      "visualDelta": 14.08,
+      "visualDelta": 14.75,
       "silhouetteMismatch": 2.97,
       "stripe": {
         "axis": "vertical",
-        "interiorVisualDelta": 23.58,
-        "profileCorrelation": 0.18
+        "interiorVisualDelta": 25.02,
+        "profileCorrelation": 0.13
       }
     },
     {
       "name": "purple-vertical",
-      "visualDelta": 10.36,
+      "visualDelta": 11.27,
       "silhouetteMismatch": 3.11,
       "stripe": {
         "axis": "vertical",
-        "interiorVisualDelta": 15.05,
-        "profileCorrelation": 0.589
+        "interiorVisualDelta": 16.75,
+        "profileCorrelation": 0.59
       }
     },
     {
