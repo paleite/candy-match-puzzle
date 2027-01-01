@@ -143,3 +143,13 @@ Run `pnpm solve --level 19 --evaluation --runs 100` to compare beam search and t
 The solver tries both directions of each legal swap and resolves cascades through the game engine. At each depth it merges equivalent positions, including both random streams, then keeps the branches with the least objective shortfall. More specials and higher score break ties. Every returned path is replayed from its seed. Pairs in the path are zero-based board indices in row-major order. On a win, `movesLeft` is the unused move allowance for that solution.
 
 The solver can see future refills. A win establishes a feasible path for the seed. Pruning can discard shorter paths or all winning paths. Both `budget` and `no-path` are inconclusive and return the best partial path found. This diagnostic runs separately from the visible-state campaign baseline.
+
+## Monte Carlo rollout assessment
+
+Run `pnpm assess:rollout --level 19 --runs 3` for a paired evaluation against greedy. Use `--level all` for the campaign or `--calibration` for the tuning split. Redirect stdout to save JSON. The default is one evaluation attempt on level 19. Runs range from 1 to 100. Start small because each decision simulates many turns.
+
+For each legal directed swap, the agent simulates four alternative futures using the same sample seeds for every candidate at that move number. Each simulation includes the candidate and one greedy follow-up. Adjust `--samples` (1–128) and `--depth` (1–10, including the candidate). Both random streams are replaced before planning. Only the chosen move uses the actual streams, then the agent replans. The final path is replayed from the opening seed.
+
+Each sample scores the fraction of current objective shortfall cleared. Wins receive one plus the fraction of the current move allowance left. Engine failures in hypothetical branches score −1. The highest total wins ties by enumeration order. This heuristic can miss longer setups. It measures the benefit of planning under uncertainty and has no calibrated human difficulty thresholds.
+
+Compare rollout-only and greedy-only wins on identical seeds. Moves remaining are averaged over wins for each policy. Zero observed wins produce null attempts per win and null mean winning allowance. This diagnostic leaves the greedy acceptance baseline unchanged.

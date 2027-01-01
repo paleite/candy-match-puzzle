@@ -9,7 +9,7 @@ type Branch = { game: Game; path: Swap[]; shortfall: number; specials: number }
 
 const settled: ReadonlySet<number> = new Set()
 
-function* swaps(game: Game): Generator<Swap> {
+export function* swaps(game: Game): Generator<Swap> {
   for (const [index, candy] of game.board.entries()) {
     if (!candy) continue
     for (const neighbor of [index + 1, index + size]) {
