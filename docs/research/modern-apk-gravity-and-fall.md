@@ -147,6 +147,38 @@ The state-4/5 path is the only observed pipeline that detaches an item through `
 | Falling created specials / reveal timing (S06) | Falling created specials use `reveal: 0` and can move during transport; stationary creations reveal after 0.32 s (special) / 0.42 s (bomb) plus pop; activation waits for creation end and movement; explicitly calibrated, not exact parity | Item state machine has separate state-1/4 controller motion, state-2/3 fall physics, state-4 timer and state-7/8 offset decay; falling creation/reveal mapping to these states was not traced | **Unresolved:** project timing remains calibrated; this analysis did not recover modern creation/reveal timing, so no S06 parity claim. |
 | Concurrent/stasis settings | Synchronous turn resolution; no equivalent of board-unstable concurrent ticks; `moving ∪ settling` eligibility; campaigns explicit topology | `ConcurrentMatchingSettings` (`EnableConcurrentMatching` +0x1d0, `UseStasisByGrid` +0x1d1, `AlwaysTickBoard` +0x1d2, `AlwaysClassifyMovesUnstable` +0x1d3, `InstantMatchTickThreshold` +0x1d4) affects item config, fall scan (one-cell step), state-2 stability loop and spawner/model gates; defaults not present in bundle | **Discrepancy / unimplemented project equivalent:** modern has configuration-dependent concurrent/stasis behavior; runtime defaults and full semantics unresolved. |
 
+## When a landed match can fire
+
+For the base CBoardItem, the concurrent matcher checks **consecutive item updates ending in idle state 0**. The update that finishes a fall can count immediately. This qualifies the [swap precedence analysis](modern-apk-special-special-precedence.md). The gate applies to ordinary match records when threshold filtering is enabled. It does not delay a record containing either swap coordinate.
+
+### Independent ARM64 trace
+
+I rechecked the ELF hash above and followed both the writer and reader. The constructor at `0x3148f78–90` installs the address point `0x4dc5498`. The paired zero store at `0x3148fcc` covers the counter at item offset `0x140`. Resolve these slots using the ELF relative relocations.
+
+| Slot | Target | Observation |
+| --- | --- | --- |
+| +0x100 | 0x314b3cc | Tests state at +0x68 for equality to zero |
+| +0xb0 | 0x314b318 | Masks out bit zero and compares with 2, accepting states 2 and 3 |
+| +0x2a0 | 0x314a8f8 | Changes state and clears elapsed time at +0x60 on transition. This setter does not clear +0x140 |
+| +0x58 | 0x314a478 | Updates state, then increments +0x140 for state zero or clears it otherwise at 0x314a5b8–5e8 |
+| +0x108 | 0x314b3dc | Reads the 32-bit count at +0x140 |
+
+At `0x314a50c–540`, state 1 needs both offsets zero. At `0x314a580–5b8`, states 2/3 need only vertical offset zero. Both paths can enter state zero before counting. A state change between updates need not reset the count immediately. A fall that starts and finishes between samples could therefore retain prior credit. Whether this happens in play needs a runtime trace.
+
+At `0x31dfbe8–c88` the matcher searches the entire record for either swap coordinate. Otherwise `0x31dfc90–cd8` rejects missing cells or items and uses signed greater-than-or-equal for each count against the threshold. One failure skips the record for this pass. This is a per-record minimum, so a newly landed candy can hold back its own line while another line qualifies.
+
+For example, assume counts of 8, 6 and 0 before the last candy lands. After the landing update they become 9, 7 and 1. Threshold 1 passes immediately if evaluated then. Threshold 2 requires one more idle update for that candy. A swap coordinate anywhere in the record bypasses this check even if a different member has count zero. These are conditional predictions, not measured delays or evidence of the active threshold.
+
+In `src/domain/resolution.ts`, arrivals move from moving to settling and the transport pass clears settling. That exclusion tracks phase membership. It cannot represent different positive idle ages. To distinguish the models in a future capture, compare two independent lines with staggered landings and repeat with a swap endpoint in the younger line. Track landing, first match recognition and visible collapse separately. A uniform presentation delay cannot explain selective eligibility. Keep current mechanics until the active settings and behavior are verified.
+
+To reproduce with LLVM, set `f` to the ELF path above and check the relocation targets before inspecting the instruction ranges.
+
+```sh
+llvm-readelf -r "$f" | grep -E '4dc(54f0|5548|5598|55a0|5738) '
+llvm-objdump -d --start-address=0x314a478 --stop-address=0x314a604 "$f"
+llvm-objdump -d --start-address=0x31dfbe8 --stop-address=0x31dfcdc "$f"
+```
+
 ## Related documentation observations
 
 - The repository uses no literal "paving" term; G01 is the relevant transport/gravity contract.
@@ -155,7 +187,7 @@ The state-4/5 path is the only observed pipeline that detaches an item through `
 ## Limits
 
 - Static ELF analysis only; no APK execution, frame capture, or profile/server configuration retrieval. Runtime fall durations, setting defaults, and animation speeds were not measured.
-- Exact mapping of King blocker types, overlays, frosting/chocolate and board-model record flags to project layers is incomplete; the exact meaning of `UseStasisByGrid`, `InstantMatchTickThreshold`, item state 8/10, the `sub_3145000` `a3` input, and item `vtable+0x108` remains unresolved.
+- Exact mapping of King blocker types, overlays, frosting/chocolate and board-model record flags to project layers is incomplete; the runtime stasis and match threshold values, item states 8/10 and the meaning of the `sub_3145000` input `a3` remain unresolved.
 - The state-4 entry caller and its animation/visual mapping were not fully traced; the state-4/5 removal interpretation is based on the observed timer, state-5 consumption and lifetime-callback detach path.
 - Color generation/refill distribution and special-creation/reveal timings were not established.
 - Modern APK findings are version-specific (`1.339.0.2 / 13390020`) and must remain distinct from the Flash 2014 reference and from project calibrations. No behavior was changed based on this evidence; rule ledger G01 remains a project decision/provisional contract with modern static corroboration and named discrepancies.
