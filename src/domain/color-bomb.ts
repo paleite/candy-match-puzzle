@@ -34,8 +34,18 @@ export function planColorBombActivation(game: Game, anchor: number, targetColor:
   }
 }
 
-/** Resolve the activation snapshot against the board after match resolution. */
-export function survivingColorBombTargets(game: Game, plan: ColorBombActivationPlan): Readonly<{ bombCell: number | undefined; targets: readonly BombTarget[] }> {
+/**
+ * Resolve the activation snapshot against the board after match resolution.
+ * Native match-created specials reuse the anchor occupant identity, so this
+ * pass explicitly excludes IDs reconfigured by a match creation in the same
+ * command; this preserves the Flash snapshot-exclusion precedence contract
+ * without allocating a new identity.
+ */
+export function survivingColorBombTargets(
+  game: Game,
+  plan: ColorBombActivationPlan,
+  excludedTargetIds: ReadonlySet<number> = new Set(),
+): Readonly<{ bombCell: number | undefined; targets: readonly BombTarget[] }> {
   const positions = new Map<number, number>()
   for (const [index, occupant] of game.board.entries()) {
     if (occupant) positions.set(occupant.id, index)
@@ -43,6 +53,7 @@ export function survivingColorBombTargets(game: Game, plan: ColorBombActivationP
   const bombCell = positions.get(plan.occupantId)
   const targets: BombTarget[] = []
   for (const occupantId of plan.targetIds) {
+    if (excludedTargetIds.has(occupantId)) continue
     const cell = positions.get(occupantId)
     if (cell === undefined || !game.level.topology.playable[cell]) continue
     const occupant = game.board[cell]
@@ -53,8 +64,13 @@ export function survivingColorBombTargets(game: Game, plan: ColorBombActivationP
 }
 
 /** Execute the deferred Color Bomb activation after match resolution. */
-export function resolveColorBombActivation(state: Resolution, plan: ColorBombActivationPlan, matchRequest?: MatchRequest): Resolution {
-  const snapshot = survivingColorBombTargets(state.game, plan)
+export function resolveColorBombActivation(
+  state: Resolution,
+  plan: ColorBombActivationPlan,
+  matchRequest?: MatchRequest,
+  excludedTargetIds?: ReadonlySet<number>,
+): Resolution {
+  const snapshot = survivingColorBombTargets(state.game, plan, excludedTargetIds)
   const anchor = snapshot.bombCell ?? plan.anchor
   const game = awardScore(state.game, scorePoints.specialActivation.bomb)
   const targetCells = snapshot.targets.map(target => target.cell)

@@ -154,15 +154,22 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   if (colorBombPlan) {
     // Flash resolves a match formed by the swap before the Color Bomb's
     // deferred target-color plan removes surviving snapshot targets.
+    const presentationBefore = state.presentation.events.length
     const matched = resolveMatches(
       state,
       { causes: state.activeCauses, swapCells: [first, second] },
       new Set([colorBombPlan.occupantId]),
     )
+    const matchCreatedIds = new Set(
+      matched.presentation.events
+        .slice(presentationBefore)
+        .flatMap(event => event.kind === 'creation' ? [event.occupantId] : []),
+    )
     return synchronizeLifecycle(resolveColorBombActivation(
       matched,
       colorBombPlan,
       state.matchEligibility.mode === 'baseline' ? undefined : { swapCells: [first, second] },
+      matchCreatedIds,
     ))
   }
   if (!effects.length) {

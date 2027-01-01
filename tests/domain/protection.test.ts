@@ -80,7 +80,7 @@ describe('[reference-conformance] destruction/creation ordering and wrapped life
     expect(result.presentation.events.some(event => event.kind === 'special' && event.special === 'vertical' && event.anchor === fixture.index(1, 3))).toBe(true)
   })
 
-  it('replaces the original anchor occupant identity when creating a special', () => {
+  it('retains the original anchor occupant identity when creating a special', () => {
     const fixture = createFixture({
       layout: boardLayout({ '3,1': 'B', '3,2': 'B', '3,3': 'B', '3,4': 'B', '3,5': 'G' }),
     })
@@ -89,7 +89,7 @@ describe('[reference-conformance] destruction/creation ordering and wrapped life
     const creation = result.presentation.events.find(event => event.kind === 'creation')
     expect(creation?.kind).toBe('creation')
     if (!creation) return
-    expect(originalIds.has(result.game.board[creation.anchor]!.id)).toBe(false)
+    expect(originalIds.has(result.game.board[creation.anchor]!.id)).toBe(true)
     expect(result.game.board[creation.anchor]?.id).toBe(creation.occupantId)
     expect(result.game.board[creation.anchor]?.special).toBeDefined()
   })

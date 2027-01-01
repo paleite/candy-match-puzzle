@@ -21,6 +21,7 @@ import {
   emitPresentation,
   type MatchRequest,
   refreshBoardIdleCache,
+  resetIdleLifecycle,
   type Resolution,
   scheduleMatchWakeup,
   synchronizeLifecycle,
@@ -31,7 +32,7 @@ import { creationSpecial, groups, type MatchGroup, type Special } from './specia
 import { ensureStabilityTick, insertTemporaryWrapped } from './temporary-wrapped'
 import { projectTransport } from './transport'
 
-type ReadyCreation = Readonly<{ id: number; anchor: number; occupantId: number; color: Color; special: Special }>
+type ReadyCreation = Readonly<{ anchor: number; occupantId: number; color: Color; special: Special }>
 type ReadyPlan = Readonly<{ pattern: MatchGroup; causes: Causes; creation?: ReadyCreation }>
 type PatternData = Readonly<{
   pattern: MatchGroup
@@ -101,8 +102,8 @@ function patternChangedByProjection(projected: Board, pattern: MatchGroup, membe
   if (positions.length !== pattern.cells.length) return true
   for (const [offset, cell] of pattern.cells.entries()) if (positions[offset] !== cell) return true
   const projectedGroups = groups(projected, 8)
-  // Flash matcher output can contain overlapping groups that share cells. Only
-  // the group covering this formation's exact member positions can confirm it.
+  // Native records can share member cells across the claimed bitmap. Only the
+  // group covering this formation's exact member positions can confirm it.
   const matching = projectedGroups.filter(group =>
     group.cells.length === positions.length && positions.every(position => group.cells.includes(position)),
   )
@@ -129,7 +130,7 @@ function matchGateDecision(
 ): GateDecision {
   const boardAllIdle = state.boardAllIdle
   const gateActive = !boardAllIdle
-  const gateCells = matchGateCells(pattern, 8, { board, claimed })
+  const gateCells = matchGateCells(pattern, 8, { board, claimed, expanded: true })
   if (!gateCells.length) {
     // Native gate bypasses records whose +0x40 span is empty.
     return { eligible: true, swapExempt: false, boardAllIdle, gateActive, gateCells, gateMemberIds: [], missingGateCells: [] }
@@ -266,7 +267,6 @@ function executeReadyPlans(
   settled: Board,
   suppressedActivationIds?: ReadonlySet<number>,
 ): Resolution {
-  let nextId = state.game.nextId
   let rng = state.game.itemRng
   const reserved = new Set<number>()
   const plans: ReadyPlan[] = []
@@ -280,7 +280,7 @@ function executeReadyPlans(
         const anchor = selection.index
         reserved.add(anchor)
         const occupant = settled[anchor]!
-        creation = { id: nextId++, anchor, occupantId: occupant.id, color: occupant.color, special }
+        creation = { anchor, occupantId: occupant.id, color: occupant.color, special }
       }
     }
     plans.push({ pattern: data.pattern, causes: data.causes, ...(creation ? { creation } : {}) })
@@ -301,7 +301,16 @@ function executeReadyPlans(
     const recorded = recordDamage(next, damage.game, plan.causes)
     const moving = new Set([...next.moving].filter(id => !damage.removedIds.has(id)))
     const settling = new Set([...next.settling].filter(id => !damage.removedIds.has(id)))
-    next = emitPresentation({ ...recorded, activeCauses: plan.causes, moving, settling }, ...damage.presentation)
+    // Native ConfigureBoardItem reconfigures the matched anchor in place. Its
+    // stable occupant identity is not removed and re-created; suppress only the
+    // anchor's transient removal event while keeping its damage/removal scoring.
+    const maintainId = creation && activeCreations.has(creation.anchor) && damage.removedIds.has(creation.occupantId)
+      ? creation.occupantId
+      : undefined
+    const damagePresentation = maintainId === undefined
+      ? damage.presentation
+      : damage.presentation.filter(event => !(event.kind === 'remove' && event.occupantId === maintainId))
+    next = emitPresentation({ ...recorded, activeCauses: plan.causes, moving, settling }, ...damagePresentation)
     next = storeWave(next, wave)
   }
   const board = [...next.game.board]
@@ -312,15 +321,21 @@ function executeReadyPlans(
     const creation = plan.creation
     if (!creation || !activeCreations.has(creation.anchor)) continue
     if (board[creation.anchor] !== null) continue
-    board[creation.anchor] = { id: creation.id, color: creation.color, special: creation.special }
+    // Native SpawnNewItemFromDestructionPlan reconfigures the anchor CBoardItem
+    // in place (ConfigureBoardItem -> item reset); occupant identity survives.
+    board[creation.anchor] = { id: creation.occupantId, color: creation.color, special: creation.special }
     cellCauses.set(creation.anchor, plan.causes)
-    creationEvents.push({ kind: 'creation', anchor: creation.anchor, occupantId: creation.id, color: creation.color, special: creation.special })
+    creationEvents.push({ kind: 'creation', anchor: creation.anchor, occupantId: creation.occupantId, color: creation.color, special: creation.special })
     createdPoints += scorePoints.specialCreation[creation.special]
   }
-  const game = awardScore({ ...next.game, board, nextId }, createdPoints)
+  const game = awardScore({ ...next.game, board }, createdPoints)
   let placed = emitPresentation({ ...next, game, cellCauses }, ...creationEvents, ...(creationEvents.length ? [hudPresentation(game)] : []))
   if (temporaryRequests.length) placed = insertTemporaryWrapped(placed, temporaryRequests)
   placed = ensureStabilityTick(placed)
+  if (creationEvents.length) {
+    // ConfigureBoardItem resets the item's idle accumulator (+0x140) to zero.
+    placed = resetIdleLifecycle(placed, creationEvents.map(event => event.occupantId))
+  }
   const queue = schedule(placed.queue, placed.queue.tick, 'transport', { kind: 'transport' })
   return { ...placed, queue }
 }

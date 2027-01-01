@@ -76,14 +76,13 @@ describe('[reference-conformance] Flash match classification and cell consumptio
     expect(group.intersections).toEqual([26])
   })
 
-  it('checks five before T/L and consumes five-line anchor cells while lower-priority anchors may still match', () => {
+  it('checks five before T/L and claims its line so overlapping lower-priority anchors do not match', () => {
     const fixture = createFixture({
       layout: sparseLayout({ '1,1': 'B', '2,1': 'B', '3,0': 'B', '3,1': 'B', '3,2': 'B', '3,3': 'B', '3,4': 'B' }),
     })
     const found = groups(fixture.game.board, 8)
     expect(found.map(group => ({ pattern: group.pattern, special: group.special, anchor: group.intersections, cells: group.cells }))).toEqual([
       { pattern: 5, special: 'bomb', anchor: [24], cells: [24, 25, 26, 27, 28] },
-      { pattern: 3, special: undefined, anchor: [9], cells: [9, 17, 25] },
     ])
   })
 
@@ -115,7 +114,7 @@ describe('[reference-conformance] Flash match classification and cell consumptio
     expect(group.cells).toEqual([18, 19, 20, 26, 27, 28])
   })
 
-  it('classifies a 3x3 block as unmerged overlapping T/L matches in scan order', () => {
+  it('classifies a 3x3 block as T/L Wrapped then claimed-square Fish in scan order', () => {
     const fixture = createFixture({
       layout: sparseLayout({
         '2,2': 'B', '2,3': 'B', '2,4': 'B',
@@ -126,8 +125,7 @@ describe('[reference-conformance] Flash match classification and cell consumptio
     const found = groups(fixture.game.board, 8)
     expect(found.map(group => ({ pattern: group.pattern, special: group.special, anchor: group.intersections, cells: group.cells }))).toEqual([
       { pattern: 'torl', special: 'wrapped', anchor: [18], cells: [18, 19, 20, 26, 34] },
-      { pattern: 'torl', special: 'wrapped', anchor: [27], cells: [19, 26, 27, 28, 35] },
-      { pattern: 'torl', special: 'wrapped', anchor: [36], cells: [20, 28, 34, 35, 36] },
+      { pattern: 'fish', special: 'fish', anchor: [], cells: [27, 28, 35, 36] },
     ])
   })
 
@@ -150,18 +148,18 @@ describe('[reference-conformance] Flash match classification and cell consumptio
     expect(found.map(group => group.special)).toEqual([undefined, undefined])
   })
 
-  it('resolves overlapping Flash match groups immediately without movers', () => {
+  it('resolves the claimed five-line group and leaves previously unclaimed lower-priority cells', () => {
     const fixture = createFixture({
       layout: sparseLayout({
         '1,1': 'B', '2,1': 'B',
         '3,0': 'B', '3,1': 'B', '3,2': 'B', '3,3': 'B', '3,4': 'B',
       }),
     })
-    expect(groups(fixture.game.board, 8).map(group => group.pattern)).toEqual([5, 3])
+    expect(groups(fixture.game.board, 8).map(group => group.pattern)).toEqual([5])
     const resolved = resolveMatches(fixture.resolution)
     expect(resolved.matchContext.deferred.size).toBe(0)
     expect(resolved.game.board.filter(occupant => occupant?.special === 'bomb')).toHaveLength(1)
-    expect(resolved.game.board[fixture.index(1, 1)]).toBeNull()
-    expect(resolved.game.board[fixture.index(2, 1)]).toBeNull()
+    expect(resolved.game.board[fixture.index(1, 1)]).toMatchObject({ color: 'blue' })
+    expect(resolved.game.board[fixture.index(2, 1)]).toMatchObject({ color: 'blue' })
   })
 })

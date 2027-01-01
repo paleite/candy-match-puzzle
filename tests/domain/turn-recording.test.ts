@@ -80,8 +80,12 @@ function reconstruct(recording: TurnRecording): RecordingState {
         return
       }
       case 'creation': {
-        expect(occupants.has(event.occupantId)).toBe(false)
-        occupants.set(event.occupantId, { id: event.occupantId, cell: event.anchor, appearance: { color: event.color, special: event.special } })
+        // Native ConfigureBoardItem reconfigures the matched anchor in place:
+        // the occupant ID persists and its appearance changes to the special.
+        const occupant = occupants.get(event.occupantId)
+        expect(occupant?.cell).toBe(event.anchor)
+        if (!occupant) throw new Error('Creation references missing occupant')
+        occupant.appearance = { color: event.color, special: event.special }
         return
       }
       case 'conversion': {

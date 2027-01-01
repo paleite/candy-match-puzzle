@@ -497,6 +497,9 @@ class PlanBuilder {
     const deps: DepCandidate[] = [...this.baseDeps]
     const empty = this.cellEmptyOp.get(event.anchor)
     if (empty) deps.push({ op: empty, milestone: 'end', offset: 0 })
+    // Native ConfigureBoardItem reconfigures the anchor's existing occupant ID
+    // in place, so the creation must follow that occupant's earlier ops.
+    this.involvedReadyDeps([event.occupantId], deps)
     // Gravity can start at reveal for any newly formed special. Activation
     // still waits for the full creation effect through creationDeps.
     const fallsOnReveal = this.recording.events.some(next =>

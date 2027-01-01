@@ -86,8 +86,8 @@ describe('[reference-conformance] Stripe orientation and anchor from lastSwap', 
     const fixture = fourFixture(swapDescriptor(24, 25))
     const result = resolveMatches(fixture.resolution)
     expect(result.game.board[24]?.special).toBe('horizontal')
-    expect(result.game.board[24]?.id).not.toBe(fixture.idAt(3, 0))
-    expect(result.game.board.some(occupant => occupant?.id === fixture.idAt(3, 0))).toBe(false)
+    expect(result.game.board[24]?.id).toBe(fixture.idAt(3, 0))
+    expect(result.game.board.some(occupant => occupant?.id === fixture.idAt(3, 0))).toBe(true)
   })
 
   it('creates a column-clearing stripe for a vertical swap and for no previous swap', () => {

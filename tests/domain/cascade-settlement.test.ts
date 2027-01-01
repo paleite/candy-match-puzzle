@@ -39,7 +39,9 @@ describe('[reference-conformance] P0 cascade settlement: committed arrivals befo
     expect(state.game.board.filter(occupant => occupant && originalIds.includes(occupant.id))).toHaveLength(4)
     state = atTick(state, 2)
     expect(state.game.board.some(occupant => occupant?.special === 'vertical')).toBe(true)
-    expect(state.game.board.filter(occupant => occupant && originalIds.includes(occupant.id))).toHaveLength(0)
+    const survivors = state.game.board.filter(occupant => occupant && originalIds.includes(occupant.id))
+    expect(survivors).toHaveLength(1)
+    expect(survivors[0]?.special).toBe('vertical')
   })
 
   it('waits for a fifth incoming candy so a four-match becomes a Color Bomb', () => {

@@ -104,8 +104,13 @@ describe('[reference-conformance] Color Bomb + regular swap precedence', () => {
     const survivorIds = survivorTargets.map(target => target.occupantId)
     const survivorCells = survivorTargets.map(target => target.cell)
     const removedIds = sortedNumbers([...matchedIds, bombId, ...survivorIds])
-    const creationId = fixture.game.nextId
     const expectedSpecial = scenario.expectedSpecial
+    // Native ConfigureBoardItem reconfigures the matched anchor in place, so
+    // the created special keeps the partner's occupant identity.
+    const creationId = expectedSpecial ? partnerId : fixture.game.nextId
+    const expectedRemovedByEvents = expectedSpecial
+      ? removedIds.filter(id => id !== creationId)
+      : removedIds
     const matchedScore = scenario.matchedCount * 20
     const createdScore = creationPoints(expectedSpecial)
     const activationRemoval = 60 + survivorIds.length * 20
@@ -181,7 +186,7 @@ describe('[reference-conformance] Color Bomb + regular swap precedence', () => {
 
     const removedByEvents = events.flatMap(event => event.kind === 'remove' ? [event.occupantId] : [])
     expect(new Set(removedByEvents).size).toBe(removedByEvents.length)
-    expect(sortedNumbers(removedByEvents)).toEqual(removedIds)
+    expect(sortedNumbers(removedByEvents)).toEqual(expectedRemovedByEvents)
     expect(removedByEvents).not.toContain(creationId)
     expect(events.filter(event => event.kind === 'hud').map(event => event.score)).toEqual(expectedHud)
 
