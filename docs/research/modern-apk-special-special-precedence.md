@@ -1,5 +1,7 @@
 # Modern Android APK special-special precedence and Fish + Fish (static analysis)
 
+[OMP handoff for concurrent match timing](concurrent-match-handoff.md) covers the evidence, remaining investigation and implementation checks.
+
 Status: **static native-code analysis of the documented modern Android APK. No APK was executed or runtime-captured. Version-specific modern-client evidence, distinct from the Flash 2014 reference in [special-special-swap-match-precedence.md](special-special-swap-match-precedence.md).**
 
 ## Scope and provenance

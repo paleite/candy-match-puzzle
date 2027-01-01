@@ -1,5 +1,7 @@
 # Modern Android APK gravity, paving and fall timing (static analysis)
 
+[OMP handoff for concurrent match timing](concurrent-match-handoff.md) covers the evidence, remaining investigation and implementation checks.
+
 Status: **static native-code analysis of the documented modern Android APK. No APK was executed, captured or measured at runtime. Version-specific modern-client evidence, not a parity claim.**
 
 This extends [modern-apk-special-special-precedence.md](modern-apk-special-special-precedence.md) to board layout/occupancy, gravity and fall timing. The repository has no literal `paving` term and no standalone `paving`/`pave` identifier was found in the APK strings; this report treats "paving" as **board topology/occupancy and fall-path routing** ("how cells are laid out and covered by fall paths"), together with when candies fall relative to clears, refill and settle.
