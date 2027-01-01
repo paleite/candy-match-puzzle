@@ -155,6 +155,10 @@ Modern Android APK static analysis adds another comparison point for the Falling
 
 - `GameScreen` renders the HUD (score, moves, objectives, stars) from the presented `RecordingState` that `PixiBoard` reports after each `hud` operation, state initialization and final application. Counters and objective checkmarks therefore follow their presentation events rather than the authoritative final state. Completion persistence remains immediate from authoritative win state; the full victory/defeat overlay remains gated on presentation completion, and the pending outcome banner appears only once the presented HUD status becomes terminal.
 
+## Idle-gated match eligibility (2027-01-01)
+
+The opt-in domain eligibility experiment (`baseline` default, `shadow` observation, `age-gate`) emits its ordinary sequenced match/damage/creation/structural events at later logical ticks when a record is deferred. No presentation timing field or planner calibration was changed: `buildPresentationPlan` continues to derive operation order, lifetimes and dependencies from event sequence, causes and structural deltas, and the player owns wall-clock playback. S06 reveal/transport calibration remains unchanged, and no gameplay threshold is tuned to sprite delay. Runtime APK capture is unavailable, so matching native removal/visible timing remains unverified; if future evidence distinguishes a logical eligibility wait from an animation/removal delay, that difference must be modeled at the domain sample boundary before any presentation change.
+
 ## Verification and evidence
 
 Automated verification on this branch:

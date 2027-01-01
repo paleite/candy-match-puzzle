@@ -272,9 +272,11 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}, su
   const mode = state.matchEligibility.mode
   if (mode !== 'age-gate' && state.settling.size > 0) return state
   const excludedIds = inFlightIds(state.moving, state.settling)
-  const executionBoard = mode === 'age-gate'
-    ? state.game.board
-    : state.game.board.map(occupant => occupant && !excludedIds.has(occupant.id) ? occupant : null)
+  // Native record construction excludes falling items (states 1/2/3) but
+  // includes landed state-0 items regardless of their idle age. Mask only
+  // in-flight occupants here; age-gate handles young settled members at the
+  // whole-record level after grouping.
+  const executionBoard = state.game.board.map(occupant => occupant && !excludedIds.has(occupant.id) ? occupant : null)
   const patterns = groups(executionBoard, 8)
   if (!patterns.length) return reconcileNoPatterns(state, excludedIds)
 
