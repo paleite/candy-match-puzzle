@@ -5,7 +5,7 @@ import { schedule } from './event-queue'
 import { type DamagePresentationEvent, executeEffects } from './execute-effects'
 import { startWave, storeWave } from './match-wave'
 import { hudPresentation } from './presentation'
-import { emitPresentation, type Resolution, scheduleMatchWakeup } from './resolution'
+import { emitPresentation, type MatchRequest, type Resolution, scheduleMatchWakeup } from './resolution'
 import { awardScore, scorePoints } from './scoring'
 import { type BombTarget,bombTargets } from './special-effects'
 import { ensureStabilityTick, insertTemporaryWrapped } from './temporary-wrapped'
@@ -53,7 +53,7 @@ export function survivingColorBombTargets(game: Game, plan: ColorBombActivationP
 }
 
 /** Execute the deferred Color Bomb activation after match resolution. */
-export function resolveColorBombActivation(state: Resolution, plan: ColorBombActivationPlan): Resolution {
+export function resolveColorBombActivation(state: Resolution, plan: ColorBombActivationPlan, matchRequest?: MatchRequest): Resolution {
   const snapshot = survivingColorBombTargets(state.game, plan)
   const anchor = snapshot.bombCell ?? plan.anchor
   const game = awardScore(state.game, scorePoints.specialActivation.bomb)
@@ -70,7 +70,7 @@ export function resolveColorBombActivation(state: Resolution, plan: ColorBombAct
   const effectCells = [...new Set([...(snapshot.bombCell === undefined ? [] : [snapshot.bombCell]), ...targetCells])]
   if (!effectCells.length) {
     let next = emitPresentation({ ...state, game }, bombEvent, hudPresentation(game))
-    next = scheduleMatchWakeup(next, next.queue.tick)
+    next = scheduleMatchWakeup(next, next.queue.tick, matchRequest)
     next = ensureStabilityTick(next)
     return { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
   }
@@ -83,7 +83,7 @@ export function resolveColorBombActivation(state: Resolution, plan: ColorBombAct
   const settling = new Set([...stored.settling].filter(id => !damage.removedIds.has(id)))
   const temporaryRequests = damage.temporaryWrapped.map(request => ({ ...request, causes: started.state.activeCauses }))
   let next: Resolution = emitPresentation({ ...stored, moving, settling }, bombEvent, ...damage.presentation)
-  next = scheduleMatchWakeup(next, next.queue.tick)
+  next = scheduleMatchWakeup(next, next.queue.tick, matchRequest)
   if (temporaryRequests.length) next = insertTemporaryWrapped(next, temporaryRequests, started.state.activeCauses)
   next = ensureStabilityTick(next)
   return { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }

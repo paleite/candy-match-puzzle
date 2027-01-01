@@ -9,6 +9,7 @@ import {
   type IdleSinceMap,
   initializeLifecycle,
   reconcileLifecycle,
+  resetIdleSamples,
 } from './lifecycle'
 import { emptyMatchContext, type MatchContext } from './match-context'
 import {
@@ -89,6 +90,26 @@ export function synchronizeLifecycle(
     lifecycle: encodeIdleSamples(lifecycle, state.game.board, state.moving, state.settling, state.queue.tick),
   }
   return { ...synchronized, game }
+}
+/**
+ * Clear idle credit after converting a live occupant's type in place. Native
+ * ChangeItemType -> ConfigureBoardItem resets +0x140 to zero; the resident
+ * occupant ID survives, so lifecycle must be reset explicitly.
+ */
+export function resetIdleLifecycle(
+  state: Resolution,
+  occupantIds: Iterable<number>,
+): Resolution {
+  if (state.matchEligibility.mode === 'baseline') return state
+  const requested = new Set(occupantIds)
+  if (!requested.size) return state
+  const live = new Set<number>()
+  for (const occupant of state.game.board) if (occupant) live.add(occupant.id)
+  const reset = new Set<number>()
+  for (const id of requested) if (live.has(id)) reset.add(id)
+  if (!reset.size) return state
+  const lifecycle = resetIdleSamples(state.lifecycle, reset, state.queue.tick)
+  return synchronizeLifecycle({ ...state, lifecycle })
 }
 
 function mergeMatchRequests(left: MatchRequest | undefined, right: MatchRequest | undefined): MatchRequest | undefined {

@@ -14,6 +14,7 @@ import {
   reconcileContext,
 } from './match-context'
 import { type MatchObservation, type MatchObservationReason } from './match-eligibility'
+import { matchGateCells } from './match-gate'
 import { startWave, storeWave } from './match-wave'
 import { hudPresentation } from './presentation'
 import {
@@ -34,9 +35,18 @@ type ReadyPlan = Readonly<{ pattern: MatchGroup; causes: Causes; creation?: Read
 type PatternData = Readonly<{
   pattern: MatchGroup
   memberIds: readonly number[]
+  gateCells: readonly number[]
+  gateMemberIds: readonly number[]
   causes: Causes
   owners: readonly MatchOwner[]
   deferred: boolean
+}>
+type GateDecision = Readonly<{
+  eligible: boolean
+  swapExempt: boolean
+  gateCells: readonly number[]
+  gateMemberIds: readonly number[]
+  missingGateCells: readonly number[]
 }>
 
 function registerRequestOwner(state: Resolution, request: MatchRequest): Resolution {
@@ -107,24 +117,41 @@ function nextArrivalTick(state: Resolution): number | undefined {
   return Number.isFinite(tick) ? Math.max(state.queue.tick, tick) : undefined
 }
 
-function swapExemption(pattern: MatchGroup, request: MatchRequest): boolean {
-  const swap = request.swapCells
-  if (!swap) return false
-  return pattern.cells.includes(swap[0]) || pattern.cells.includes(swap[1])
-}
-
-function matchAgeDecision(
+function matchGateDecision(
   state: Resolution,
   pattern: MatchGroup,
-  memberIds: readonly number[],
   request: MatchRequest,
-): Readonly<{ eligible: boolean; swapExempt: boolean }> {
-  const swapExempt = swapExemption(pattern, request)
-  if (swapExempt) return { eligible: true, swapExempt: true }
+): GateDecision {
+  const gateCells = matchGateCells(pattern, 8)
+  if (!gateCells.length) {
+    // Native gate bypasses records whose +0x40 span is empty.
+    return { eligible: true, swapExempt: false, gateCells, gateMemberIds: [], missingGateCells: [] }
+  }
+  const swap = request.swapCells
+  const swapExempt = !!swap && (gateCells.includes(swap[0]) || gateCells.includes(swap[1]))
   const inFlight = inFlightIds(state.moving, state.settling)
   const threshold = state.matchEligibility.threshold
-  const eligible = memberIds.every(id => idleSamples(state.lifecycle, id, state.queue.tick, inFlight) >= threshold)
-  return { eligible, swapExempt: false }
+  const gateMemberIds: number[] = []
+  const missingGateCells: number[] = []
+  let insufficient = false
+  for (const cell of gateCells) {
+    const occupant = state.game.board[cell]
+    if (!occupant) {
+      missingGateCells.push(cell)
+      continue
+    }
+    gateMemberIds.push(occupant.id)
+    if (!swapExempt && idleSamples(state.lifecycle, occupant.id, state.queue.tick, inFlight) < threshold) {
+      insufficient = true
+    }
+  }
+  return {
+    eligible: swapExempt || (missingGateCells.length === 0 && !insufficient),
+    swapExempt,
+    gateCells,
+    gateMemberIds,
+    missingGateCells,
+  }
 }
 
 function observeMatch(
@@ -132,14 +159,18 @@ function observeMatch(
   pattern: MatchGroup,
   memberIds: readonly number[],
   projectionChanged: boolean,
-  age: Readonly<{ eligible: boolean; swapExempt: boolean }>,
+  age: GateDecision,
 ): MatchObservation {
   const reasons: MatchObservationReason[] = []
   if (projectionChanged) reasons.push('projection-change')
-  if (!age.eligible) reasons.push('insufficient-samples')
+  if (!age.eligible) {
+    if (age.missingGateCells.length) reasons.push('missing-gate-member')
+    else if (!age.swapExempt) reasons.push('insufficient-samples')
+  }
   return {
     tick: state.queue.tick,
     cells: [...pattern.cells],
+    gateCells: [...age.gateCells],
     memberIds: [...memberIds],
     projectionChanged,
     ageEligible: age.eligible,
@@ -148,17 +179,23 @@ function observeMatch(
   }
 }
 
+function deferredLivenessIds(record: DeferredMatch): readonly number[] {
+  if (!record.gateMemberIds?.length) return record.memberIds
+  return [...new Set([...record.memberIds, ...record.gateMemberIds])]
+}
+
 function nextAgeDeadlineTick(state: Resolution): number | undefined {
   if (state.matchEligibility.mode !== 'age-gate') return undefined
   const threshold = state.matchEligibility.threshold
   const inFlight = inFlightIds(state.moving, state.settling)
   let wake: number | undefined
   for (const record of state.matchContext.deferred.values()) {
-    if (!record.memberIds.length || record.memberIds.some(id => inFlight.has(id))) continue
+    const livenessIds = deferredLivenessIds(record)
+    if (!livenessIds.length || livenessIds.some(id => inFlight.has(id))) continue
     let latest = Number.NEGATIVE_INFINITY
     let hasFiniteDeadline = false
     let missing = false
-    for (const id of record.memberIds) {
+    for (const id of livenessIds) {
       const deadline = idleDeadlineTick(state.lifecycle, id, threshold, inFlight)
       if (deadline === undefined) {
         missing = true
@@ -194,7 +231,8 @@ function reconcileNoPatterns(state: Resolution, excludedIds: ReadonlySet<number>
   for (const occupant of state.game.board) if (occupant) positions.add(occupant.id)
   const deferred = new Map<number, DeferredMatch>()
   for (const [id, record] of state.matchContext.deferred) {
-    if (record.memberIds.every(memberId => positions.has(memberId)) && record.memberIds.some(memberId => excludedIds.has(memberId))) deferred.set(id, record)
+    const livenessIds = deferredLivenessIds(record)
+    if (livenessIds.every(memberId => positions.has(memberId)) && livenessIds.some(memberId => excludedIds.has(memberId))) deferred.set(id, record)
   }
   const next = { ...state, matchContext: reconcileContext(state.matchContext, deferred, state.matchContext.nextDeferredId) }
   return scheduleDeferredWakeup(next)
@@ -296,12 +334,20 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}, su
     )
     const causes = mergeCauses(cellCauses, ...owners.map(owner => owner.causes))
     const projectionChanged = patternChangedByProjection(projected, pattern, memberIds)
-    const age = mode === 'baseline'
-      ? { eligible: true, swapExempt: false }
-      : matchAgeDecision(state, pattern, memberIds, request)
+    const age: GateDecision = mode === 'baseline'
+      ? { eligible: true, swapExempt: false, gateCells: [], gateMemberIds: [], missingGateCells: [] }
+      : matchGateDecision(state, pattern, request)
     if (mode !== 'baseline') observations.push(observeMatch(state, pattern, memberIds, projectionChanged, age))
     const deferred = mode === 'age-gate' ? projectionChanged || !age.eligible : projectionChanged
-    return { pattern, memberIds, causes, owners, deferred }
+    return {
+      pattern,
+      memberIds,
+      gateCells: age.gateCells,
+      gateMemberIds: age.gateMemberIds,
+      causes,
+      owners,
+      deferred,
+    }
   })
 
   const ready = data.filter(item => !item.deferred)
@@ -314,20 +360,27 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}, su
   const deferred = new Map<number, DeferredMatch>()
   let nextDeferredId = state.matchContext.nextDeferredId
   for (const record of previousDeferred) {
-    if (record.memberIds.some(id => consumedIds.has(id))) continue
-    if (!record.memberIds.every(id => finalPositions.has(id))) continue
-    if (!record.memberIds.some(id => finalInFlight.has(id))) continue
+    const livenessIds = deferredLivenessIds(record)
+    if (livenessIds.some(id => consumedIds.has(id))) continue
+    if (!livenessIds.every(id => finalPositions.has(id))) continue
+    if (!livenessIds.some(id => finalInFlight.has(id))) continue
     deferred.set(record.id, record)
   }
   for (const item of deferredData) {
-    if (!item.memberIds.every(id => finalPositions.has(id))) continue
-    const record: DeferredMatch = { id: nextDeferredId++, memberIds: [...item.memberIds], owners: item.owners }
+    const livenessIds = [...new Set([...item.memberIds, ...item.gateMemberIds])]
+    if (!livenessIds.every(id => finalPositions.has(id))) continue
+    const record: DeferredMatch = {
+      id: nextDeferredId++,
+      memberIds: [...item.memberIds],
+      ...(mode === 'age-gate' && item.gateMemberIds.length ? { gateMemberIds: [...item.gateMemberIds] } : {}),
+      owners: item.owners,
+    }
     deferred.set(record.id, record)
   }
   const context: MatchContext = reconcileContext(state.matchContext, deferred, nextDeferredId)
   next = { ...next, matchContext: context }
   next = synchronizeLifecycle(next)
   next = scheduleDeferredWakeup(next)
-  if (observations.length) next = { ...next, matchObservations: [...state.matchObservations, ...observations] }
+  if (observations.length) next = { ...next, matchObservations: [...next.matchObservations, ...observations] }
   return synchronizeLifecycle(next)
 }

@@ -5,7 +5,7 @@ import { startWave, storeWave } from './match-wave'
 import type { PresentationPayload } from './presentation'
 import { hudPresentation } from './presentation'
 import { nextRandom } from './random'
-import { emitPresentation, type Resolution } from './resolution'
+import { emitPresentation, resetIdleLifecycle, type Resolution } from './resolution'
 import { awardScore, finalizeAttempt } from './scoring'
 import { ensureStabilityTick, insertTemporaryWrapped } from './temporary-wrapped'
 
@@ -77,6 +77,7 @@ export function advanceSugarCrush(initial: Resolution): Resolution {
     const conversions = bonus.conversionsLeft
     let game = state.game
     let cell: number | undefined
+    let convertedOccupantId: number | undefined
     let conversion: PresentationPayload | undefined
     const candidates = game.board.flatMap((occupant, index) =>
       occupant && !occupant.special && !occupant.licorice && !occupant.temporary && !game.overlay[index] ? [index] : [])
@@ -86,12 +87,16 @@ export function advanceSugarCrush(initial: Resolution): Resolution {
       const special = conversions % 2 === 0 ? 'horizontal' : 'vertical'
       game = { ...game, seed, board: game.board.map((occupant, index) => index === cell && occupant ? { id: occupant.id, color: occupant.color, special } : occupant) }
       const occupant = game.board[cell]!
+      convertedOccupantId = occupant.id
       conversion = { kind: 'conversion', anchor: cell, occupantId: occupant.id, color: occupant.color, special }
     }
     game = awardScore({ ...game, moves: Math.max(0, game.moves - count) }, count * SUGAR_CRUSH.pointsPerMove)
     const movesAwarded = bonus.movesAwarded + count
+    const convertedState = convertedOccupantId === undefined
+      ? { ...state, game }
+      : resetIdleLifecycle({ ...state, game }, [convertedOccupantId])
     state = emitPresentation({
-      ...state, game,
+      ...convertedState,
       sugarCrush: { ...bonus, phase: movesAwarded >= bonus.movesBeforeBonus ? 'specials' : 'moves', movesAwarded, conversionsLeft: Math.max(0, conversions - Number(conversionDue)) },
     }, { kind: 'sugarCrush', phase: 'move', points: count * SUGAR_CRUSH.pointsPerMove, moves: game.moves, ...(cell === undefined ? {} : { cell }) }, ...(conversion ? [conversion] : []), hudPresentation(game))
     return wakeAt(state, state.queue.tick + SUGAR_CRUSH.conversionIntervalTicks)

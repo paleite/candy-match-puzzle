@@ -9,7 +9,7 @@ import { type DamagePresentationEvent, type Effect, executeEffects } from './exe
 import { createSwapDescriptor, type SwapCommand } from './interaction'
 import { resolveMatches } from './match-resolution'
 import { startWave, storeWave } from './match-wave'
-import { emitPresentation, type Resolution, scheduleMatchWakeup, synchronizeLifecycle } from './resolution'
+import { emitPresentation, resetIdleLifecycle, type Resolution, scheduleMatchWakeup, synchronizeLifecycle } from './resolution'
 import { awardScore, scorePoints } from './scoring'
 import { specialCells } from './special-effects'
 import { eligibleGroups } from './specials'
@@ -33,6 +33,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   let wrappedStripeEvent: DamagePresentationEvent | undefined
   let combinationTemporary: TemporaryWrappedRequest[] = []
   let colorBombPlan: ColorBombActivationPlan | undefined
+  let convertedIds: readonly number[] = []
   if (first !== second && left.special && right.special) {
     // Combination handlers consume or mark both swapped partners before
     // ordinary match resolution. In the Flash reference, match precedence
@@ -47,6 +48,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     const suppressed = new Set([left.id, right.id])
     const previousSpecials = new Map(board.flatMap(occupant => occupant ? [[occupant.id, occupant.special] as const] : []))
     const conversions = new Map(plan.conversions.map(conversion => [conversion.occupantId, conversion.special]))
+    convertedIds = plan.conversions.map(conversion => conversion.occupantId)
     const converted = { ...game, board: board.map(occupant => occupant && conversions.has(occupant.id) ? { id: occupant.id, color: occupant.color, special: conversions.get(occupant.id) } : occupant) }
     const conversionPoints = plan.conversions.reduce((total, conversion) => total + scorePoints.specialCreation[conversion.special], 0)
     game = awardScore(converted, conversionPoints + scorePoints.specialActivation[left.special] + scorePoints.specialActivation[right.special])
@@ -157,7 +159,11 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
       { causes: state.activeCauses, swapCells: [first, second] },
       new Set([colorBombPlan.occupantId]),
     )
-    return synchronizeLifecycle(resolveColorBombActivation(matched, colorBombPlan))
+    return synchronizeLifecycle(resolveColorBombActivation(
+      matched,
+      colorBombPlan,
+      state.matchEligibility.mode === 'baseline' ? undefined : { swapCells: [first, second] },
+    ))
   }
   if (!effects.length) {
     return resolveMatches(state, { causes: state.activeCauses, swapCells: [first, second] })
@@ -173,6 +179,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     ...damage.temporaryWrapped.map(request => ({ ...request, causes: state.activeCauses })),
   ]
   let next: Resolution = emitPresentation({ ...stored, moving, settling }, ...(bombEvent ? [bombEvent] : []), ...(wrappedStripeEvent ? [wrappedStripeEvent] : []), ...crossEvents, ...firstWrappedEvents, ...conversionEvents, ...damage.presentation)
+  next = resetIdleLifecycle(next, convertedIds)
   next = scheduleMatchWakeup(
     next,
     next.queue.tick,

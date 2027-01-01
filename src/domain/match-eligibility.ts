@@ -7,12 +7,17 @@ export type MatchEligibilityConfig = Readonly<{
   threshold: number
 }>
 
-export type MatchObservationReason = 'projection-change' | 'insufficient-samples'
+export type MatchObservationReason =
+  | 'projection-change'
+  | 'insufficient-samples'
+  | 'missing-gate-member'
 
 /** Read-only diagnostic emitted in shadow and age-gate modes. */
 export type MatchObservation = Readonly<{
   tick: number
   cells: readonly number[]
+  /** Native record +0x40 geometry span used for age checks and swap exemption. */
+  gateCells: readonly number[]
   memberIds: readonly number[]
   projectionChanged: boolean
   ageEligible: boolean

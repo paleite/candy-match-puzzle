@@ -11,6 +11,8 @@ export type MatchOwner = Readonly<{
 export type DeferredMatch = Readonly<{
   id: number
   memberIds: readonly number[]
+  /** Occupant IDs at the native +0x40 geometry span when age-gated. */
+  gateMemberIds?: readonly number[]
   owners: readonly MatchOwner[]
 }>
 
@@ -60,7 +62,10 @@ export function pruneDeferredAfterDamage(context: MatchContext, board: Board): M
   const deferred = new Map<number, DeferredMatch>()
   let changed = false
   for (const [id, record] of context.deferred) {
-    if (record.memberIds.every(memberId => positions.has(memberId))) {
+    if (
+      record.memberIds.every(memberId => positions.has(memberId))
+      && (record.gateMemberIds ?? []).every(memberId => positions.has(memberId))
+    ) {
       deferred.set(id, record)
     } else {
       changed = true

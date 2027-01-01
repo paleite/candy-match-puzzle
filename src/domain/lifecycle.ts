@@ -67,6 +67,24 @@ export function idleSamples(
   return Math.max(0, tick - since + 1)
 }
 
+/**
+ * Clear accumulated idle credit for occupants whose type was rewritten in
+ * place (native ConfigureBoardItem calls the item reset, which zeroes +0x140).
+ * The conversion happens after this tick's sample, so the new credit starts at
+ * zero and the next tick's sample is the first one.
+ */
+export function resetIdleSamples(
+  current: IdleSinceMap,
+  occupantIds: Iterable<number>,
+  tick: number,
+): IdleSinceMap {
+  const reset = new Set(occupantIds)
+  if (!reset.size) return current
+  const next = new Map(current)
+  for (const id of reset) next.set(id, tick + 1)
+  return next
+}
+
 /** Earliest tick at which an idle occupant can reach `threshold`, if finite. */
 export function idleDeadlineTick(
   lifecycle: IdleSinceMap,
