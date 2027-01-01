@@ -112,9 +112,10 @@ function makeLevel(index: number, spec: CampaignSpec): Level {
 // exact counts are original 8x8 designs, not copied tile maps. Unsupported
 // reference features such as special spawners are intentionally omitted.
 export const levels: readonly Level[] = [
-  // Order, 4 colors, clean opening board.
+  // Order, 4 colors, clean opening board. Tuned from 10 to 7 moves after
+  // current-engine calibration (95/93% greedy wins) and a 6-swap human win.
   makeLevel(1, {
-    moves: 10,
+    moves: 7,
     colors: 4,
     targetColor: 'red',
     targetCount: 45,

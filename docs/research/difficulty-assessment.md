@@ -142,6 +142,10 @@ Campaign play tracks accepted human commands on the current attempt and stores e
 
 Replay a run by restoring `initialGame` with its level and applying `moves` through `resolveSwapTurn` / `resolveBoosterTurn` (provide a non-empty booster inventory because exported records contain only accepted commands). Active attempts include this tracking in their resumable snapshot, so reloading mid-level preserves the opening board and moves already played. Debug and editor playtests are not tracked. Use exported human wins alongside the simulated calibration report to inspect levels where humans solve much more easily than the visible-state agent predicts.
 
+### First human-replay calibration (2027-01-01)
+
+The first exported human replay was a booster-free Level 1 win: six swaps, score 47,250, three stars and four moves remaining from an opening board that reproduced exactly from its exported snapshot. Level 1's current-engine greedy calibration was 95 calibration / 93 evaluation wins out of 100, above the 90% upper bound (the stale baseline manifest recorded an older 85/81). Reducing Level 1's move allowance from 10 to 7 brought the current-engine calibration to 75/71 wins per 100 while keeping the human replay a win (score 37,950, three stars, one move remaining). The baseline manifest was not refreshed because a full current-source all-level reassessment is still required.
+
 ## Interpretation limits
 
 The simulator uses a visible-state-only greedy policy and the project's provisional shuffle/special rules. `meanAttemptsPerWin` is an empirical estimate from a finite sample of that policy, not a probability model of real players. Difficulty bands and target attempt counts are not verified King behaviour.
