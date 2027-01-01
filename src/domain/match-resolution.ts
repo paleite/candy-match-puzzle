@@ -20,6 +20,7 @@ import { hudPresentation } from './presentation'
 import {
   emitPresentation,
   type MatchRequest,
+  matchSwapExemptions,
   refreshBoardIdleCache,
   resetIdleLifecycle,
   type Resolution,
@@ -34,6 +35,13 @@ import { projectTransport } from './transport'
 
 type ReadyCreation = Readonly<{ anchor: number; occupantId: number; color: Color; special: Special }>
 type ReadyPlan = Readonly<{ pattern: MatchGroup; causes: Causes; creation?: ReadyCreation }>
+/** Explicit match-resolution outputs for callers that must not inspect presentation events. */
+export type MatchResolutionMetadata = {
+  /** Occupant IDs reconfigured in place by match-created specials this pass. */
+  readonly createdOccupantIds: Set<number>
+  /** Occupant IDs whose idle lifecycle was reset/reconfigured this pass. */
+  readonly reconfiguredLifecycleIds: Set<number>
+}
 type PatternData = Readonly<{
   pattern: MatchGroup
   memberIds: readonly number[]
@@ -125,6 +133,7 @@ function matchGateDecision(
   state: Resolution,
   pattern: MatchGroup,
   request: MatchRequest,
+  formationCauses: Causes,
   board: Board,
   claimed: ReadonlySet<number>,
 ): GateDecision {
@@ -140,8 +149,11 @@ function matchGateDecision(
     // is set: records resolve without age filtering.
     return { eligible: true, swapExempt: false, boardAllIdle, gateActive, gateCells, gateMemberIds: [], missingGateCells: [] }
   }
-  const swap = request.swapCells
-  const swapExempt = !!swap && (gateCells.includes(swap[0]) || gateCells.includes(swap[1]))
+  const causeSet = new Set(formationCauses)
+  const swapExempt = matchSwapExemptions(request).some(exemption =>
+    (exemption.causes.length === 0 || exemption.causes.some(cause => causeSet.has(cause))) &&
+    (gateCells.includes(exemption.swapCells[0]) || gateCells.includes(exemption.swapCells[1])),
+  )
   const inFlight = inFlightIds(state.moving, state.settling)
   const threshold = state.matchEligibility.threshold
   const gateMemberIds: number[] = []
@@ -266,7 +278,7 @@ function executeReadyPlans(
   ready: readonly PatternData[],
   settled: Board,
   suppressedActivationIds?: ReadonlySet<number>,
-): Resolution {
+): Readonly<{ state: Resolution; createdIds: ReadonlySet<number>; reconfiguredIds: ReadonlySet<number> }> {
   let rng = state.game.itemRng
   const reserved = new Set<number>()
   const plans: ReadyPlan[] = []
@@ -337,10 +349,19 @@ function executeReadyPlans(
     placed = resetIdleLifecycle(placed, creationEvents.map(event => event.occupantId))
   }
   const queue = schedule(placed.queue, placed.queue.tick, 'transport', { kind: 'transport' })
-  return { ...placed, queue }
+  const createdIds = new Set(creationEvents.map(event => event.occupantId))
+  // Match creation reconfigures the anchor occupant in place (resetIdleLifecycle).
+  // Any future in-place conversion in ready execution must add its IDs here too.
+  const reconfiguredIds = new Set(createdIds)
+  return { state: { ...placed, queue }, createdIds, reconfiguredIds }
 }
 
-export function resolveMatches(state: Resolution, request: MatchRequest = {}, suppressedActivationIds?: ReadonlySet<number>): Resolution {
+export function resolveMatches(
+  state: Resolution,
+  request: MatchRequest = {},
+  suppressedActivationIds?: ReadonlySet<number>,
+  metadata?: MatchResolutionMetadata,
+): Resolution {
   const requestCauses = request.causes ?? []
   state = synchronizeLifecycle(state)
   state = registerRequestOwner(state, request)
@@ -363,7 +384,17 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}, su
   const claimed = new Set<number>()
   const data = patterns.map((pattern): PatternData => {
     const memberIds = patternMemberIds(executionBoard, pattern)
-    const cellCauses = mergeCauses(patternCauses(state, pattern), requestCauses)
+    const localCauses = patternCauses(state, pattern)
+    // Request causes attach only to formations they can have caused: by
+    // overlapping cell causality, or to otherwise uncaused formations. A
+    // coalesced request must not make every pending formation inherit every
+    // command cause and coordinate exemption.
+    const relevantRequestCauses = requestCauses.length === 0
+      ? []
+      : localCauses.length === 0
+        ? requestCauses
+        : requestCauses.filter(cause => localCauses.includes(cause))
+    const cellCauses = mergeCauses(localCauses, relevantRequestCauses)
     const memberSet = new Set(memberIds)
     const intersecting = previousDeferred.filter(record => record.memberIds.some(id => memberSet.has(id)))
     const owners = mergeOwnerLists(
@@ -374,7 +405,7 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}, su
     const projectionChanged = patternChangedByProjection(projected, pattern, memberIds)
     const age: GateDecision = mode === 'baseline'
       ? { eligible: true, swapExempt: false, boardAllIdle: state.boardAllIdle, gateActive: false, gateCells: [], gateMemberIds: [], missingGateCells: [] }
-      : matchGateDecision(state, pattern, request, executionBoard, claimed)
+      : matchGateDecision(state, pattern, request, causes, executionBoard, claimed)
     if (mode !== 'baseline') observations.push(observeMatch(state, pattern, memberIds, projectionChanged, age))
     const deferred = mode === 'age-gate' ? projectionChanged || !age.eligible : projectionChanged
     for (const cell of pattern.cells) claimed.add(cell)
@@ -391,7 +422,19 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}, su
 
   const ready = data.filter(item => !item.deferred)
   const deferredData = data.filter(item => item.deferred)
-  let next = ready.length ? executeReadyPlans(state, ready, executionBoard, suppressedActivationIds) : state
+  let next = state
+  let createdIds: ReadonlySet<number> = new Set()
+  let reconfiguredIds: ReadonlySet<number> = new Set()
+  if (ready.length) {
+    const executed = executeReadyPlans(state, ready, executionBoard, suppressedActivationIds)
+    next = executed.state
+    createdIds = executed.createdIds
+    reconfiguredIds = executed.reconfiguredIds
+  }
+  if (metadata) {
+    for (const id of createdIds) metadata.createdOccupantIds.add(id)
+    for (const id of reconfiguredIds) metadata.reconfiguredLifecycleIds.add(id)
+  }
   const finalPositions = new Set<number>()
   for (const occupant of next.game.board) if (occupant) finalPositions.add(occupant.id)
   const finalInFlight = inFlightIds(next.moving, next.settling)
@@ -400,6 +443,7 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}, su
   let nextDeferredId = state.matchContext.nextDeferredId
   for (const record of previousDeferred) {
     const livenessIds = deferredLivenessIds(record)
+    if (livenessIds.some(id => reconfiguredIds.has(id))) continue
     if (livenessIds.some(id => consumedIds.has(id))) continue
     if (!livenessIds.every(id => finalPositions.has(id))) continue
     if (!livenessIds.some(id => finalInFlight.has(id))) continue
@@ -407,6 +451,7 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}, su
   }
   for (const item of deferredData) {
     const livenessIds = [...new Set([...item.memberIds, ...item.gateMemberIds])]
+    if (livenessIds.some(id => reconfiguredIds.has(id))) continue
     if (!livenessIds.every(id => finalPositions.has(id))) continue
     const record: DeferredMatch = {
       id: nextDeferredId++,

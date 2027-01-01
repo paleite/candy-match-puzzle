@@ -56,6 +56,22 @@ function occupantPositions(board: Board): Map<number, number> {
   return positions
 }
 
+/** Drop deferred formations whose member or gate-cell lifecycle binding was consumed. */
+export function pruneDeferredByOccupantIds(context: MatchContext, occupantIds: Iterable<number>): MatchContext {
+  const consumed = new Set(occupantIds)
+  if (!consumed.size) return context
+  let changed = false
+  const deferred = new Map<number, DeferredMatch>()
+  for (const [id, record] of context.deferred) {
+    const livenessIds = record.gateMemberIds?.length
+      ? [...record.memberIds, ...record.gateMemberIds]
+      : record.memberIds
+    if (livenessIds.some(memberId => consumed.has(memberId))) changed = true
+    else deferred.set(id, record)
+  }
+  return changed ? { ...context, deferred } : context
+}
+
 /** Drop deferred formations that lost a member and retain independent owners only through surviving formations. */
 export function pruneDeferredAfterDamage(context: MatchContext, board: Board): MatchContext {
   const positions = occupantPositions(board)

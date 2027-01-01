@@ -1,5 +1,6 @@
 import { acceptCommand } from './command-resolution'
 import { isTemporaryWrapped } from './eligibility'
+import { hasLegalCommand } from './legal-commands'
 import { emptyMatchContext, pendingContextCauses } from './match-context'
 import { resolveMatches } from './match-resolution'
 import { clearWaves } from './match-wave'
@@ -7,7 +8,7 @@ import { hudPresentation, type PresentationPayload } from './presentation'
 import { nextRandom } from './random'
 import { emitPresentation, type Resolution, type ResolutionRules } from './resolution'
 import { finalizeAttempt, objectivesComplete,objectiveState } from './scoring'
-import { hasLegalCommand, shuffleEligible } from './shuffle'
+import { shuffleEligible } from './shuffle'
 import { spawnDispensers } from './spawn'
 import { advanceSugarCrush, beginSugarCrush } from './sugar-crush'
 import { resolveStabilityTick } from './temporary-wrapped'
@@ -64,6 +65,9 @@ function evaluateTerminal(state: Resolution): Resolution {
     return emitPresentation({ ...state, game: lost }, hudPresentation(lost))
   }
   if (hasLegalCommand(game)) return state
+  // Dead-board recovery shares the bounded meaningful-shuffle contract with the
+  // manual booster: exhaustion finalizes the attempt as failed and never increments
+  // the automatic shuffle counter; success increments it once and emits the moves.
   const shuffled = shuffleEligible(game)
   if (shuffled.game) {
     const nextGame = { ...shuffled.game, shuffles: game.shuffles + 1 }

@@ -3,7 +3,7 @@ import type { Board, TemporaryWrappedRequest } from './core'
 import { areaCells } from './effects'
 import { isTemporaryWrapped } from './eligibility'
 import { schedule } from './event-queue'
-import { type DamagePresentationEvent, executeEffects } from './execute-effects'
+import { type DamagePresentationEvent, executeEffects,type PresentationCause } from './execute-effects'
 import { startWave, storeWave } from './match-wave'
 import { hudPresentation, type PresentationPayload } from './presentation'
 import { emitPresentation, type Resolution, synchronizeLifecycle } from './resolution'
@@ -44,6 +44,48 @@ export function insertTemporaryWrapped(
   }
   const next: Resolution = { ...state, game: { ...state.game, board, nextId } }
   return synchronizeLifecycle(spawns.length ? emitPresentation(next, ...spawns) : next)
+}
+
+function retireSurvivorPresentation(
+  presentation: readonly PresentationPayload[],
+  trigger: Readonly<{ index: number; occupantId: number }>,
+  source: PresentationCause,
+): PresentationPayload[] {
+  const events = [...presentation]
+  const damageIndex = events.findIndex(event => event.kind === 'damage')
+  if (damageIndex < 0) return events
+  const damage = events[damageIndex]
+  if (!damage || damage.kind !== 'damage') return events
+  let removeEnd = damageIndex + 1
+  while (removeEnd < events.length && events[removeEnd]!.kind === 'remove') removeEnd++
+  if (!damage.removedIds.includes(trigger.occupantId)) {
+    const removedCells = new Map<number, number>()
+    for (let index = damageIndex + 1; index < removeEnd; index++) {
+      const event = events[index]!
+      if (event.kind === 'remove') removedCells.set(event.occupantId, event.cell)
+    }
+    const removedIds = [...damage.removedIds]
+    const at = removedIds.findIndex(id => {
+      const cell = removedCells.get(id)
+      return cell !== undefined && cell > trigger.index
+    })
+    if (at < 0) removedIds.push(trigger.occupantId)
+    else removedIds.splice(at, 0, trigger.occupantId)
+    events[damageIndex] = { ...damage, removedIds }
+  }
+  let position = damageIndex + 1
+  while (position < removeEnd) {
+    const event = events[position]!
+    if (event.kind === 'remove' && event.cell > trigger.index) break
+    position++
+  }
+  events.splice(position, 0, {
+    kind: 'remove',
+    occupantId: trigger.occupantId,
+    cell: trigger.index,
+    cause: source,
+  })
+  return events
 }
 
 /** Ensure the next stability boundary is evaluated while a temporary wrapped is on the board. */
@@ -114,9 +156,30 @@ export function resolveStabilityTick(initial: Resolution): Resolution {
       const source = { special: 'wrapped' as const, anchor: trigger.index, occupantId: trigger.sourceId }
       const executed = executeEffects({ ...state.game, board: before }, [{ cells: targetCells, source }], wave)
       wave = executed.wave
-      const scored = executed.removedIds.has(trigger.occupantId) ? awardScore(executed.game, scorePoints.specialRemoval - scorePoints.candyRemoval) : executed.game
-      const moving = new Set([...state.moving].filter(id => !executed.removedIds.has(id)))
-      const settling = new Set([...state.settling].filter(id => !executed.removedIds.has(id)))
+      let blastGame = executed.game
+      let blastRemovedIds: ReadonlySet<number> = executed.removedIds
+      let blastPresentation = executed.presentation
+      let scoreAdjustment: number
+      if (executed.removedIds.has(trigger.occupantId)) {
+        scoreAdjustment = scorePoints.specialRemoval - scorePoints.candyRemoval
+      } else {
+        // An overlay on the trigger cell can absorb the blast's cell damage
+        // while the ordinary proxy survives. The second explosion always ends
+        // the temporary wrapped lifecycle regardless of overlay absorption.
+        const retiredBoard = [...blastGame.board]
+        const survivor = retiredBoard[trigger.index]
+        if (survivor?.id === trigger.occupantId) retiredBoard[trigger.index] = null
+        const remaining = trigger.color === state.game.level.targetColor
+          ? Math.max(0, blastGame.remaining - 1)
+          : blastGame.remaining
+        blastGame = { ...blastGame, board: retiredBoard, remaining }
+        blastRemovedIds = new Set([...executed.removedIds, trigger.occupantId])
+        blastPresentation = retireSurvivorPresentation(executed.presentation, trigger, source)
+        scoreAdjustment = scorePoints.specialRemoval
+      }
+      const scored = awardScore(blastGame, scoreAdjustment)
+      const moving = new Set([...state.moving].filter(id => !blastRemovedIds.has(id)))
+      const settling = new Set([...state.settling].filter(id => !blastRemovedIds.has(id)))
       state = { ...state, game: scored, moving, settling, activeCauses: trigger.causes }
       state = recordDamage(state, scored, trigger.causes)
       state = storeWave(state, wave)
@@ -130,7 +193,7 @@ export function resolveStabilityTick(initial: Resolution): Resolution {
         phase: 'second',
         targetCells: targetCells.filter(cell => cell !== trigger.index),
       }
-      state = emitPresentation(state, wrappedEvent, ...executed.presentation, ...(scored !== executed.game ? [hudPresentation(scored)] : []))
+      state = emitPresentation(state, wrappedEvent, ...blastPresentation, ...(scored !== executed.game ? [hudPresentation(scored)] : []))
       if (executed.temporaryWrapped.length) state = insertTemporaryWrapped(state, executed.temporaryWrapped, trigger.causes)
       changed = true
     }

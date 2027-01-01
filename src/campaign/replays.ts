@@ -9,6 +9,12 @@ import { GameStateSchema, snapshotFromGame } from './game-state'
 
 const replaysKey = 'candy-match-puzzle:replays:v1'
 export const MAX_STORED_REPLAYS = 200
+/**
+ * Increment when a gameplay semantics change makes recorded commands or
+ * occupant IDs incompatible with older replays. Revision 2 marks the
+ * in-place match-creation identity semantics introduced in e7ffb22.
+ */
+export const REPLAY_ENGINE_REVISION = 2
 
 const OccupantReferenceSchema = z.object({
   index: z.number().int().min(0).max(63),
@@ -44,6 +50,7 @@ export const WinningReplaySchema = z.object({
   levelId: z.string().min(1),
   wonAt: z.string().min(1),
   initialGame: GameStateSchema,
+  engineRevision: z.number().int().positive().optional(),
   moves: z.array(ReplayMoveSchema),
   result: ReplayResultSchema,
 }).strict()
@@ -58,6 +65,7 @@ const ReplayStoreSchema = z.object({
 export const ReplayExportSchema = z.object({
   version: z.literal(1),
   exportedAt: z.string().min(1),
+  engineRevision: z.number().int().positive().optional(),
   levels: z.record(z.string(), LevelSchema),
   replays: z.array(WinningReplaySchema),
 }).strict()
@@ -102,6 +110,7 @@ export function createWinningReplay(
     levelId,
     wonAt: now.toISOString(),
     initialGame: snapshotFromGame(initialGame),
+    engineRevision: REPLAY_ENGINE_REVISION,
     moves: [...moves],
     result: {
       score: result.score,
@@ -120,6 +129,7 @@ export function buildReplayExport(replays: readonly WinningReplay[], exportedAt:
   const payload = ReplayExportSchema.parse({
     version: 1,
     exportedAt: exportedAt.toISOString(),
+    engineRevision: REPLAY_ENGINE_REVISION,
     levels: includedLevels,
     replays: [...replays],
   })

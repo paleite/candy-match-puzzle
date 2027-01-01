@@ -506,6 +506,20 @@ class PlanBuilder {
     return false
   }
 
+  private creationTrigger(event: CreationEvent): DepCandidate | null {
+    for (let index = this.recording.events.length - 1; index >= 0; index--) {
+      const candidate = this.recording.events[index]!
+      if (candidate.sequence >= event.sequence) continue
+      if (candidate.kind !== 'damage') continue
+      if (!candidate.cells.includes(event.anchor) || !candidate.removedIds.includes(event.occupantId)) continue
+      const op = this.opsById.get(`op-${candidate.id}`)
+      if (!op) break
+      const delay = op.kind === 'effect' && op.event.kind === 'damage' && op.cellDelays ? op.cellDelays[event.anchor] ?? 0 : 0
+      return { op, milestone: 'start', offset: delay }
+    }
+    return null
+  }
+
   creation(event: CreationEvent): void {
     const deps: DepCandidate[] = [...this.baseDeps]
     const empty = this.cellEmptyOp.get(event.anchor)
@@ -513,6 +527,10 @@ class PlanBuilder {
     // Native ConfigureBoardItem reconfigures the anchor's existing occupant ID
     // in place, so the creation must follow that occupant's earlier ops.
     this.involvedReadyDeps([event.occupantId], deps)
+    // The anchor remove event is suppressed for in-place creation, so depend on
+    // the specific damage that consumed the anchor occupant instead.
+    const trigger = this.creationTrigger(event)
+    if (trigger) deps.push(trigger)
     // Gravity can start at reveal for any newly formed special. Activation
     // still waits for the full creation effect through creationDeps. Only
     // transport after this creation in the same occupant lifecycle counts;

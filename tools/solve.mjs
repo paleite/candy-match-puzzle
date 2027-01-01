@@ -39,6 +39,7 @@ try {
   console.log(JSON.stringify({
     level: level.id, moves: level.moves, split, width, budget, runs,
     greedyWins: attempts.filter(a => a.greedy.won).length,
+    greedyEngineFailures: attempts.filter(a => a.greedy.engineFailed === true).length,
     beamWins: attempts.filter(a => a.beam.reason === 'won').length,
     attempts,
   }, null, 2))

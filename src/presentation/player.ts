@@ -96,7 +96,11 @@ export class PresentationPlayer {
     this.schedule(plan.duration, () => {
       if (!this.active || generation !== this.generation) return
       this.active = false
+      this.paused = false
       this.renderer.applyState(plan.final)
+      for (const task of this.tasks) task.cancel()
+      this.tasks = []
+      this.handles = []
       this.completionCount++
       this.onComplete?.(generation)
     })
@@ -156,7 +160,16 @@ export class PresentationPlayer {
   }
 
   private schedule(delay: number, callback: () => void): void {
-    const task = this.clock.delay(Math.max(0, delay), callback)
-    this.tasks.push(task)
+    const entry: { task: PlaybackTask | null; fired: boolean } = { task: null, fired: false }
+    const task = this.clock.delay(Math.max(0, delay), () => {
+      entry.fired = true
+      if (entry.task) {
+        const index = this.tasks.indexOf(entry.task)
+        if (index >= 0) this.tasks.splice(index, 1)
+      }
+      callback()
+    })
+    entry.task = task
+    if (!entry.fired) this.tasks.push(task)
   }
 }

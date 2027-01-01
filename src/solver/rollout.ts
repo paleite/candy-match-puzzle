@@ -1,12 +1,20 @@
 import { createGame, type Game, move } from '../domain/core'
+import { legalCommands } from '../domain/legal-commands'
 import { deriveItemRng } from '../domain/random'
 import { objectiveShortfall, objectiveState } from '../domain/scoring'
 import type { Level } from '../levels/schema'
 import { chooseMove } from '../simulation/simulator'
-import { swaps } from './beam'
 
 type Swap = readonly [number, number]
 type Options = { samples: number; depth: number }
+
+export type RolloutAttemptResult = Readonly<{
+  won: boolean
+  engineFailed: boolean
+  movesLeft: number
+  shortfall: number
+  path: readonly Swap[]
+}>
 
 function shortfall(game: Game): number {
   return objectiveShortfall(objectiveState(game))
@@ -23,7 +31,8 @@ export function chooseRollout(board: Omit<Game, 'seed' | 'itemRng'>, { samples, 
   let best: Swap | undefined
   let bestValue = -Infinity
   const initial = Math.max(1, shortfall(scenarios[0]!))
-  for (const swap of swaps(scenarios[0]!)) {
+  for (const command of legalCommands(scenarios[0]!)) {
+    const swap: Swap = [command.first.index, command.second.index]
     let value = 0
     for (const scenario of scenarios) {
       let result = move(scenario, ...swap).game
@@ -44,7 +53,7 @@ export function chooseRollout(board: Omit<Game, 'seed' | 'itemRng'>, { samples, 
   return best
 }
 
-export function rolloutAttempt(level: Level, seed: number, options: Options) {
+export function rolloutAttempt(level: Level, seed: number, options: Options): RolloutAttemptResult {
   let game = createGame(seed, level)
   const path: Swap[] = []
   while (game.status === 'playing' && game.moves > 0) {
@@ -74,9 +83,14 @@ export function rolloutAttempt(level: Level, seed: number, options: Options) {
     path.push(swap)
     game = next
   }
-  if (game.status === 'failed') throw new Error('Engine failed on ' + level.id + ' seed ' + seed)
   let replay = createGame(seed, level)
   for (const swap of path) replay = move(replay, ...swap).game
   if (JSON.stringify(replay) !== JSON.stringify(game)) throw new Error('Rollout path failed replay')
-  return { won: game.status === 'won', movesLeft: game.result?.movesRemaining ?? game.moves, shortfall: shortfall(game), path }
+  return {
+    won: game.status === 'won',
+    engineFailed: game.status === 'failed',
+    movesLeft: game.result?.movesRemaining ?? game.moves,
+    shortfall: shortfall(game),
+    path,
+  }
 }

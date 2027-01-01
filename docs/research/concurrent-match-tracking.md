@@ -109,3 +109,16 @@ The static follow-up above settled the questions that can be answered without ru
 6. Native removal/visible timing vs logical eligibility; no gameplay threshold should be tuned to sprite delay.
 7. Separate age-gate runs for diagonal/portal/spawn/interrupted-fall variants, explicit stripe-destruction/replacement, remaining combinations and a full solver search if experimental solver use is desired.
 8. Native match-creation anchor selection (`sub_31e0880`): bbox-cross candidate order, cap 7, swap-coordinate priority, matcher RNG callback, and unresolved item-type predicates `+0xb6`/`+0xa8`/`+0xda`; project retains Flash ordered-cell selection pending a mapping decision.
+
+## Comprehensive correctness pass follow-up (2027-01-01)
+
+The [comprehensive correctness pass](../implementation/comprehensive-correctness-pass-2027-01-01.md) added permanent multi-session and lifecycle regression coverage and closed these concurrent-ownership gaps:
+
+| Finding | Change | Permanent verification |
+| --- | --- | --- |
+| Shadow mode lost its config/observations after one turn; shadow cache leaked onto authoritative `Game` | Explicit `ShadowDiagnosticSession`, `ResolutionOptions.shadowSession` and `shadowDiagnosticSession(state)`; shadow authority fields never written; shadow idle cache is resolution-local | `tests/domain/shadow-session.test.ts` |
+| Coalesced match requests dropped causes/swap exemptions; exemptions leaked across unrelated causes | Merge every cause and canonicalize/dedupe swap pairs; cause-scoped exemptions for overlapping local causes/uncaused formations | `tests/domain/concurrent-match-requests.test.ts`, `tests/domain/concurrent-match-lifecycle.test.ts` |
+| Color Bomb exclusion scraped presentation events; deferred records survived in-place reconfiguration | `MatchResolutionMetadata` (`createdOccupantIds`, `reconfiguredLifecycleIds`) returned from `resolveMatches`; `pruneDeferredByOccupantIds` called by command resolution | `tests/domain/match-lifecycle-binding.test.ts`, `tests/domain/command-resolution.test.ts` |
+| Overlay absorbed a temporary wrapped second blast, leaving an orphaned proxy | Force-retire the temporary wrapped occupant with removal/scoring/HUD presentation and moving/settling cancellation | `tests/domain/concurrent-match-lifecycle.test.ts` |
+
+Remaining open items above are unchanged; full verification evidence is recorded in the correctness-pass tracking document.

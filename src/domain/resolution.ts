@@ -10,6 +10,7 @@ import {
   initializeLifecycle,
   reconcileLifecycle,
   resetIdleSamples,
+  type StoredIdleSamples,
 } from './lifecycle'
 import { emptyMatchContext, type MatchContext } from './match-context'
 import {
@@ -22,7 +23,20 @@ import { appendPresentation, emptyPresentationLog, hudPresentation, type Present
 import { finalizeAttempt } from './scoring'
 import { applyTransport, planTransport } from './transport'
 
-export type MatchRequest = Readonly<{ causes?: Causes; swapCells?: readonly [number, number] }>
+/**
+ * Pass-local coordinate exemption associated with the causes of the command
+ * that supplied the swap. Preserved independently when match requests coalesce
+ * so a pending formation cannot inherit an unrelated command's exemption.
+ */
+export type MatchSwapExemption = Readonly<{
+  causes: Causes
+  swapCells: readonly [number, number]
+}>
+export type MatchRequest = Readonly<{
+  causes?: Causes
+  swapCells?: readonly [number, number]
+  swapExemptions?: readonly MatchSwapExemption[]
+}>
 export type ResolutionEvent =
   | { kind: 'input'; command: SwapCommand }
   | { kind: 'arrival'; occupantId: number; destination: number }
@@ -59,7 +73,22 @@ export type Resolution = Readonly<{
   stability: StabilityState
   sugarCrush: SugarCrushState | null
 }>
-export type ResolutionOptions = Readonly<{ matchEligibility?: MatchEligibilityConfig }>
+/**
+ * Explicit shadow-mode diagnostic state threaded across turns. Shadow
+ * resolutions never write experimental fields into the authoritative `Game`;
+ * callers continue a multi-turn comparison by passing the session extracted
+ * from the previous resolution into `createResolution`.
+ */
+export type ShadowDiagnosticSession = Readonly<{
+  matchEligibility: Readonly<{ mode: 'shadow'; threshold: number }>
+  lifecycle: StoredIdleSamples
+  boardAllIdle: boolean
+  observations: readonly MatchObservation[]
+}>
+export type ResolutionOptions = Readonly<{
+  matchEligibility?: MatchEligibilityConfig
+  shadowSession?: ShadowDiagnosticSession
+}>
 function withoutExperimentalFields(game: Game): Game {
   if (game.matchEligibility === undefined && game.lifecycle === undefined && game.boardAllIdle === undefined) return game
   const stripped: Game = { ...game }
@@ -69,24 +98,44 @@ function withoutExperimentalFields(game: Game): Game {
   return stripped
 }
 export function createResolution(game: Game, options: ResolutionOptions = {}): Resolution {
-  const matchEligibility = normalizeMatchEligibility(options.matchEligibility ?? game.matchEligibility)
+  const session = options.shadowSession
+  if (session) {
+    const sessionConfig = normalizeMatchEligibility(session.matchEligibility)
+    if (sessionConfig.mode !== 'shadow') throw new Error('Shadow diagnostic session must use shadow mode')
+    if (options.matchEligibility) {
+      const requested = normalizeMatchEligibility(options.matchEligibility)
+      if (requested.mode !== sessionConfig.mode || requested.threshold !== sessionConfig.threshold) {
+        throw new Error('Conflicting match eligibility and shadow diagnostic session configuration')
+      }
+    }
+  }
+  const matchEligibility = normalizeMatchEligibility(options.matchEligibility ?? session?.matchEligibility ?? game.matchEligibility)
   const empty = new Set<number>()
   const lifecycle = matchEligibility.mode === 'baseline'
     ? new Map<number, number>()
-    : game.lifecycle
-      ? reconcileLifecycle(decodeIdleSamples(game.lifecycle), game.board, empty, empty, 0)
-      : initializeLifecycle(game.board)
+    : session
+      ? reconcileLifecycle(decodeIdleSamples(session.lifecycle), game.board, empty, empty, 0)
+      : game.lifecycle
+        ? reconcileLifecycle(decodeIdleSamples(game.lifecycle), game.board, empty, empty, 0)
+        : initializeLifecycle(game.board)
   // Native CBoard starts with +0x48 = 0 (active) and never refreshes it during
-  // board setup. Non-baseline resolutions therefore inherit the persisted
-  // cache, defaulting to active on the first pass.
-  const boardAllIdle = matchEligibility.mode === 'baseline' ? false : game.boardAllIdle ?? false
+  // board setup. Age-gated resolutions inherit the persisted cache, defaulting
+  // to active on the first pass; a shadow diagnostic session carries its own
+  // cache and otherwise starts active.
+  const boardAllIdle = matchEligibility.mode === 'baseline'
+    ? false
+    : session
+      ? session.boardAllIdle
+      : game.boardAllIdle ?? false
   const stripped = withoutExperimentalFields(game)
+  // Shadow mode is read-only diagnostics: it must not persist experimental
+  // fields onto the authoritative game returned from resolution.
   const seededGame = matchEligibility.mode === 'baseline'
     ? stripped
     : matchEligibility.mode === 'age-gate'
       ? { ...stripped, matchEligibility, lifecycle: encodeIdleSamples(lifecycle, game.board, empty, empty, 0), boardAllIdle }
-      : { ...stripped, boardAllIdle }
-  return { game: seededGame, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), matchEligibility, lifecycle, boardAllIdle, matchObservations: [], presentation: emptyPresentationLog(), wave: emptyWaveState(), stability: { previousReasonableStable: false }, sugarCrush: null }
+      : stripped
+  return { game: seededGame, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), matchEligibility, lifecycle, boardAllIdle, matchObservations: session ? [...session.observations] : [], presentation: emptyPresentationLog(), wave: emptyWaveState(), stability: { previousReasonableStable: false }, sugarCrush: null }
 }
 /** Reconcile occupant lifecycle state after a board/event transition. */
 export function synchronizeLifecycle(
@@ -134,37 +183,100 @@ export function resetIdleLifecycle(
  * cached value is refreshed only after a pass, never read live by the gate.
  */
 export function refreshBoardIdleCache(state: Resolution): Resolution {
-  if (state.matchEligibility.mode === 'baseline') return state
+  const mode = state.matchEligibility.mode
+  if (mode === 'baseline') return state
   const active = state.moving.size > 0 || state.settling.size > 0 || state.queue.pending.some(event =>
     event.payload.kind === 'transport' ||
     (event.payload.kind === 'arrival' && state.moving.has(event.payload.occupantId)),
   )
   const boardAllIdle = !active
-  if (state.boardAllIdle === boardAllIdle && state.game.boardAllIdle === boardAllIdle) return state
+  if (state.boardAllIdle === boardAllIdle && (mode !== 'age-gate' || state.game.boardAllIdle === boardAllIdle)) return state
+  if (mode !== 'age-gate') return { ...state, boardAllIdle }
   return { ...state, boardAllIdle, game: { ...state.game, boardAllIdle } }
 }
 
-function mergeMatchRequests(left: MatchRequest | undefined, right: MatchRequest | undefined): MatchRequest | undefined {
-  if (!left) return right
-  if (!right) return left
-  const causes = mergeCauses(left.causes ?? [], right.causes ?? [])
-  const swapCells = left.swapCells ?? right.swapCells
-  if (!causes.length && !swapCells) return undefined
+/**
+ * Snapshot the diagnostic state of a shadow-mode resolution so the next
+ * resolution can continue the same session across turns.
+ */
+export function shadowDiagnosticSession(state: Resolution): ShadowDiagnosticSession {
+  if (state.matchEligibility.mode !== 'shadow') throw new Error('Shadow diagnostic session requires a shadow-mode resolution')
   return {
-    ...(causes.length ? { causes } : {}),
-    ...(swapCells ? { swapCells } : {}),
+    matchEligibility: { mode: 'shadow', threshold: state.matchEligibility.threshold },
+    lifecycle: encodeIdleSamples(state.lifecycle, state.game.board, state.moving, state.settling, state.queue.tick),
+    boardAllIdle: state.boardAllIdle,
+    observations: [...state.matchObservations],
   }
+}
+
+function sameCauses(left: Causes, right: Causes): boolean {
+  return left.length === right.length && left.every((cause, index) => cause === right[index])
+}
+
+function normalizeSwapExemptions(entries: readonly MatchSwapExemption[]): readonly MatchSwapExemption[] {
+  const normalized: MatchSwapExemption[] = []
+  for (const entry of entries) {
+    const causes = mergeCauses(entry.causes)
+    const first = entry.swapCells[0]
+    const second = entry.swapCells[1]
+    if (normalized.some(existing =>
+      sameCauses(existing.causes, causes) && existing.swapCells[0] === first && existing.swapCells[1] === second)) continue
+    normalized.push({ causes, swapCells: [first, second] })
+  }
+  return normalized.sort((left, right) => {
+    const length = Math.min(left.causes.length, right.causes.length)
+    for (let index = 0; index < length; index++) {
+      const difference = left.causes[index]! - right.causes[index]!
+      if (difference) return difference
+    }
+    return left.causes.length - right.causes.length ||
+      left.swapCells[0] - right.swapCells[0] ||
+      left.swapCells[1] - right.swapCells[1]
+  })
+}
+
+/** Coordinate exemptions carried by a request, each scoped to its command causes. */
+export function matchSwapExemptions(request: MatchRequest | undefined): readonly MatchSwapExemption[] {
+  if (!request) return []
+  const entries: MatchSwapExemption[] = [...(request.swapExemptions ?? [])]
+  if (request.swapCells) entries.push({ causes: request.causes ?? [], swapCells: request.swapCells })
+  return normalizeSwapExemptions(entries)
+}
+
+function buildMatchRequest(causes: Causes, swapExemptions: readonly MatchSwapExemption[]): MatchRequest | undefined {
+  const normalizedCauses = mergeCauses(causes)
+  const exemptions = normalizeSwapExemptions(swapExemptions)
+  if (!normalizedCauses.length && !exemptions.length) return undefined
+  if (exemptions.length === 1 && sameCauses(exemptions[0]!.causes, normalizedCauses)) {
+    return {
+      ...(normalizedCauses.length ? { causes: normalizedCauses } : {}),
+      swapCells: exemptions[0]!.swapCells,
+    }
+  }
+  return {
+    ...(normalizedCauses.length ? { causes: normalizedCauses } : {}),
+    ...(exemptions.length ? { swapExemptions: exemptions } : {}),
+  }
+}
+
+function mergeMatchRequests(left: MatchRequest | undefined, right: MatchRequest | undefined): MatchRequest | undefined {
+  const causes = mergeCauses(left?.causes ?? [], right?.causes ?? [])
+  const exemptions = [...matchSwapExemptions(left), ...matchSwapExemptions(right)]
+  return buildMatchRequest(causes, exemptions)
 }
 
 function sameMatchRequest(left: MatchRequest | undefined, right: MatchRequest | undefined): boolean {
   if (left === right) return true
-  if (!left || !right) return false
-  const leftCauses = left.causes ?? []
-  const rightCauses = right.causes ?? []
-  if (leftCauses.length !== rightCauses.length) return false
-  if (leftCauses.some((cause, index) => cause !== rightCauses[index])) return false
-  if (!left.swapCells || !right.swapCells) return left.swapCells === right.swapCells
-  return left.swapCells[0] === right.swapCells[0] && left.swapCells[1] === right.swapCells[1]
+  if (!sameCauses(mergeCauses(left?.causes ?? []), mergeCauses(right?.causes ?? []))) return false
+  const leftExemptions = matchSwapExemptions(left)
+  const rightExemptions = matchSwapExemptions(right)
+  if (leftExemptions.length !== rightExemptions.length) return false
+  return leftExemptions.every((entry, index) => {
+    const other = rightExemptions[index]!
+    return sameCauses(entry.causes, other.causes) &&
+      entry.swapCells[0] === other.swapCells[0] &&
+      entry.swapCells[1] === other.swapCells[1]
+  })
 }
 
 /** Keep at most one pending match wakeup at the earliest required tick. */
@@ -173,15 +285,24 @@ export function scheduleMatchWakeup(state: Resolution, tick: number, request?: M
   const matches = state.queue.pending.filter(event => event.payload.kind === 'match')
   const earliest = matches[0]
   if (earliest && earliest.tick <= requested) {
-    if (!request) return state
-    const merged = mergeMatchRequests(earliest.payload.kind === 'match' ? earliest.payload.request : undefined, request)
-    if (sameMatchRequest(earliest.payload.kind === 'match' ? earliest.payload.request : undefined, merged)) return state
-    const pending = state.queue.pending.map(event => event === earliest
-      ? { ...event, payload: { kind: 'match' as const, ...(merged ? { request: merged } : {}) } }
-      : event)
+    if (!request && matches.length === 1) return state
+    let merged = earliest.payload.kind === 'match' ? earliest.payload.request : undefined
+    for (const event of matches.slice(1)) {
+      if (event.payload.kind === 'match') merged = mergeMatchRequests(merged, event.payload.request)
+    }
+    merged = mergeMatchRequests(merged, request)
+    const earliestRequest = earliest.payload.kind === 'match' ? earliest.payload.request : undefined
+    const pending = state.queue.pending
+      .filter(event => event === earliest || event.payload.kind !== 'match')
+      .map(event => event === earliest && !sameMatchRequest(earliestRequest, merged)
+        ? { ...event, payload: { kind: 'match' as const, ...(merged ? { request: merged } : {}) } }
+        : event)
     return { ...state, queue: { ...state.queue, pending } }
   }
-  const effectiveRequest = mergeMatchRequests(request, earliest?.payload.kind === 'match' ? earliest.payload.request : undefined)
+  let effectiveRequest = request
+  for (const event of matches) {
+    if (event.payload.kind === 'match') effectiveRequest = mergeMatchRequests(effectiveRequest, event.payload.request)
+  }
   const remaining = matches.length ? state.queue.pending.filter(event => event.payload.kind !== 'match') : state.queue.pending
   const payload: ResolutionEvent = { kind: 'match', ...(effectiveRequest ? { request: effectiveRequest } : {}) }
   const queue = schedule({ ...state.queue, pending: remaining }, requested, 'match', payload)

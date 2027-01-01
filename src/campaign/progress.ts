@@ -7,7 +7,7 @@ import type { AttemptResult } from '../domain/scoring'
 import { levels } from '../levels/campaign'
 import type { Level } from '../levels/schema'
 import { gameFromState, GameStateSchema, snapshotFromGame } from './game-state'
-import { ActiveReplaySchema } from './replays'
+import { ActiveReplaySchema, REPLAY_ENGINE_REVISION } from './replays'
 
 const v2Key = 'candy-match-puzzle:progress:v2'
 const v1Key = 'candy-match-puzzle:progress:v1'
@@ -151,6 +151,7 @@ export function saveProgress(progress: Progress): boolean {
 const AttemptSchema = GameStateSchema.extend({
   version: z.literal(1),
   levelId: z.string().min(1),
+  engineRevision: z.number().int().positive().optional(),
   replay: ActiveReplaySchema.optional(),
 }).strict()
 
@@ -171,6 +172,10 @@ export function loadAttempt(): Readonly<{ game: Game; level: Level; replay: Atte
       return null
     }
     const attempt = parsed.data
+    if (attempt.engineRevision !== undefined && attempt.engineRevision !== REPLAY_ENGINE_REVISION) {
+      localStorage.removeItem(attemptKey)
+      return null
+    }
     if (attempt.remaining > level.targetCount) {
       localStorage.removeItem(attemptKey)
       return null
@@ -193,6 +198,7 @@ export function saveAttempt(game: Game, replay?: AttemptReplay): boolean {
     localStorage.setItem(attemptKey, JSON.stringify(AttemptSchema.parse({
       version: 1,
       levelId: game.level.id,
+      engineRevision: REPLAY_ENGINE_REVISION,
       ...snapshotFromGame(game),
       ...(replay ? { replay: { initial: snapshotFromGame(replay.initial), moves: replay.moves } } : {}),
     })))

@@ -7,9 +7,10 @@ import { inFlightIds } from './eligibility'
 import { schedule } from './event-queue'
 import { type DamagePresentationEvent, type Effect, executeEffects } from './execute-effects'
 import { createSwapDescriptor, type SwapCommand } from './interaction'
-import { resolveMatches } from './match-resolution'
+import { pruneDeferredByOccupantIds } from './match-context'
+import { type MatchResolutionMetadata, resolveMatches } from './match-resolution'
 import { startWave, storeWave } from './match-wave'
-import { emitPresentation, resetIdleLifecycle, type Resolution, scheduleMatchWakeup, synchronizeLifecycle } from './resolution'
+import { emitPresentation, type MatchRequest, resetIdleLifecycle, type Resolution, scheduleMatchWakeup, synchronizeLifecycle } from './resolution'
 import { awardScore, scorePoints } from './scoring'
 import { specialCells } from './special-effects'
 import { eligibleGroups } from './specials'
@@ -18,6 +19,11 @@ import { ensureStabilityTick, insertTemporaryWrapped } from './temporary-wrapped
 /** Called only after identity and eligibility validation. */
 export function acceptCommand(state: Resolution, command: SwapCommand): Resolution {
   const first = command.first.index, second = command.second.index
+  const swapWakeup: MatchRequest | undefined = state.matchEligibility.mode === 'baseline'
+    ? undefined
+    : state.activeCauses.length
+      ? { swapExemptions: [{ causes: [...state.activeCauses], swapCells: [first, second] }] }
+      : { swapCells: [first, second] }
   const board = [...state.game.board]
   const left = board[first]!, right = board[second]!
   board[first] = right
@@ -154,22 +160,21 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   if (colorBombPlan) {
     // Flash resolves a match formed by the swap before the Color Bomb's
     // deferred target-color plan removes surviving snapshot targets.
-    const presentationBefore = state.presentation.events.length
+    const metadata: MatchResolutionMetadata = {
+      createdOccupantIds: new Set<number>(),
+      reconfiguredLifecycleIds: new Set<number>(),
+    }
     const matched = resolveMatches(
       state,
       { causes: state.activeCauses, swapCells: [first, second] },
       new Set([colorBombPlan.occupantId]),
-    )
-    const matchCreatedIds = new Set(
-      matched.presentation.events
-        .slice(presentationBefore)
-        .flatMap(event => event.kind === 'creation' ? [event.occupantId] : []),
+      metadata,
     )
     return synchronizeLifecycle(resolveColorBombActivation(
       matched,
       colorBombPlan,
-      state.matchEligibility.mode === 'baseline' ? undefined : { swapCells: [first, second] },
-      matchCreatedIds,
+      swapWakeup,
+      metadata.createdOccupantIds,
     ))
   }
   if (!effects.length) {
@@ -187,11 +192,8 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   ]
   let next: Resolution = emitPresentation({ ...stored, moving, settling }, ...(bombEvent ? [bombEvent] : []), ...(wrappedStripeEvent ? [wrappedStripeEvent] : []), ...crossEvents, ...firstWrappedEvents, ...conversionEvents, ...damage.presentation)
   next = resetIdleLifecycle(next, convertedIds)
-  next = scheduleMatchWakeup(
-    next,
-    next.queue.tick,
-    state.matchEligibility.mode === 'baseline' ? undefined : { swapCells: [first, second] },
-  )
+  if (convertedIds.length) next = { ...next, matchContext: pruneDeferredByOccupantIds(next.matchContext, convertedIds) }
+  next = scheduleMatchWakeup(next, next.queue.tick, swapWakeup)
   if (temporaryRequests.length) next = insertTemporaryWrapped(next, temporaryRequests, state.activeCauses)
   next = ensureStabilityTick(next)
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }

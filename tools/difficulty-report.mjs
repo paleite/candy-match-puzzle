@@ -113,6 +113,7 @@ function levelFingerprint(level) {
   // Cover fields that can change simulation, structure or opening-seed results.
   const difficultyFields = {
     version: level.version,
+    mode: level.mode,
     moves: level.moves,
     topology: level.topology,
     targetColor: level.targetColor,
@@ -207,6 +208,7 @@ function evaluateReport(report) {
   const e = report.evaluation
   return {
     problems: structuralProblems(report.structure),
+    engineFailures: c.engineFailures + e.engineFailures,
     aboveFloor: c.winRate >= MIN_WIN_RATE && e.winRate >= MIN_WIN_RATE,
     notTooEasy: c.winRate <= MAX_WIN_RATE && e.winRate <= MAX_WIN_RATE,
   }
@@ -325,15 +327,18 @@ try {
     console.log('Components = disconnected playable regions; smallest component size is shown in parentheses.')
     console.log('Run with --runs 100 for stronger estimates; calibration and evaluation use separate seed ranges.')
     const structuralOk = evaluations.filter(evaluation => evaluation.problems.length === 0)
+    const noEngineFailures = evaluations.filter(evaluation => evaluation.engineFailures === 0)
     const aboveFloor = evaluations.filter(evaluation => evaluation.aboveFloor)
     const notTooEasy = evaluations.filter(evaluation => evaluation.notTooEasy)
     console.log('')
-    console.log(`Assessment criteria: structural warnings 0; win rate >= ${percent(MIN_WIN_RATE)} in both splits; not too easy = win rate <= ${(MAX_WIN_RATE * 100).toFixed(0)}% in both splits.`)
-    console.log(`Pass summary: structural ${structuralOk.length}/${reports.length}; above floor ${aboveFloor.length}/${reports.length}; not too easy ${notTooEasy.length}/${reports.length}.`)
+    console.log(`Assessment criteria: structural warnings 0; no engine failures; win rate >= ${percent(MIN_WIN_RATE)} in both splits; not too easy = win rate <= ${(MAX_WIN_RATE * 100).toFixed(0)}% in both splits.`)
+    console.log(`Pass summary: structural ${structuralOk.length}/${reports.length}; no engine failures ${noEngineFailures.length}/${reports.length}; above floor ${aboveFloor.length}/${reports.length}; not too easy ${notTooEasy.length}/${reports.length}.`)
     const structuralFailures = evaluations.filter(evaluation => evaluation.problems.length > 0).map(evaluation => `${evaluation.report.id} (${evaluation.problems.join(', ')})`)
+    const engineFailureLevels = evaluations.filter(evaluation => evaluation.engineFailures > 0).map(evaluation => `${evaluation.report.id} (${evaluation.engineFailures})`)
     const belowFloor = evaluations.filter(evaluation => !evaluation.aboveFloor).map(evaluation => evaluation.report.id)
     const tooEasy = evaluations.filter(evaluation => !evaluation.notTooEasy).map(evaluation => `${evaluation.report.id} (${percent(evaluation.report.calibration.winRate)}/${percent(evaluation.report.evaluation.winRate)})`)
     if (structuralFailures.length) console.log(`Structural failures: ${structuralFailures.join(', ')}`)
+    if (engineFailureLevels.length) console.log(`Engine failures: ${engineFailureLevels.join(', ')}`)
     if (belowFloor.length) console.log(`Below win-rate floor: ${belowFloor.join(', ')}`)
     if (tooEasy.length) console.log(`Too easy (>${(MAX_WIN_RATE * 100).toFixed(0)}%): ${tooEasy.join(', ')}`)
   }
@@ -341,10 +346,11 @@ try {
   const summary = {
     selected: reports.length,
     structuralPass: evaluations.filter(evaluation => evaluation.problems.length === 0).length,
+    engineFailureFree: evaluations.filter(evaluation => evaluation.engineFailures === 0).length,
     aboveFloor: evaluations.filter(evaluation => evaluation.aboveFloor).length,
     notTooEasy: evaluations.filter(evaluation => evaluation.notTooEasy).length,
   }
-  const allPass = evaluations.every(evaluation => evaluation.problems.length === 0 && evaluation.aboveFloor && evaluation.notTooEasy)
+  const allPass = evaluations.every(evaluation => evaluation.problems.length === 0 && evaluation.engineFailures === 0 && evaluation.aboveFloor && evaluation.notTooEasy)
   if (!allPass) process.exitCode = 1
   const scores = new Map()
   // Include unchanged neighbors in incremental acceptance runs.
@@ -366,7 +372,7 @@ try {
   for (const group of curve.groups) console.log(`${group.first} through ${group.last}: ${percent(group.meanEvaluationWinRate)} mean evaluation wins`)
   for (const jump of curve.jumps) console.log(`Review ${jump.from} to ${jump.to}: ${jump.points} evaluation percentage points`)
   if (options.out) {
-    await writeFile(options.out, JSON.stringify({
+    const output = JSON.stringify({
       calibrationRuns: options.calibrationRuns,
       evaluationRuns: options.evaluationRuns,
       selection: {
@@ -382,7 +388,10 @@ try {
       passed: allPass,
       summary,
       levels: reports,
-    }, null, 2))
+    }, null, 2)
+    const temp = options.out + '.' + process.pid + '.tmp'
+    await writeFile(temp, output + '\n', { flag: 'wx' })
+    await rename(temp, options.out)
     console.log(`Wrote JSON report to ${options.out}`)
   }
 

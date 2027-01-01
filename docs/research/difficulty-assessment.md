@@ -31,6 +31,8 @@ For acceptance, run **100 calibration and 100 evaluation attempts per level**. U
 
 The version 2 [manifest](level-difficulty-baseline.json) stores exact win counts for both splits, attempts per split, acceptance limits, a simulation source hash and per-level hashes. Git history preserves earlier accepted results. The CLI compares each selected level to the last recorded counts by ID. Positive deltas mean more wins. Interpret changes cautiously when comparing different sample sizes or engine versions.
 
+The worker and report classify bounded-engine failures explicitly: `SimulationReport.engineFailures` counts attempts whose terminal status is `failed` separately from ordinary losses, `greedyReference`/`rolloutAttempt` return `engineFailed`, and `tools/difficulty-report.mjs` includes `engineFailures` per split and lists any failing seeds. A level passes acceptance only when it has zero engine failures in addition to the structural and win-rate checks; an ordinary zero-win sample is not an engine failure. `tools/rollout-campaign.mjs` uses a source fingerprint covering the tool plus `src/domain`, `src/solver`, `src/simulation` and `src/levels`, validates resumable per-level checkpoints (source, tool and per-level definition fingerprints, attempt slices and engine failures), excludes obsolete level files not in the current campaign, and writes reports/CSV atomically. `--out` in `difficulty-report.mjs` also writes atomically via a temporary file and rename.
+
 - `--new` selects missing IDs and changed levels. Each SHA-256 level hash covers version, moves, topology, target color and count, weights, jelly, frosting, turtles, chocolate, licorice, overlay and seed. Title and star thresholds do not affect wins.
 - Changing any TypeScript source in `src/domain` or `src/simulation`, the level schema, the worker, or the acceptance limits requires a full reassessment. Source hashing includes comments. A missing or hash-only version 1 baseline also selects every level.
 - `--old` requires a current engine and limits. It selects only unchanged levels.
@@ -142,6 +144,20 @@ Campaign play tracks accepted human commands on the current attempt and stores e
 
 Replay a run by restoring `initialGame` with its level and applying `moves` through `resolveSwapTurn` / `resolveBoosterTurn` (provide a non-empty booster inventory because exported records contain only accepted commands). Active attempts include this tracking in their resumable snapshot, so reloading mid-level preserves the opening board and moves already played. Debug and editor playtests are not tracked. Use exported human wins alongside the simulated calibration report to inspect levels where humans solve much more easily than the visible-state agent predicts.
 
+### Replay/engine compatibility and validation statuses (2027-01-01)
+
+Winning replays, exported replay payloads and active attempts now carry optional `engineRevision` (currently `2`, from `src/campaign/replays.ts` `REPLAY_ENGINE_REVISION`). Legacy unversioned stored/exported replays remain parseable and are checked against their exported historical level definition; active stored attempts with an explicit mismatched revision are rejected on load. `src/simulation/replay-assessment.ts` exposes `sameGameplayDefinition` and `checkHumanReplay` with these statuses:
+
+- `fits`: replay validates against the exported historical definition and wins within the candidate budget;
+- `overBudget`: valid historical win whose accepted moves exceed the candidate budget;
+- `replayMismatch`: the historical commands do not reproduce the exported result;
+- `levelChanged`: the exported historical level and current candidate differ in gameplay-defining fields (everything except moves, title and star thresholds), or the export lacks its historical level definition;
+- `boosterExcluded`: the replay used boosters and is excluded from booster-free summary accounting;
+- `engineChanged`: an explicit replay/export engine revision is incompatible with the current engine;
+- `engineFailed`: a bounded simulated replay attempt ended in engine failure.
+
+Human replay validation replays with the historical level's moves/thresholds first, accepts historical failed swap attempts (they only update `lastSwap` metadata), counts accepted moves rather than raw command count, and then evaluates candidate move budgets using gameplay definitions only (moves, title and star thresholds may change without making a replay incompatible). Booster-free and booster-assisted replays are reported separately.
+
 ### First human-replay calibration (2027-01-01)
 
 The first exported human replay was a booster-free Level 1 win: six swaps, score 47,250, three stars and four moves remaining from an opening board that reproduced exactly from its exported snapshot. Level 1's current-engine greedy calibration was 95 calibration / 93 evaluation wins out of 100, above the 90% upper bound (the stale baseline manifest recorded an older 85/81). Reducing Level 1's move allowance from 10 to 7 brought the current-engine calibration to 75/71 wins per 100 while keeping the human replay a win (score 37,950, three stars, one move remaining). The baseline manifest was not refreshed because a full current-source all-level reassessment is still required.
@@ -174,4 +190,4 @@ Run `pnpm assess:budget --level 140 --budgets 25,28,30,32 --runs 100 --greedy` f
 
 Compare the median, mean and maximum moves left on wins. The report counts wins with strictly more than half the budget unused as a share of wins and of all seeds. Winning statistics are null when there are no wins. The win-rate gap is rollout minus greedy. A single chosen seed demonstrates a possible outcome. Use independent evaluation seeds to measure prevalence.
 
-Pass `--replays path/to/export.json` to validate human winning paths. Each booster-free replay is checked against its exported starting snapshot, score, stars and moves left, then replayed under each budget it fits. The report gives one status per matching replay in export order. Review levelChanged, replayMismatch and boosterExcluded separately from overBudget. Winning exports measure whether known solutions survive a change. Estimating human win rates also requires losses.
+Pass `--replays path/to/export.json` to validate human winning paths. Each replay is validated through the shared replay assessment against its exported historical level definition, score, stars and moves left, then replayed under each candidate budget. The report gives one status per matching replay in export order and a `humanSummary` counts object (`total`, `boosterAssisted`, `boosterFree`, `fits`, `overBudget`, `levelChanged`, `replayMismatch`, `engineChanged`, `engineFailed`). Review `levelChanged`, `replayMismatch`, `engineChanged` and `engineFailed` separately from `overBudget`. Winning exports measure whether known solutions survive a change; estimating human win rates also requires losses. Greedy/rollout attempts also report `engineFailures` separately from ordinary losses.

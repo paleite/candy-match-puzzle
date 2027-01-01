@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import process from 'node:process'
-import { isDeepStrictEqual, parseArgs } from 'node:util'
+import { parseArgs } from 'node:util'
 
 import { createServer } from 'vite'
 import { z } from 'zod'
@@ -29,7 +29,9 @@ function summarize(results, budget) {
   const middle = Math.floor(wins.length / 2)
   const easy = wins.filter(left => left > budget / 2).length
   return {
+    runs: results.length,
     wins: wins.length, winRate: wins.length / results.length,
+    engineFailures: results.filter(result => result.engineFailed === true).length,
     medianLeftOnWins: wins.length ? (wins[middle] + wins[Math.floor((wins.length - 1) / 2)]) / 2 : null,
     meanLeftOnWins: wins.length ? wins.reduce((sum, left) => sum + left, 0) / wins.length : null,
     maxLeft: wins.at(-1) ?? null,
@@ -49,32 +51,14 @@ try {
   const { greedyReference } = await load('solver/beam')
   const { rolloutAttempt } = await load('solver/rollout')
   const { ReplayExportSchema } = await load('campaign/replays')
-  const { gameFromState } = await load('campaign/game-state')
-  const { resolveSwapTurn } = await load('domain/recording')
+  const { checkHumanReplay } = await load('simulation/replay-assessment')
   if (start + runs > MAX_RUNS_PER_SPLIT) throw new Error('Requested seeds exceed the split')
   const selected = levels.filter(level => values.level === 'all' || level.id === 'level-' + values.level)
   if (!selected.length) throw new Error('Unknown level')
   const archive = values.replays ? ReplayExportSchema.parse(JSON.parse(readFileSync(values.replays, 'utf8'))) : undefined
 
-  function playReplay(replay, level) {
-    let game = gameFromState({ ...replay.initialGame, moves: level.moves }, level)
-    for (const { command } of replay.moves) {
-      if (game.status !== 'playing') return null
-      const next = resolveSwapTurn(game, command).game
-      if (next.moves >= game.moves && next.status !== 'won') return null
-      game = next
-    }
-    return game.status === 'won' ? game.result : null
-  }
-
   function checkHumanWin(replay, level) {
-    if (replay.moves.some(turn => turn.kind === 'booster')) return 'boosterExcluded'
-    const original = archive.levels[level.id]
-    if (!original || !isDeepStrictEqual({ ...original, moves: level.moves, starThresholds: level.starThresholds }, level)) return 'levelChanged'
-    const result = playReplay(replay, { ...original, moves: replay.initialGame.moves })
-    if (!result || !Object.entries(replay.result).every(([key, value]) => result[key] === value)) return 'replayMismatch'
-    if (replay.moves.length > level.moves) return 'overBudget'
-    return playReplay(replay, level) ? 'fits' : 'replayMismatch'
+    return checkHumanReplay(replay, level, archive.levels[level.id])
   }
 
   const reports = []
@@ -89,17 +73,29 @@ try {
         const greedy = greedyReference(candidate, seed)
         const attempt = { seed, greedy }
         if (!values.greedy) {
-          const { won, movesLeft, shortfall } = rolloutAttempt(candidate, seed, rolloutOptions)
-          attempt.rollout = { won, movesLeft, shortfall }
+          const { won, movesLeft, shortfall, engineFailed } = rolloutAttempt(candidate, seed, rolloutOptions)
+          attempt.rollout = { won, engineFailed, movesLeft, shortfall }
         }
         attempts.push(attempt)
       }
       const greedy = summarize(attempts.map(a => a.greedy), moves)
       const rollout = values.greedy ? null : summarize(attempts.map(a => a.rollout), moves)
+      const humanWins = human.map(replay => checkHumanWin(replay, candidate))
+      const humanSummary = {
+        total: humanWins.length,
+        boosterAssisted: humanWins.filter(status => status === 'boosterExcluded').length,
+        boosterFree: humanWins.filter(status => status !== 'boosterExcluded').length,
+        fits: humanWins.filter(status => status === 'fits').length,
+        overBudget: humanWins.filter(status => status === 'overBudget').length,
+        levelChanged: humanWins.filter(status => status === 'levelChanged').length,
+        replayMismatch: humanWins.filter(status => status === 'replayMismatch').length,
+        engineChanged: humanWins.filter(status => status === 'engineChanged').length,
+        engineFailed: humanWins.filter(status => status === 'engineFailed').length,
+      }
       const row = {
         moves, greedy, rollout,
         winRateGap: rollout ? rollout.winRate - greedy.winRate : null,
-        humanWins: human.map(replay => checkHumanWin(replay, candidate)), attempts,
+        humanWins, humanSummary, attempts,
       }
       rows.push(row)
       console.error(level.id, moves, 'moves, greedy wins', greedy.wins, 'rollout wins', rollout?.wins ?? 'skipped', 'of', runs)

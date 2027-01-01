@@ -146,7 +146,8 @@ export function evaluatePlan(plan: PresentationPlan): RecordingState {
     overlay: [...plan.initial.layers.overlay],
   }
   let hud = { ...plan.initial.hud }
-  for (const operation of plan.operations) {
+  const ordered = [...plan.operations].sort((first, second) => first.start - second.start || first.eventSequence - second.eventSequence)
+  for (const operation of ordered) {
     switch (operation.kind) {
       case 'swap': {
         if (!operation.event.accepted) break
@@ -342,7 +343,12 @@ export function validate(recording: TurnRecording, plan: PresentationPlan): void
     } else if (operation.kind === 'move' && operation.reason === 'shuffle') {
       // Shuffle is a simultaneous permutation of occupied cells.
       const current = occupantsState.get(operation.occupantId)
-      if (current) { current.cell = operation.to }
+      expect(current?.cell, `shuffle from cell for ${operation.id}`).toBe(operation.from)
+      closeOccupant(operation.occupantId, operation.start)
+      occupantsState.set(operation.occupantId, { cell: operation.to, since: end(operation) })
+    } else if (operation.kind === 'conversion') {
+      const current = occupantsState.get(operation.event.occupantId)
+      expect(current?.cell, `conversion anchor for ${operation.id}`).toBe(operation.event.anchor)
     } else if (operation.kind === 'clear') {
       expect(occupantsState.get(operation.occupantId)?.cell).toBe(operation.cell)
       closeOccupant(operation.occupantId, end(operation))
@@ -380,9 +386,9 @@ export function validate(recording: TurnRecording, plan: PresentationPlan): void
     for (let second = first + 1; second < intervals.length; second++) {
       const a = intervals[first]!
       const b = intervals[second]!
-      if (a.occupantId !== b.occupantId) continue
       const overlap = Math.min(a.end, b.end) - Math.max(a.start, b.start)
-      expect(overlap, `duplicate sprite lifetime for ${a.occupantId}`).toBeLessThanOrEqual(EPSILON)
+      if (a.occupantId === b.occupantId) expect(overlap, `duplicate sprite lifetime for ${a.occupantId}`).toBeLessThanOrEqual(EPSILON)
+      else if (a.cell === b.cell) expect(overlap, `two visible occupants share cell ${a.cell}: ${a.occupantId} and ${b.occupantId}`).toBeLessThanOrEqual(EPSILON)
     }
   }
 

@@ -57,6 +57,8 @@ type SpriteEntry = {
   popHandle: RendererHandle | null
 }
 
+type TrackedHandle = Readonly<{ handle: RendererHandle; release: () => void }>
+
 export type PixiStageHost = Readonly<{
   getGame: () => Game
   getSelected: () => OccupantReference | null
@@ -82,6 +84,8 @@ export type SceneSnapshot = Readonly<{
   effectContainers: number
   boardChildren: number
   crushChildren: number
+  busyOccupants: readonly number[]
+  activeHandles: number
   state: RecordingState
 }>
 
@@ -296,6 +300,8 @@ class PixiSceneRenderer implements PresentationRenderer {
       effectContainers: this.effectLayer.children.length,
       boardChildren: this.boardLayer.children.length,
       crushChildren: this.crushLayer.children.length,
+      busyOccupants: [...this.busy].sort((first, second) => first - second),
+      activeHandles: this.handles.size,
       state: this.state(),
     }
   }
@@ -323,17 +329,27 @@ class PixiSceneRenderer implements PresentationRenderer {
     if (!this.disposed) this.app.render()
   }
 
-  private track(handle: RendererHandle): RendererHandle {
+  private track(handle: RendererHandle): TrackedHandle {
+    let active = true
     const tracked: RendererHandle = {
-      pause: () => { handle.pause() },
-      resume: () => { handle.resume() },
+      pause: () => { if (active) handle.pause() },
+      resume: () => { if (active) handle.resume() },
       cancel: () => {
+        if (!active) return
+        active = false
         this.handles.delete(tracked)
         handle.cancel()
       },
     }
     this.handles.add(tracked)
-    return tracked
+    return {
+      handle: tracked,
+      release: () => {
+        if (!active) return
+        active = false
+        this.handles.delete(tracked)
+      },
+    }
   }
 
   private cancelActive(): void {
@@ -429,13 +445,30 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
   }
 
-  private pop(sprite: SpriteEntry, warning = 0, glowBeforeBlast = false): RendererHandle | null {
+  private pop(sprite: SpriteEntry, warning = 0, glowBeforeBlast = false, onSettled?: () => void): RendererHandle | null {
     if (this.disposed || sprite.removing) return null
     // Killing scale tweens alone leaves the parent timeline alive after teardown.
     sprite.popHandle?.cancel()
     const scale = sprite.art.container.scale
     scale.set(0.55, 0.55)
-    const timeline = gsap.timeline({ onUpdate: this.scheduleRender })
+    const tracker: { current?: TrackedHandle } = {}
+    let settled = false
+    const settle = (): void => {
+      if (settled) return
+      settled = true
+      const current = tracker.current
+      if (current && sprite.popHandle === current.handle) sprite.popHandle = null
+      current?.release()
+      onSettled?.()
+    }
+    const timeline = gsap.timeline({
+      onUpdate: this.scheduleRender,
+      onComplete: () => {
+        if (!sprite.art.container.destroyed) scale.set(1, 1)
+        this.scheduleRender()
+        settle()
+      },
+    })
     if (warning > 0) {
       // The sprite owns the pulse even while its position changes during gravity.
       timeline.to(scale, { x: 1.16, y: 1.16, duration: warning * 0.4, ease: 'power2.out' })
@@ -456,17 +489,20 @@ class PixiSceneRenderer implements PresentationRenderer {
       sprite.art.container.addChildAt(halo, 0)
       timeline.to(halo, { alpha: 0.48, duration: 0.18, repeat: -1, yoyo: true, ease: 'sine.inOut' }, 0)
     }
-    const handle = this.track({
-      pause: () => { if (sprite.popHandle === handle) timeline.pause() },
-      resume: () => { if (sprite.popHandle === handle) timeline.resume() },
+    const tracked = this.track({
+      pause: () => { if (sprite.popHandle === tracker.current?.handle) timeline.pause() },
+      resume: () => { if (sprite.popHandle === tracker.current?.handle) timeline.resume() },
       cancel: () => {
         timeline.kill()
         if (halo && !halo.destroyed) halo.destroy()
-        if (sprite.popHandle === handle) sprite.popHandle = null
+        if (!sprite.art.container.destroyed) scale.set(1, 1)
+        settle()
       },
     })
-    sprite.popHandle = handle
-    return handle
+    tracker.current = tracked
+    sprite.popHandle = tracked.handle
+    this.scheduleRender()
+    return tracked.handle
   }
 
   private updateOccupantCell(occupantId: number, cell: number): void {
@@ -516,14 +552,18 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
     this.busy.add(event.command.first.id)
     this.busy.add(event.command.second.id)
-    const timeline = gsap.timeline({
-      onUpdate: this.scheduleRender,
-      onComplete: () => {
-        this.busy.delete(event.command.first.id)
-        this.busy.delete(event.command.second.id)
-        this.scheduleRender()
-      },
-    })
+    const firstFinal = event.accepted ? firstOther : firstHome
+    const secondFinal = event.accepted ? secondOther : secondHome
+    const tracker: { current?: TrackedHandle } = {}
+    const finish = (): void => {
+      this.busy.delete(event.command.first.id)
+      this.busy.delete(event.command.second.id)
+      if (!firstContainer.destroyed) firstContainer.position.set(firstFinal.x, firstFinal.y)
+      if (!secondContainer.destroyed) secondContainer.position.set(secondFinal.x, secondFinal.y)
+      this.scheduleRender()
+      tracker.current?.release()
+    }
+    const timeline = gsap.timeline({ onUpdate: this.scheduleRender, onComplete: finish })
     if (event.accepted) {
       timeline.to(firstContainer, { x: firstOther.x, y: firstOther.y, duration: operation.duration, ease: 'power2.inOut' }, 0)
       timeline.to(secondContainer, { x: secondOther.x, y: secondOther.y, duration: operation.duration, ease: 'power2.inOut' }, 0)
@@ -539,15 +579,16 @@ class PixiSceneRenderer implements PresentationRenderer {
       timeline.to(firstContainer, { x: firstHome.x, y: firstHome.y, duration: returnTime, ease: 'back.out(2.2)' }, nudge)
       timeline.to(secondContainer, { x: secondHome.x, y: secondHome.y, duration: returnTime, ease: 'back.out(2.2)' }, nudge)
     }
-    return this.track({
+    const tracked = this.track({
       pause: () => { timeline.pause() },
       resume: () => { timeline.resume() },
       cancel: () => {
         timeline.kill()
-        this.busy.delete(event.command.first.id)
-        this.busy.delete(event.command.second.id)
+        finish()
       },
     })
+    tracker.current = tracked
+    return tracked.handle
   }
 
   private executeMove(operation: Extract<PlanOperation, { kind: 'move' }>): RendererHandle | null {
@@ -571,28 +612,30 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
     this.busy.add(sprite.occupantId)
     const falling = destination.y > container.y + 1
-    const timeline = gsap.timeline({
-      onUpdate: this.scheduleRender,
-      onComplete: () => {
-        this.busy.delete(sprite.occupantId)
-        container.position.set(destination.x, destination.y)
-        this.scheduleRender()
-      },
-    })
+    const tracker: { current?: TrackedHandle } = {}
+    const finish = (): void => {
+      this.busy.delete(sprite.occupantId)
+      if (!container.destroyed) container.position.set(destination.x, destination.y)
+      this.scheduleRender()
+      tracker.current?.release()
+    }
+    const timeline = gsap.timeline({ onUpdate: this.scheduleRender, onComplete: finish })
     timeline.to(container, {
       x: destination.x,
       y: destination.y,
       duration,
       ease: shuffle ? 'power2.inOut' : falling ? 'none' : 'power2.out',
     }, 0)
-    return this.track({
+    const tracked = this.track({
       pause: () => { timeline.pause() },
       resume: () => { timeline.resume() },
       cancel: () => {
         timeline.kill()
-        this.busy.delete(sprite.occupantId)
+        finish()
       },
     })
+    tracker.current = tracked
+    return tracked.handle
   }
 
   private executeSpawn(operation: Extract<PlanOperation, { kind: 'spawn' }>): RendererHandle | null {
@@ -629,6 +672,7 @@ class PixiSceneRenderer implements PresentationRenderer {
     this.stateData.occupants.set(occupant.id, occupant)
     const revealAt = operation.milestones.reveal ?? operation.duration
     const existing = this.sprites.get(occupant.id)
+    const point = center(event.anchor)
     let sprite: SpriteEntry
     if (existing) {
       // In-place creation reconfigures the anchor occupant. Keep its existing
@@ -640,37 +684,66 @@ class PixiSceneRenderer implements PresentationRenderer {
       existing.appearance = { ...occupant.appearance }
       existing.appearanceKey = appearanceKey(occupant.appearance)
       existing.art.sync(toArtAppearance(existing.appearance))
+      existing.art.container.position.set(point.x, point.y)
+      existing.art.container.scale.set(1, 1)
+      existing.art.container.alpha = 1
       existing.art.container.visible = revealAt <= 0
       sprite = existing
     } else {
       sprite = this.createSprite(occupant, revealAt <= 0)
+      sprite.art.container.position.set(point.x, point.y)
     }
     this.syncCells()
+    const tracker: { current?: TrackedHandle } = {}
+    let finished = false
+    let pendingParts = 0
     let pop: RendererHandle | null = null
     let revealTask: gsap.core.Tween | null = null
+    const finishPart = (): void => {
+      pendingParts--
+      if (pendingParts <= 0 && !finished) {
+        finished = true
+        tracker.current?.release()
+      }
+    }
     const reveal = (): void => {
       revealTask = null
-      if (this.disposed || this.sprites.get(occupant.id) !== sprite) return
+      if (this.disposed || this.sprites.get(occupant.id) !== sprite) {
+        if (revealAt > 0) finishPart()
+        return
+      }
       sprite.art.container.visible = true
-      pop = this.pop(sprite)
+      pop = this.pop(sprite, 0, false, finishPart)
+      if (pop) pendingParts++
+      if (revealAt > 0) finishPart()
       this.scheduleRender()
     }
-    if (revealAt > 0) {
-      revealTask = gsap.delayedCall(revealAt, reveal)
-    } else reveal()
-    const effect = this.playEffect(event)
-    const handle = this.track({
-      pause: () => { revealTask?.pause(); pop?.pause(); effect?.pause() },
-      resume: () => { revealTask?.resume(); pop?.resume(); effect?.resume() },
+    const effect = this.playEffect(event, 0, undefined, finishPart)
+    pendingParts++
+    const tracked = this.track({
+      pause: () => { revealTask?.pause(); pop?.pause(); effect.pause() },
+      resume: () => { revealTask?.resume(); pop?.resume(); effect.resume() },
       cancel: () => {
+        if (finished) return
+        finished = true
         revealTask?.kill()
-        pop?.cancel()
         revealTask = null
-        effect?.cancel()
+        pop?.cancel()
+        effect.cancel()
+        if (!sprite.art.container.destroyed) {
+          sprite.art.container.visible = true
+          sprite.art.container.scale.set(1, 1)
+          sprite.art.container.alpha = 1
+        }
       },
     })
+    tracker.current = tracked
+    if (revealAt > 0) {
+      pendingParts++
+      revealTask = gsap.delayedCall(revealAt, reveal)
+    } else reveal()
     this.scheduleRender()
-    return handle
+    return tracked.handle
   }
 
   private executeConversion(operation: Extract<PlanOperation, { kind: 'conversion' }>): RendererHandle | null {
@@ -679,36 +752,75 @@ class PixiSceneRenderer implements PresentationRenderer {
     if (occupant) occupant.appearance = { ...occupant.appearance, color: event.color, special: event.special }
     const appearanceOffset = operation.milestones.appearance ?? 0
     const sprite = this.sprites.get(event.occupantId)
+    const appearanceWork = sprite !== undefined && appearanceOffset > 0
+    const tracker: { current?: TrackedHandle } = {}
+    let finished = false
+    let pendingParts = 0
     let pop: RendererHandle | null = null
     let appearanceTask: gsap.core.Tween | null = null
+    const finishPart = (): void => {
+      pendingParts--
+      if (pendingParts <= 0 && !finished) {
+        finished = true
+        tracker.current?.release()
+      }
+    }
     const applyAppearance = (): void => {
       appearanceTask = null
-      if (this.disposed) return
+      if (this.disposed) {
+        if (appearanceWork) finishPart()
+        return
+      }
       const current = this.sprites.get(event.occupantId)
-      if (!current) return
+      if (!current) {
+        if (appearanceWork) finishPart()
+        return
+      }
       current.appearance = { ...current.appearance, color: event.color, special: event.special }
       current.appearanceKey = appearanceKey(current.appearance)
       current.art.sync(toArtAppearance(current.appearance))
       const glow = event.special === 'wrapped' && event.cause?.special === 'bomb' && operation.duration > 0
-      if (current.art.container.visible) pop = this.pop(current, 0, glow)
+      if (current.art.container.visible) {
+        pop = this.pop(current, 0, glow, finishPart)
+        if (pop) pendingParts++
+      }
+      if (appearanceWork) finishPart()
       this.scheduleRender()
     }
+    const feedbackDelay = operation.milestones.feedback ?? 0
+    const effect = this.playEffect(event, feedbackDelay, undefined, finishPart)
+    pendingParts++
+    if (appearanceWork) pendingParts++
+    const tracked = this.track({
+      pause: () => { appearanceTask?.pause(); pop?.pause(); effect.pause() },
+      resume: () => { appearanceTask?.resume(); pop?.resume(); effect.resume() },
+      cancel: () => {
+        if (finished) return
+        finished = true
+        appearanceTask?.kill()
+        appearanceTask = null
+        pop?.cancel()
+        effect.cancel()
+        const current = this.sprites.get(event.occupantId)
+        if (current && !current.art.container.destroyed) {
+          const latest = this.stateData.occupants.get(event.occupantId)
+          if (latest) {
+            current.appearance = { ...latest.appearance }
+            current.appearanceKey = appearanceKey(latest.appearance)
+            current.art.sync(toArtAppearance(latest.appearance))
+          }
+          current.art.container.scale.set(1, 1)
+          current.art.container.alpha = 1
+        }
+      },
+    })
+    tracker.current = tracked
     if (sprite) {
       if (appearanceOffset <= 0) applyAppearance()
       else appearanceTask = gsap.delayedCall(appearanceOffset, applyAppearance)
     }
-    const feedbackDelay = operation.milestones.feedback ?? 0
-    const effect = this.playEffect(event, feedbackDelay)
-    return this.track({
-      pause: () => { appearanceTask?.pause(); pop?.pause(); effect?.pause() },
-      resume: () => { appearanceTask?.resume(); pop?.resume(); effect?.resume() },
-      cancel: () => {
-        appearanceTask?.kill()
-        pop?.cancel()
-        appearanceTask = null
-        effect?.cancel()
-      },
-    })
+    this.scheduleRender()
+    return tracked.handle
   }
 
   private executeClear(operation: Extract<PlanOperation, { kind: 'clear' }>): RendererHandle | null {
@@ -725,15 +837,23 @@ class PixiSceneRenderer implements PresentationRenderer {
     this.busy.add(event.occupantId)
     const container = sprite.art.container
     if (container.parent !== this.crushLayer) this.crushLayer.addChild(container)
-    const destroy = (): void => {
+    const removeSprite = (): void => {
       this.busy.delete(event.occupantId)
       if (this.sprites.get(event.occupantId) === sprite) this.sprites.delete(event.occupantId)
-      if (container.parent) container.destroy({ children: true })
+      if (!container.destroyed) container.destroy({ children: true })
       this.scheduleRender()
     }
     if (operation.duration <= 0) {
-      destroy()
+      removeSprite()
       return null
+    }
+    const tracker: { current?: TrackedHandle } = {}
+    let destroyed = false
+    const destroy = (): void => {
+      if (destroyed) return
+      destroyed = true
+      removeSprite()
+      tracker.current?.release()
     }
     const timeline = gsap.timeline({
       onUpdate: this.scheduleRender,
@@ -746,14 +866,16 @@ class PixiSceneRenderer implements PresentationRenderer {
     timeline.to(container.scale, { x: peak, y: peak, duration: windup, ease: 'sine.out' }, 0)
     timeline.to(container.scale, { x: 0.55, y: 0.55, duration: collapse, ease: 'power2.in' }, windup)
     timeline.to(container, { alpha: 0, duration: collapse * 0.9, ease: 'power1.in' }, windup)
-    return this.track({
+    const tracked = this.track({
       pause: () => { timeline.pause() },
       resume: () => { timeline.resume() },
       cancel: () => {
         timeline.kill()
-        this.busy.delete(event.occupantId)
+        destroy()
       },
     })
+    tracker.current = tracked
+    return tracked.handle
   }
 
   private executeSugarCrush(operation: Extract<PlanOperation, { kind: 'sugarCrush' }>): RendererHandle | null {
@@ -773,16 +895,20 @@ class PixiSceneRenderer implements PresentationRenderer {
     const point = event.phase === 'move' && event.cell !== undefined ? center(event.cell) : { x: extent / 2, y: extent / 2 }
     label.position.set(point.x, point.y)
     this.effectLayer.addChild(label)
+    const tracker: { current?: TrackedHandle } = {}
     const destroy = (): void => {
       if (!label.destroyed) label.destroy()
       this.scheduleRender()
+      tracker.current?.release()
     }
     const timeline = gsap.timeline({ onUpdate: this.scheduleRender, onComplete: destroy })
     label.scale.set(0.65)
     timeline.to(label.scale, { x: 1, y: 1, duration: operation.duration * 0.3, ease: 'back.out(2)' }, 0)
     if (event.phase === 'move') timeline.to(label, { y: point.y - 28, alpha: 0, duration: operation.duration * 0.7, ease: 'power1.in' }, operation.duration * 0.3)
     else timeline.to(label, { alpha: 0, duration: operation.duration * 0.22 }, operation.duration * 0.78)
-    return this.track({ pause: () => { timeline.pause() }, resume: () => { timeline.resume() }, cancel: () => { timeline.kill(); destroy() } })
+    const tracked = this.track({ pause: () => { timeline.pause() }, resume: () => { timeline.resume() }, cancel: () => { timeline.kill(); destroy() } })
+    tracker.current = tracked
+    return tracked.handle
   }
 
   private executeEffect(operation: Extract<PlanOperation, { kind: 'effect' }>): RendererHandle | null {
@@ -794,34 +920,47 @@ class PixiSceneRenderer implements PresentationRenderer {
     event: Extract<PlanOperation, { kind: 'effect' }>['event'] | Extract<PlanOperation, { kind: 'creation' }>['event'] | Extract<PlanOperation, { kind: 'conversion' }>['event'],
     delay = 0,
     cellDelays?: ReadonlyMap<number, number>,
-  ): RendererHandle | null {
+    onSettled?: () => void,
+  ): RendererHandle {
     const colorAt = (cell: number): number | undefined => {
       for (const sprite of this.sprites.values()) {
         if (sprite.cell === cell) return crushColors[sprite.appearance.color]
       }
       return undefined
     }
+    const state: { container?: Container; tracked?: TrackedHandle } = {}
+    let settled = false
+    const settle = (): void => {
+      if (settled) return
+      settled = true
+      const container = state.container
+      if (container?.parent) container.destroy({ children: true })
+      this.scheduleRender()
+      state.tracked?.release()
+      onSettled?.()
+    }
     const playback = createBoardEffect(
       event,
       { extent, gridSize: size, center, colorAt },
       this.scheduleRender,
-      () => { this.scheduleRender() },
+      () => { settle() },
       delay,
       cellDelays,
     )
     const container = playback.container
+    state.container = container
     this.effectLayer.addChild(container)
-    const handle: RendererHandle = {
-      pause: () => { playback.pause() },
-      resume: () => { playback.resume() },
+    const tracked = this.track({
+      pause: () => { if (!settled) playback.pause() },
+      resume: () => { if (!settled) playback.resume() },
       cancel: () => {
+        if (settled) return
         playback.cancel()
-        if (container.parent) container.destroy({ children: true })
-        this.scheduleRender()
+        settle()
       },
-    }
-    const tracked = this.track(handle)
-    return tracked
+    })
+    state.tracked = tracked
+    return tracked.handle
   }
 }
 

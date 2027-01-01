@@ -22,6 +22,7 @@ function summary(results) {
   const wins = results.filter(r => r.won)
   return {
     wins: wins.length, winRate: wins.length / results.length,
+    engineFailures: results.filter(r => r.engineFailed === true).length,
     attemptsPerWin: wins.length ? results.length / wins.length : null,
     meanMovesLeftOnWins: wins.length ? wins.reduce((sum, r) => sum + r.movesLeft, 0) / wins.length : null,
     meanShortfall: results.reduce((sum, r) => sum + r.shortfall, 0) / results.length,

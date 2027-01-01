@@ -1,5 +1,5 @@
-import { createGame, type Game, move, size } from '../domain/core'
-import { validateCommand } from '../domain/interaction'
+import { createGame, type Game, move } from '../domain/core'
+import { legalCommands } from '../domain/legal-commands'
 import { objectiveShortfall, objectiveState } from '../domain/scoring'
 import type { Level } from '../levels/schema'
 import { chooseMove } from '../simulation/simulator'
@@ -7,22 +7,9 @@ import { chooseMove } from '../simulation/simulator'
 type Swap = readonly [number, number]
 type Branch = { game: Game; path: Swap[]; shortfall: number; specials: number }
 
-const settled: ReadonlySet<number> = new Set()
-
+/** Both directional orderings of every legal adjacent swap, in shared deterministic order. */
 export function* swaps(game: Game): Generator<Swap> {
-  for (const [index, candy] of game.board.entries()) {
-    if (!candy) continue
-    for (const neighbor of [index + 1, index + size]) {
-      const other = game.board[neighbor]
-      if (!other) continue
-      const first = { index, id: candy.id }
-      const second = { index: neighbor, id: other.id }
-      if (!validateCommand(game, settled, { first, second }, size)) continue
-      // Legality is symmetric, but the origin of a combination may differ.
-      yield [index, neighbor]
-      yield [neighbor, index]
-    }
-  }
+  for (const command of legalCommands(game)) yield [command.first.index, command.second.index]
 }
 
 function branch(game: Game, path: Swap[]): Branch {
@@ -93,7 +80,14 @@ export function solveBeam(level: Level, seed: number, width = 4, budget = 2000) 
   return finish('no-path')
 }
 
-export function greedyReference(level: Level, seed: number) {
+export type GreedyResult = Readonly<{
+  won: boolean
+  engineFailed: boolean
+  movesLeft: number
+  shortfall: number
+}>
+
+export function greedyReference(level: Level, seed: number): GreedyResult {
   let game = createGame(seed, level)
   while (game.status === 'playing' && game.moves > 0) {
     const command = chooseMove(game)
@@ -102,5 +96,10 @@ export function greedyReference(level: Level, seed: number) {
     if (next.moves >= game.moves) break
     game = next
   }
-  return { won: game.status === 'won', movesLeft: game.result?.movesRemaining ?? game.moves, shortfall: objectiveShortfall(objectiveState(game)) }
+  return {
+    won: game.status === 'won',
+    engineFailed: game.status === 'failed',
+    movesLeft: game.result?.movesRemaining ?? game.moves,
+    shortfall: objectiveShortfall(objectiveState(game)),
+  }
 }

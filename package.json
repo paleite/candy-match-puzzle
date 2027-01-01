@@ -18,6 +18,9 @@
     "assess:new": "node tools/difficulty-report.mjs --new --runs 100",
     "assess:old": "node tools/difficulty-report.mjs --old --runs 100",
     "assess:all": "node tools/difficulty-report.mjs --all --runs 100",
+    "verify:stress": "node tools/stress-campaign.mjs",
+    "verify:stress:full": "node tools/stress-campaign.mjs --levels all --runs 3 --modes all --strategies random,greedy,special",
+    "verify:reproduce": "node tools/reproduce-failure.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
