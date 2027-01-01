@@ -55,7 +55,7 @@ const ReplayStoreSchema = z.object({
   replays: z.array(WinningReplaySchema),
 }).strict()
 
-const ReplayExportSchema = z.object({
+export const ReplayExportSchema = z.object({
   version: z.literal(1),
   exportedAt: z.string().min(1),
   levels: z.record(z.string(), LevelSchema),

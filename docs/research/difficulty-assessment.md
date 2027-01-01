@@ -167,3 +167,11 @@ For each legal directed swap, the agent simulates four alternative futures using
 Each sample scores the fraction of current objective shortfall cleared. Wins receive one plus the fraction of the current move allowance left. Engine failures in hypothetical branches score −1. The highest total wins ties by enumeration order. This heuristic can miss longer setups. It measures the benefit of planning under uncertainty and has no calibrated human difficulty thresholds.
 
 Compare rollout-only and greedy-only wins on identical seeds. Moves remaining are averaged over wins for each policy. Zero observed wins produce null attempts per win and null mean winning allowance. This diagnostic leaves the greedy acceptance baseline unchanged.
+
+## Move-budget assessment
+
+Run `pnpm assess:budget --level 140 --budgets 25,28,30,32 --runs 100 --greedy` for a fast sweep. Omit `--greedy` to pair greedy with four-sample, depth-two rollout. Each budget gets a fresh simulation on the same seeds, including the current budget. Defaults are level 140, one evaluation seed, and both policies. Use `--calibration` for tuning, `--level all` for the campaign or `--start 44 --runs 1` to reproduce the level 140 seven-swap rollout on seed 1000284. Redirect stdout to JSON. Progress goes to stderr.
+
+Compare the median, mean and maximum moves left on wins. The report counts wins with strictly more than half the budget unused as a share of wins and of all seeds. Winning statistics are null when there are no wins. The win-rate gap is rollout minus greedy. A single chosen seed demonstrates a possible outcome. Use independent evaluation seeds to measure prevalence.
+
+Pass `--replays path/to/export.json` to validate human winning paths. Each booster-free replay is checked against its exported starting snapshot, score, stars and moves left, then replayed under each budget it fits. The report gives one status per matching replay in export order. Review levelChanged, replayMismatch and boosterExcluded separately from overBudget. Winning exports measure whether known solutions survive a change. Estimating human win rates also requires losses.

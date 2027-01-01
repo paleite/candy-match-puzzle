@@ -13,6 +13,7 @@
     "sprites": "python3 tools/build_sprites.py",
     "solve": "node tools/solve.mjs",
     "assess:rollout": "node tools/rollout.mjs",
+    "assess:budget": "node tools/assess-budget.mjs",
     "difficulty": "node tools/difficulty-report.mjs",
     "assess:new": "node tools/difficulty-report.mjs --new --runs 100",
     "assess:old": "node tools/difficulty-report.mjs --old --runs 100",
