@@ -6,7 +6,7 @@ import { schedule } from './event-queue'
 import { type DamagePresentationEvent, executeEffects } from './execute-effects'
 import { startWave, storeWave } from './match-wave'
 import { hudPresentation, type PresentationPayload } from './presentation'
-import { emitPresentation, type Resolution } from './resolution'
+import { emitPresentation, type Resolution, synchronizeLifecycle } from './resolution'
 import { awardScore, scorePoints } from './scoring'
 
 export const TEMPORARY_WRAPPED_TICKS = 5
@@ -43,7 +43,7 @@ export function insertTemporaryWrapped(
     spawns.push({ kind: 'spawn', occupantId, cell: request.index, color: request.color, temporary: 'wrapped', source: 'temporary' })
   }
   const next: Resolution = { ...state, game: { ...state.game, board, nextId } }
-  return spawns.length ? emitPresentation(next, ...spawns) : next
+  return synchronizeLifecycle(spawns.length ? emitPresentation(next, ...spawns) : next)
 }
 
 /** Ensure the next stability boundary is evaluated while a temporary wrapped is on the board. */
@@ -140,5 +140,5 @@ export function resolveStabilityTick(initial: Resolution): Resolution {
   const reasonable = calculateReasonableStability(state)
   state = { ...state, stability: { previousReasonableStable: reasonable } }
   if (hasTemporaryWrapped(state.game.board)) state = ensureStabilityTick(state, tick + 1)
-  return state
+  return synchronizeLifecycle(state)
 }

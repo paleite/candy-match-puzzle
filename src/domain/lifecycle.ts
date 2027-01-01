@@ -80,3 +80,40 @@ export function idleDeadlineTick(
   if (since === MATURE_IDLE_SINCE) return Number.NEGATIVE_INFINITY
   return since + threshold - 1
 }
+
+/** Persisted form of consecutive idle samples; `null` means mature. */
+export type StoredIdleSamples = Readonly<Record<string, number | null>>
+
+export function encodeIdleSamples(
+  lifecycle: IdleSinceMap,
+  board: Board,
+  moving: ReadonlySet<number>,
+  settling: ReadonlySet<number>,
+  tick: number,
+): StoredIdleSamples {
+  const inFlight = new Set<number>([...moving, ...settling])
+  const ids = new Set<number>()
+  for (const occupant of board) if (occupant) ids.add(occupant.id)
+  const stored: Record<string, number | null> = {}
+  for (const id of [...ids].sort((first, second) => first - second)) {
+    if (inFlight.has(id)) continue
+    const samples = idleSamples(lifecycle, id, tick, inFlight)
+    stored[String(id)] = Number.isFinite(samples) ? samples : null
+  }
+  return stored
+}
+
+export function decodeIdleSamples(stored: StoredIdleSamples): IdleSinceMap {
+  const lifecycle = new Map<number, number>()
+  for (const [key, value] of Object.entries(stored)) {
+    const id = Number(key)
+    if (!Number.isSafeInteger(id) || id < 1) throw new Error('Invalid stored lifecycle occupant id')
+    if (value === null) {
+      lifecycle.set(id, MATURE_IDLE_SINCE)
+      continue
+    }
+    if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid stored lifecycle sample count')
+    lifecycle.set(id, 1 - value)
+  }
+  return lifecycle
+}

@@ -3,10 +3,15 @@ import type { Game } from './core'
 import { inFlightIds } from './eligibility'
 import { advance, emptyQueue, type EventQueue, schedule } from './event-queue'
 import { createSwapDescriptor, isFailedSwapAttempt, type SwapCommand, validateCommand } from './interaction'
-import { type IdleSinceMap, initializeLifecycle, reconcileLifecycle } from './lifecycle'
+import {
+  decodeIdleSamples,
+  encodeIdleSamples,
+  type IdleSinceMap,
+  initializeLifecycle,
+  reconcileLifecycle,
+} from './lifecycle'
 import { emptyMatchContext, type MatchContext } from './match-context'
 import {
-  baselineMatchEligibility,
   type MatchEligibilityConfig,
   type MatchObservation,
   normalizeMatchEligibility,
@@ -20,7 +25,7 @@ export type MatchRequest = Readonly<{ causes?: Causes; swapCells?: readonly [num
 export type ResolutionEvent =
   | { kind: 'input'; command: SwapCommand }
   | { kind: 'arrival'; occupantId: number; destination: number }
-  | { kind: 'match' }
+  | { kind: 'match'; request?: MatchRequest }
   | { kind: 'transport' }
   | { kind: 'terminal' }
   | { kind: 'stability' }
@@ -49,25 +54,84 @@ export type Resolution = Readonly<{
   sugarCrush: SugarCrushState | null
 }>
 export type ResolutionOptions = Readonly<{ matchEligibility?: MatchEligibilityConfig }>
+function withoutExperimentalFields(game: Game): Game {
+  if (game.matchEligibility === undefined && game.lifecycle === undefined) return game
+  const stripped: Game = { ...game }
+  delete stripped.matchEligibility
+  delete stripped.lifecycle
+  return stripped
+}
 export function createResolution(game: Game, options: ResolutionOptions = {}): Resolution {
-  return { game, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), matchEligibility: normalizeMatchEligibility(options.matchEligibility ?? baselineMatchEligibility), lifecycle: initializeLifecycle(game.board), matchObservations: [], presentation: emptyPresentationLog(), wave: emptyWaveState(), stability: { previousReasonableStable: false }, sugarCrush: null }
+  const matchEligibility = normalizeMatchEligibility(options.matchEligibility ?? game.matchEligibility)
+  const empty = new Set<number>()
+  const lifecycle = matchEligibility.mode === 'baseline'
+    ? new Map<number, number>()
+    : game.lifecycle
+      ? reconcileLifecycle(decodeIdleSamples(game.lifecycle), game.board, empty, empty, 0)
+      : initializeLifecycle(game.board)
+  const seededGame = matchEligibility.mode === 'age-gate'
+    ? { ...game, matchEligibility, lifecycle: encodeIdleSamples(lifecycle, game.board, empty, empty, 0) }
+    : withoutExperimentalFields(game)
+  return { game: seededGame, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), matchEligibility, lifecycle, matchObservations: [], presentation: emptyPresentationLog(), wave: emptyWaveState(), stability: { previousReasonableStable: false }, sugarCrush: null }
 }
 /** Reconcile occupant lifecycle state after a board/event transition. */
 export function synchronizeLifecycle(
   state: Resolution,
   landedIds: Iterable<number> = [],
 ): Resolution {
+  if (state.matchEligibility.mode === 'baseline') return state
   const lifecycle = reconcileLifecycle(state.lifecycle, state.game.board, state.moving, state.settling, state.queue.tick, landedIds)
-  return { ...state, lifecycle }
+  const synchronized: Resolution = { ...state, lifecycle }
+  if (state.matchEligibility.mode !== 'age-gate') return synchronized
+  const game: Game = {
+    ...state.game,
+    matchEligibility: state.matchEligibility,
+    lifecycle: encodeIdleSamples(lifecycle, state.game.board, state.moving, state.settling, state.queue.tick),
+  }
+  return { ...synchronized, game }
+}
+
+function mergeMatchRequests(left: MatchRequest | undefined, right: MatchRequest | undefined): MatchRequest | undefined {
+  if (!left) return right
+  if (!right) return left
+  const causes = mergeCauses(left.causes ?? [], right.causes ?? [])
+  const swapCells = left.swapCells ?? right.swapCells
+  if (!causes.length && !swapCells) return undefined
+  return {
+    ...(causes.length ? { causes } : {}),
+    ...(swapCells ? { swapCells } : {}),
+  }
+}
+
+function sameMatchRequest(left: MatchRequest | undefined, right: MatchRequest | undefined): boolean {
+  if (left === right) return true
+  if (!left || !right) return false
+  const leftCauses = left.causes ?? []
+  const rightCauses = right.causes ?? []
+  if (leftCauses.length !== rightCauses.length) return false
+  if (leftCauses.some((cause, index) => cause !== rightCauses[index])) return false
+  if (!left.swapCells || !right.swapCells) return left.swapCells === right.swapCells
+  return left.swapCells[0] === right.swapCells[0] && left.swapCells[1] === right.swapCells[1]
 }
 
 /** Keep at most one pending match wakeup at the earliest required tick. */
-export function scheduleMatchWakeup(state: Resolution, tick: number): Resolution {
+export function scheduleMatchWakeup(state: Resolution, tick: number, request?: MatchRequest): Resolution {
   const requested = Math.max(state.queue.tick, tick)
   const matches = state.queue.pending.filter(event => event.payload.kind === 'match')
-  if (matches.some(event => event.tick <= requested)) return state
+  const earliest = matches[0]
+  if (earliest && earliest.tick <= requested) {
+    if (!request) return state
+    const merged = mergeMatchRequests(earliest.payload.kind === 'match' ? earliest.payload.request : undefined, request)
+    if (sameMatchRequest(earliest.payload.kind === 'match' ? earliest.payload.request : undefined, merged)) return state
+    const pending = state.queue.pending.map(event => event === earliest
+      ? { ...event, payload: { kind: 'match' as const, ...(merged ? { request: merged } : {}) } }
+      : event)
+    return { ...state, queue: { ...state.queue, pending } }
+  }
+  const effectiveRequest = mergeMatchRequests(request, earliest?.payload.kind === 'match' ? earliest.payload.request : undefined)
   const remaining = matches.length ? state.queue.pending.filter(event => event.payload.kind !== 'match') : state.queue.pending
-  const queue = schedule({ ...state.queue, pending: remaining }, requested, 'match', { kind: 'match' })
+  const payload: ResolutionEvent = { kind: 'match', ...(effectiveRequest ? { request: effectiveRequest } : {}) }
+  const queue = schedule({ ...state.queue, pending: remaining }, requested, 'match', payload)
   return { ...state, queue }
 }
 export function enqueueCommand(state: Resolution, command: SwapCommand): Resolution {
@@ -111,7 +175,7 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
         state = { ...state, queue: schedule(state.queue, event.tick, 'transport', { kind: 'transport' }) }
         break
       }
-      case 'match': state = rules.match(state); break
+      case 'match': state = rules.match(state, payload.request); break
       case 'transport': {
         const hadArrivals = state.settling.size > 0
         const landing = new Set(state.settling)
@@ -140,6 +204,7 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
     }
     state = synchronizeLifecycle(state)
     if (payload.kind !== 'terminal' && !state.queue.pending.some(item => item.tick === event.tick && item.phase !== 'input' && item.phase !== 'terminal')) state = rules.complete(state)
+    state = synchronizeLifecycle(state)
     if (payload.kind !== 'terminal' && !state.moving.size && !state.queue.pending.length && !state.matchContext.deferred.size) {
       state = { ...state, queue: schedule(state.queue, event.tick, 'terminal', { kind: 'terminal' }) }
     }

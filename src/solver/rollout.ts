@@ -48,8 +48,25 @@ export function rolloutAttempt(level: Level, seed: number, options: Options) {
   let game = createGame(seed, level)
   const path: Swap[] = []
   while (game.status === 'playing' && game.moves > 0) {
-    const { board, level: currentLevel, jelly, frosting, chocolate, overlay, lastSwap, nextId, moves, remaining, score, result, shuffles, status } = game
-    const swap = chooseRollout({ board, level: currentLevel, jelly, frosting, chocolate, overlay, lastSwap, nextId, moves, remaining, score, result, shuffles, status }, options)
+    const { board, level: currentLevel, jelly, frosting, chocolate, overlay, lastSwap, nextId, moves, remaining, score, result, shuffles, status, matchEligibility, lifecycle } = game
+    const swap = chooseRollout({
+      board,
+      level: currentLevel,
+      jelly,
+      frosting,
+      chocolate,
+      overlay,
+      lastSwap,
+      nextId,
+      moves,
+      remaining,
+      score,
+      result,
+      shuffles,
+      status,
+      ...(matchEligibility ? { matchEligibility } : {}),
+      ...(lifecycle ? { lifecycle } : {}),
+    }, options)
     if (!swap) throw new Error('No swap on active board')
     const next = move(game, ...swap).game
     if (next.status === 'playing' && next.moves >= game.moves) throw new Error('Swap did not advance')

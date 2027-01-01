@@ -2,6 +2,8 @@ import { levels } from '../levels/campaign'
 import type { Level } from '../levels/schema'
 import { drainResolution } from './drain-resolution'
 import { gameplayRules, hasLegalCommand } from './gameplay-rules'
+import type { StoredIdleSamples } from './lifecycle'
+import type { MatchEligibilityConfig } from './match-eligibility'
 import { deriveItemRng, type MtRandomState } from './random'
 import { createResolution, enqueueCommand } from './resolution'
 import { type AttemptResult, finalizeAttempt } from './scoring'
@@ -65,6 +67,9 @@ export type Game = {
   result: AttemptResult | null
   shuffles: number
   status: 'playing' | 'won' | 'lost' | 'failed'
+  /** Present only for the experimental age-gated match model. */
+  matchEligibility?: MatchEligibilityConfig
+  lifecycle?: StoredIdleSamples
 }
 export type MoveResult = { game: Game; frames: Board[] }
 export function matches(board: Board): Set<number> { return new Set(groups(board, size).flatMap(group => group.cells)) }

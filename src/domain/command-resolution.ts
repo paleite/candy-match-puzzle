@@ -173,7 +173,11 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     ...damage.temporaryWrapped.map(request => ({ ...request, causes: state.activeCauses })),
   ]
   let next: Resolution = emitPresentation({ ...stored, moving, settling }, ...(bombEvent ? [bombEvent] : []), ...(wrappedStripeEvent ? [wrappedStripeEvent] : []), ...crossEvents, ...firstWrappedEvents, ...conversionEvents, ...damage.presentation)
-  next = scheduleMatchWakeup(next, next.queue.tick)
+  next = scheduleMatchWakeup(
+    next,
+    next.queue.tick,
+    state.matchEligibility.mode === 'baseline' ? undefined : { swapCells: [first, second] },
+  )
   if (temporaryRequests.length) next = insertTemporaryWrapped(next, temporaryRequests, state.activeCauses)
   next = ensureStabilityTick(next)
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
