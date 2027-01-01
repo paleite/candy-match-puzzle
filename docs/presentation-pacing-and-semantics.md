@@ -45,7 +45,7 @@ flowchart LR
 - `PlanOperation` carries explicit dependencies `{ operationId, milestone, offset }`, independent start milestones and duration. Operation tracks (occupant/positional/effect lifetimes) enforce exclusive ownership where required.
 - Dependencies are derived from recorded causes and anchored state:
   - creation/conversion/special/damage/clear operations wait for involved-cell occupants and target readiness; creation follows the anchor occupant's earlier operations, and its reveal-0 falling rule considers only transport events after that creation within the same occupant lifecycle (earlier movement of the reused ID is ignored);
-  - a wrapped second blast waits for the temporary wrapped settlement, its source occupant and target readiness, preserving the recorded original wrapped anchor in tests;
+  - a wrapped second blast waits for the temporary wrapped settlement, its source occupant and target readiness, preserving the recorded original wrapped anchor in tests; a temporary wrapped spawn operation carries the inter-blast warning within its duration, while that occupant's transport moves depend on the spawn start so gravity runs during the warning;
   - hammer activate/impact/complete follow the timing profile, with target damage and clear delayed from contact by `hammerRemovalDelaySeconds`; bomb conversion feedback, beam and stagger follow the conversion schedule;
   - shuffle activate/move/complete is planned, and the shuffle barrier waits for all prior presentation operations except booster shuffle phase operations so reshuffle does not overlap clear/gravity work;
   - HUD waits for the latest prior operation; terminal HUD/status is not applied early;

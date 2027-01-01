@@ -452,7 +452,8 @@ class PlanBuilder {
       const last = this.occupantLastOp.get(event.occupantId)
       if (last) {
         const fallsOnReveal = last.kind === 'creation' && last.milestones.reveal === 0
-        deps.push({ op: last, milestone: fallsOnReveal ? 'reveal' : 'end', offset: 0 })
+        const ridesWrappedWarning = last.kind === 'spawn' && last.event.temporary === 'wrapped'
+        deps.push({ op: last, milestone: fallsOnReveal ? 'reveal' : ridesWrappedWarning ? 'start' : 'end', offset: 0 })
       }
     }
     const op = this.operation(event, { kind: 'move', event, occupantId: event.occupantId, from: event.from, to: event.to, reason: event.reason }, deps, this.baseTime, duration)
@@ -484,7 +485,10 @@ class PlanBuilder {
     if (empty) deps.push({ op: empty, milestone: followsFall ? 'start' : 'end', offset: 0 })
     // Let gravity run during the warning. Only the second blast waits for it.
     const warning = event.temporary === 'wrapped' ? this.timing.wrappedInterBlastAnticipationSeconds : 0
-    const op = this.operation(event, { kind: 'spawn', event, occupantId: event.occupantId, cell: event.cell }, deps, this.baseTime, entersFromTop ? this.timing.moveSeconds : 0, { warning })
+    // The warning is part of the spawn effect's duration; transport moves for a
+    // temporary wrapped occupant depend on the spawn's start, not its end.
+    const duration = Math.max(entersFromTop ? this.timing.moveSeconds : 0, warning)
+    const op = this.operation(event, { kind: 'spawn', event, occupantId: event.occupantId, cell: event.cell }, deps, this.baseTime, duration, { warning })
     if (warning > 0) this.pendingWrapped.set(event.occupantId, op)
     this.emit(op)
     this.occupantCell.set(event.occupantId, event.cell)
