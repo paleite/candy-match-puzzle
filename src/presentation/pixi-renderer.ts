@@ -356,6 +356,14 @@ class PixiSceneRenderer implements PresentationRenderer {
   }
 
   private createSprite(occupant: RecordedOccupant, visible: boolean): SpriteEntry {
+    const existing = this.sprites.get(occupant.id)
+    if (existing) {
+      existing.popHandle?.cancel()
+      gsap.killTweensOf(existing.art.container)
+      gsap.killTweensOf(existing.art.container.scale)
+      existing.art.destroy()
+      this.sprites.delete(occupant.id)
+    }
     const art = new OccupantArt()
     const point = center(occupant.cell)
     art.container.position.set(point.x, point.y)
@@ -620,16 +628,31 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
     this.stateData.occupants.set(occupant.id, occupant)
     const revealAt = operation.milestones.reveal ?? operation.duration
-    this.createSprite(occupant, revealAt <= 0)
+    const existing = this.sprites.get(occupant.id)
+    let sprite: SpriteEntry
+    if (existing) {
+      // In-place creation reconfigures the anchor occupant. Keep its existing
+      // container so the original sprite is not orphaned as a duplicate.
+      existing.popHandle?.cancel()
+      existing.popHandle = null
+      existing.removing = false
+      existing.cell = occupant.cell
+      existing.appearance = { ...occupant.appearance }
+      existing.appearanceKey = appearanceKey(occupant.appearance)
+      existing.art.sync(toArtAppearance(existing.appearance))
+      existing.art.container.visible = revealAt <= 0
+      sprite = existing
+    } else {
+      sprite = this.createSprite(occupant, revealAt <= 0)
+    }
     this.syncCells()
     let pop: RendererHandle | null = null
     let revealTask: gsap.core.Tween | null = null
     const reveal = (): void => {
       revealTask = null
-      if (this.disposed || !this.sprites.has(occupant.id)) return
-      const current = this.sprites.get(occupant.id)!
-      current.art.container.visible = true
-      pop = this.pop(current)
+      if (this.disposed || this.sprites.get(occupant.id) !== sprite) return
+      sprite.art.container.visible = true
+      pop = this.pop(sprite)
       this.scheduleRender()
     }
     if (revealAt > 0) {

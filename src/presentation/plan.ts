@@ -493,6 +493,15 @@ class PlanBuilder {
     this.occupantLastOp.set(event.occupantId, op)
   }
 
+  private fallsAfterCreation(event: CreationEvent): boolean {
+    for (const next of this.recording.events) {
+      if (next.sequence <= event.sequence) continue
+      if ((next.kind === 'creation' || next.kind === 'remove') && next.occupantId === event.occupantId) return false
+      if (next.kind === 'move' && next.reason === 'transport' && next.occupantId === event.occupantId) return true
+    }
+    return false
+  }
+
   creation(event: CreationEvent): void {
     const deps: DepCandidate[] = [...this.baseDeps]
     const empty = this.cellEmptyOp.get(event.anchor)
@@ -501,9 +510,10 @@ class PlanBuilder {
     // in place, so the creation must follow that occupant's earlier ops.
     this.involvedReadyDeps([event.occupantId], deps)
     // Gravity can start at reveal for any newly formed special. Activation
-    // still waits for the full creation effect through creationDeps.
-    const fallsOnReveal = this.recording.events.some(next =>
-      next.kind === 'move' && next.reason === 'transport' && next.occupantId === event.occupantId)
+    // still waits for the full creation effect through creationDeps. Only
+    // transport after this creation in the same occupant lifecycle counts;
+    // earlier movement of the reused occupant ID is not future falling.
+    const fallsOnReveal = this.fallsAfterCreation(event)
     const effectDuration = event.special === 'bomb' ? this.timing.bombCreationSeconds : this.timing.specialCreationSeconds
     const reveal = fallsOnReveal ? 0 : effectDuration
     const duration = Math.max(effectDuration, reveal + this.timing.popRiseSeconds + this.timing.popSettleSeconds)

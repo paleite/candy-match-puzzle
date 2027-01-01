@@ -90,11 +90,10 @@ function applyOperation(state: RecordingState, operation: PlanOperation): Record
       return canonical(next)
     }
     case 'creation': {
-      next.occupants.push({
-        id: operation.event.occupantId,
-        cell: operation.event.anchor,
-        appearance: { color: operation.event.color, special: operation.event.special },
-      })
+      const occupant = next.occupants.find(candidate => candidate.id === operation.event.occupantId)
+      if (!occupant) throw new Error('Creation references missing occupant')
+      occupant.cell = operation.event.anchor
+      occupant.appearance = { color: operation.event.color, special: operation.event.special }
       return canonical(next)
     }
     case 'conversion': {

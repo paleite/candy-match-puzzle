@@ -97,12 +97,10 @@ export function reconstruct(recording: TurnRecording): RecordingState {
         return
       }
       case 'creation': {
-        expect(occupants.has(event.occupantId)).toBe(false)
-        occupants.set(event.occupantId, {
-          id: event.occupantId,
-          cell: event.anchor,
-          appearance: { color: event.color, special: event.special },
-        })
+        const occupant = occupants.get(event.occupantId)
+        expect(occupant?.cell).toBe(event.anchor)
+        if (!occupant) throw new Error('Creation references missing occupant')
+        occupant.appearance = { color: event.color, special: event.special }
         return
       }
       case 'conversion': {
@@ -183,12 +181,10 @@ export function evaluatePlan(plan: PresentationPlan): RecordingState {
         break
       }
       case 'creation': {
-        expect(occupants.has(operation.event.occupantId)).toBe(false)
-        occupants.set(operation.event.occupantId, {
-          id: operation.event.occupantId,
-          cell: operation.event.anchor,
-          appearance: { color: operation.event.color, special: operation.event.special },
-        })
+        const occupant = occupants.get(operation.event.occupantId)
+        expect(occupant?.cell).toBe(operation.event.anchor)
+        if (!occupant) throw new Error('Creation operation references missing occupant')
+        occupant.appearance = { color: operation.event.color, special: operation.event.special }
         break
       }
       case 'conversion': {
@@ -303,9 +299,9 @@ export function validate(recording: TurnRecording, plan: PresentationPlan): void
   const deaths = new Map<number, number>()
   for (const occupant of recording.initial.occupants) births.set(occupant.id, 0)
   for (const operation of plan.operations) {
-    if (operation.kind === 'spawn' || operation.kind === 'creation') {
+    if (operation.kind === 'spawn') {
       expect(births.has(operation.event.occupantId), `duplicate birth for ${operation.event.occupantId}`).toBe(false)
-      births.set(operation.event.occupantId, operation.kind === 'creation' ? end(operation) : operation.start)
+      births.set(operation.event.occupantId, operation.start)
     }
   }
   for (const operation of plan.operations) {
@@ -351,12 +347,16 @@ export function validate(recording: TurnRecording, plan: PresentationPlan): void
       expect(occupantsState.get(operation.occupantId)?.cell).toBe(operation.cell)
       closeOccupant(operation.occupantId, end(operation))
       // Cell stays occupied until the crush finishes; close interval at end already.
-    } else if (operation.kind === 'spawn' || operation.kind === 'creation') {
+    } else if (operation.kind === 'spawn') {
       const id = operation.event.occupantId
-      const cell = operation.kind === 'creation' ? operation.event.anchor : operation.event.cell
+      const cell = operation.event.cell
       const occupied = [...occupantsState.values()].some(occupant => occupant.cell === cell)
       expect(occupied, `spawn destination cell ${cell} available for ${operation.id}`).toBe(false)
-      occupantsState.set(id, { cell, since: operation.kind === 'creation' ? end(operation) : operation.start })
+      occupantsState.set(id, { cell, since: operation.start })
+    } else if (operation.kind === 'creation') {
+      const id = operation.event.occupantId
+      const current = occupantsState.get(id)
+      expect(current?.cell).toBe(operation.event.anchor)
     } else if (operation.kind === 'swap' && operation.event.accepted) {
       const firstId = operation.event.command.first.id
       const secondId = operation.event.command.second.id
