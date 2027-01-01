@@ -4,6 +4,7 @@ import { chooseCreationAnchor } from './creation-anchor'
 import { inFlightIds } from './eligibility'
 import { schedule } from './event-queue'
 import { type CreationPresentationEvent, executeEffects } from './execute-effects'
+import { idleDeadlineTick, idleSamples } from './lifecycle'
 import {
   addPendingOwner,
   type DeferredMatch,
@@ -12,9 +13,16 @@ import {
   mergeOwnerLists,
   reconcileContext,
 } from './match-context'
+import { type MatchObservation, type MatchObservationReason } from './match-eligibility'
 import { startWave, storeWave } from './match-wave'
 import { hudPresentation } from './presentation'
-import { emitPresentation, type MatchRequest, type Resolution, scheduleMatchWakeup } from './resolution'
+import {
+  emitPresentation,
+  type MatchRequest,
+  type Resolution,
+  scheduleMatchWakeup,
+  synchronizeLifecycle,
+} from './resolution'
 import { awardScore, scorePoints } from './scoring'
 import { matchDamageEffect } from './special-effects'
 import { creationSpecial, groups, type MatchGroup, type Special } from './specials'
@@ -90,18 +98,95 @@ function patternChangedByProjection(projected: Board, pattern: MatchGroup, membe
   return projectedGroup.special !== pattern.special || projectedGroup.pattern !== pattern.pattern
 }
 
-function nextArrivalTick(state: Resolution): number {
+function nextArrivalTick(state: Resolution): number | undefined {
   let tick = Number.POSITIVE_INFINITY
   for (const event of state.queue.pending) {
     if (event.payload.kind !== 'arrival' || !state.moving.has(event.payload.occupantId)) continue
     if (event.tick < tick) tick = event.tick
   }
-  return Number.isFinite(tick) ? Math.max(state.queue.tick, tick) : state.queue.tick + 1
+  return Number.isFinite(tick) ? Math.max(state.queue.tick, tick) : undefined
+}
+
+function swapExemption(pattern: MatchGroup, request: MatchRequest): boolean {
+  const swap = request.swapCells
+  if (!swap) return false
+  return pattern.cells.includes(swap[0]) || pattern.cells.includes(swap[1])
+}
+
+function matchAgeDecision(
+  state: Resolution,
+  pattern: MatchGroup,
+  memberIds: readonly number[],
+  request: MatchRequest,
+): Readonly<{ eligible: boolean; swapExempt: boolean }> {
+  const swapExempt = swapExemption(pattern, request)
+  if (swapExempt) return { eligible: true, swapExempt: true }
+  const inFlight = inFlightIds(state.moving, state.settling)
+  const threshold = state.matchEligibility.threshold
+  const eligible = memberIds.every(id => idleSamples(state.lifecycle, id, state.queue.tick, inFlight) >= threshold)
+  return { eligible, swapExempt: false }
+}
+
+function observeMatch(
+  state: Resolution,
+  pattern: MatchGroup,
+  memberIds: readonly number[],
+  projectionChanged: boolean,
+  age: Readonly<{ eligible: boolean; swapExempt: boolean }>,
+): MatchObservation {
+  const reasons: MatchObservationReason[] = []
+  if (projectionChanged) reasons.push('projection-change')
+  if (!age.eligible) reasons.push('insufficient-samples')
+  return {
+    tick: state.queue.tick,
+    cells: [...pattern.cells],
+    memberIds: [...memberIds],
+    projectionChanged,
+    ageEligible: age.eligible,
+    swapExempt: age.swapExempt,
+    reasons,
+  }
+}
+
+function nextAgeDeadlineTick(state: Resolution): number | undefined {
+  if (state.matchEligibility.mode !== 'age-gate') return undefined
+  const threshold = state.matchEligibility.threshold
+  const inFlight = inFlightIds(state.moving, state.settling)
+  let wake: number | undefined
+  for (const record of state.matchContext.deferred.values()) {
+    if (!record.memberIds.length || record.memberIds.some(id => inFlight.has(id))) continue
+    let latest = Number.NEGATIVE_INFINITY
+    let hasFiniteDeadline = false
+    let missing = false
+    for (const id of record.memberIds) {
+      const deadline = idleDeadlineTick(state.lifecycle, id, threshold, inFlight)
+      if (deadline === undefined) {
+        missing = true
+        break
+      }
+      if (Number.isFinite(deadline)) {
+        hasFiniteDeadline = true
+        latest = Math.max(latest, deadline)
+      }
+    }
+    if (missing || !hasFiniteDeadline) continue
+    const candidate = Math.max(state.queue.tick + 1, latest)
+    wake = wake === undefined ? candidate : Math.min(wake, candidate)
+  }
+  return wake
 }
 
 function scheduleDeferredWakeup(state: Resolution): Resolution {
   if (!state.matchContext.deferred.size) return state
-  return scheduleMatchWakeup(state, nextArrivalTick(state))
+  const arrival = nextArrivalTick(state)
+  if (state.matchEligibility.mode !== 'age-gate') {
+    return scheduleMatchWakeup(state, arrival ?? state.queue.tick + 1)
+  }
+  const ageDeadline = nextAgeDeadlineTick(state)
+  const candidates = [arrival, ageDeadline].filter((tick): tick is number => tick !== undefined)
+  const earliest = candidates.length ? Math.min(...candidates) : state.queue.tick + 1
+  // Age-gate deferrals must not retry in the same tick and spin the queue.
+  return scheduleMatchWakeup(state, Math.max(state.queue.tick + 1, earliest))
 }
 
 function reconcileNoPatterns(state: Resolution, excludedIds: ReadonlySet<number>): Resolution {
@@ -182,19 +267,24 @@ function executeReadyPlans(
 
 export function resolveMatches(state: Resolution, request: MatchRequest = {}, suppressedActivationIds?: ReadonlySet<number>): Resolution {
   const requestCauses = request.causes ?? []
+  state = synchronizeLifecycle(state)
   state = registerRequestOwner(state, request)
-  if (state.settling.size > 0) return state
+  const mode = state.matchEligibility.mode
+  if (mode !== 'age-gate' && state.settling.size > 0) return state
   const excludedIds = inFlightIds(state.moving, state.settling)
-  const settled = state.game.board.map(occupant => occupant && !excludedIds.has(occupant.id) ? occupant : null)
-  const patterns = groups(settled, 8)
+  const executionBoard = mode === 'age-gate'
+    ? state.game.board
+    : state.game.board.map(occupant => occupant && !excludedIds.has(occupant.id) ? occupant : null)
+  const patterns = groups(executionBoard, 8)
   if (!patterns.length) return reconcileNoPatterns(state, excludedIds)
 
   const projected = state.moving.size > 0
     ? projectTransport(state.game, state.moving, pendingArrivals(state), state.queue.tick).board
     : state.game.board
   const previousDeferred = [...state.matchContext.deferred.values()]
+  const observations: MatchObservation[] = []
   const data = patterns.map((pattern): PatternData => {
-    const memberIds = patternMemberIds(settled, pattern)
+    const memberIds = patternMemberIds(executionBoard, pattern)
     const cellCauses = mergeCauses(patternCauses(state, pattern), requestCauses)
     const memberSet = new Set(memberIds)
     const intersecting = previousDeferred.filter(record => record.memberIds.some(id => memberSet.has(id)))
@@ -203,12 +293,18 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}, su
       relevantOwners(state.matchContext.pendingOwners, cellCauses),
     )
     const causes = mergeCauses(cellCauses, ...owners.map(owner => owner.causes))
-    return { pattern, memberIds, causes, owners, deferred: patternChangedByProjection(projected, pattern, memberIds) }
+    const projectionChanged = patternChangedByProjection(projected, pattern, memberIds)
+    const age = mode === 'baseline'
+      ? { eligible: true, swapExempt: false }
+      : matchAgeDecision(state, pattern, memberIds, request)
+    if (mode !== 'baseline') observations.push(observeMatch(state, pattern, memberIds, projectionChanged, age))
+    const deferred = mode === 'age-gate' ? projectionChanged || !age.eligible : projectionChanged
+    return { pattern, memberIds, causes, owners, deferred }
   })
 
   const ready = data.filter(item => !item.deferred)
   const deferredData = data.filter(item => item.deferred)
-  let next = ready.length ? executeReadyPlans(state, ready, settled, suppressedActivationIds) : state
+  let next = ready.length ? executeReadyPlans(state, ready, executionBoard, suppressedActivationIds) : state
   const finalPositions = new Set<number>()
   for (const occupant of next.game.board) if (occupant) finalPositions.add(occupant.id)
   const finalInFlight = inFlightIds(next.moving, next.settling)
@@ -228,6 +324,8 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}, su
   }
   const context: MatchContext = reconcileContext(state.matchContext, deferred, nextDeferredId)
   next = { ...next, matchContext: context }
+  next = synchronizeLifecycle(next)
   next = scheduleDeferredWakeup(next)
-  return next
+  if (observations.length) next = { ...next, matchObservations: [...state.matchObservations, ...observations] }
+  return synchronizeLifecycle(next)
 }

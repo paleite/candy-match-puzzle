@@ -1,0 +1,82 @@
+import type { Board } from './core'
+
+/**
+ * Tick at which an occupant became continuously idle. The landing update counts:
+ * a value of `tick` yields one idle sample at that tick.
+ *
+ * Existing settled occupants at the start of a fresh resolution are mature
+ * (`Number.NEGATIVE_INFINITY`). New stationary occupants start at `tick + 1`,
+ * yielding zero idle samples on their creation tick.
+ */
+export type IdleSinceMap = ReadonlyMap<number, number>
+
+export const MATURE_IDLE_SINCE = Number.NEGATIVE_INFINITY
+
+export function initializeLifecycle(board: Board): IdleSinceMap {
+  const lifecycle = new Map<number, number>()
+  for (const occupant of board) {
+    if (occupant) lifecycle.set(occupant.id, MATURE_IDLE_SINCE)
+  }
+  return lifecycle
+}
+
+/**
+ * Reconcile lifecycle entries against the current board and in-flight sets.
+ * `landedIds` are occupants that arrived during this tick and did not move again:
+ * their landing update counts as the first idle sample.
+ */
+export function reconcileLifecycle(
+  current: IdleSinceMap,
+  board: Board,
+  moving: ReadonlySet<number>,
+  settling: ReadonlySet<number>,
+  tick: number,
+  landedIds: Iterable<number> = [],
+): IdleSinceMap {
+  const live = new Set<number>()
+  for (const occupant of board) if (occupant) live.add(occupant.id)
+  const next = new Map<number, number>()
+  for (const [id, since] of current) {
+    if (live.has(id)) next.set(id, since)
+  }
+  for (const id of live) {
+    if (next.has(id) || moving.has(id) || settling.has(id)) continue
+    // A newly observed stationary occupant starts with zero samples on this tick.
+    next.set(id, tick + 1)
+  }
+  for (const id of moving) next.delete(id)
+  for (const id of settling) next.delete(id)
+  for (const id of landedIds) {
+    if (!live.has(id) || moving.has(id) || settling.has(id)) continue
+    next.set(id, tick)
+  }
+  return next
+}
+
+/** Consecutive idle samples at `tick`; in-flight occupants always have zero. */
+export function idleSamples(
+  lifecycle: IdleSinceMap,
+  occupantId: number,
+  tick: number,
+  inFlight: ReadonlySet<number>,
+): number {
+  if (inFlight.has(occupantId)) return 0
+  const since = lifecycle.get(occupantId)
+  if (since === undefined) return 0
+  if (since === MATURE_IDLE_SINCE) return Number.POSITIVE_INFINITY
+  return Math.max(0, tick - since + 1)
+}
+
+/** Earliest tick at which an idle occupant can reach `threshold`, if finite. */
+export function idleDeadlineTick(
+  lifecycle: IdleSinceMap,
+  occupantId: number,
+  threshold: number,
+  inFlight: ReadonlySet<number>,
+): number | undefined {
+  if (inFlight.has(occupantId)) return undefined
+  const since = lifecycle.get(occupantId)
+  if (since === undefined) return undefined
+  if (since === MATURE_IDLE_SINCE) return Number.NEGATIVE_INFINITY
+  return since + threshold - 1
+}

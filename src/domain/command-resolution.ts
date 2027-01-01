@@ -9,7 +9,7 @@ import { type DamagePresentationEvent, type Effect, executeEffects } from './exe
 import { createSwapDescriptor, type SwapCommand } from './interaction'
 import { resolveMatches } from './match-resolution'
 import { startWave, storeWave } from './match-wave'
-import { emitPresentation, type Resolution, scheduleMatchWakeup } from './resolution'
+import { emitPresentation, type Resolution, scheduleMatchWakeup, synchronizeLifecycle } from './resolution'
 import { awardScore, scorePoints } from './scoring'
 import { specialCells } from './special-effects'
 import { eligibleGroups } from './specials'
@@ -152,10 +152,16 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   if (colorBombPlan) {
     // Flash resolves a match formed by the swap before the Color Bomb's
     // deferred target-color plan removes surviving snapshot targets.
-    const matched = resolveMatches(state, { causes: state.activeCauses }, new Set([colorBombPlan.occupantId]))
-    return resolveColorBombActivation(matched, colorBombPlan)
+    const matched = resolveMatches(
+      state,
+      { causes: state.activeCauses, swapCells: [first, second] },
+      new Set([colorBombPlan.occupantId]),
+    )
+    return synchronizeLifecycle(resolveColorBombActivation(matched, colorBombPlan))
   }
-  if (!effects.length) return resolveMatches(state, { causes: state.activeCauses })
+  if (!effects.length) {
+    return resolveMatches(state, { causes: state.activeCauses, swapCells: [first, second] })
+  }
   const started = startWave(state, 'command')
   const damage = executeEffects(game, effects, started.wave)
   const recorded = recordDamage(started.state, damage.game, started.state.activeCauses)
@@ -171,5 +177,5 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   if (temporaryRequests.length) next = insertTemporaryWrapped(next, temporaryRequests, state.activeCauses)
   next = ensureStabilityTick(next)
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
-  return next
+  return synchronizeLifecycle(next)
 }

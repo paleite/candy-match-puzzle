@@ -3,13 +3,20 @@ import type { Game } from './core'
 import { inFlightIds } from './eligibility'
 import { advance, emptyQueue, type EventQueue, schedule } from './event-queue'
 import { createSwapDescriptor, isFailedSwapAttempt, type SwapCommand, validateCommand } from './interaction'
+import { type IdleSinceMap, initializeLifecycle, reconcileLifecycle } from './lifecycle'
 import { emptyMatchContext, type MatchContext } from './match-context'
+import {
+  baselineMatchEligibility,
+  type MatchEligibilityConfig,
+  type MatchObservation,
+  normalizeMatchEligibility,
+} from './match-eligibility'
 import { emptyWaveState, type WaveState } from './match-wave'
 import { appendPresentation, emptyPresentationLog, hudPresentation, type PresentationLog, type PresentationPayload } from './presentation'
 import { finalizeAttempt } from './scoring'
 import { applyTransport, planTransport } from './transport'
 
-export type MatchRequest = Readonly<{ causes?: Causes }>
+export type MatchRequest = Readonly<{ causes?: Causes; swapCells?: readonly [number, number] }>
 export type ResolutionEvent =
   | { kind: 'input'; command: SwapCommand }
   | { kind: 'arrival'; occupantId: number; destination: number }
@@ -33,13 +40,25 @@ export type Resolution = Readonly<{
   cellCauses: ReadonlyMap<number, Causes>
   activeCauses: Causes
   matchContext: MatchContext
+  matchEligibility: MatchEligibilityConfig
+  lifecycle: IdleSinceMap
+  matchObservations: readonly MatchObservation[]
   presentation: PresentationLog
   wave: WaveState
   stability: StabilityState
   sugarCrush: SugarCrushState | null
 }>
-export function createResolution(game: Game): Resolution {
-  return { game, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), presentation: emptyPresentationLog(), wave: emptyWaveState(), stability: { previousReasonableStable: false }, sugarCrush: null }
+export type ResolutionOptions = Readonly<{ matchEligibility?: MatchEligibilityConfig }>
+export function createResolution(game: Game, options: ResolutionOptions = {}): Resolution {
+  return { game, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), matchEligibility: normalizeMatchEligibility(options.matchEligibility ?? baselineMatchEligibility), lifecycle: initializeLifecycle(game.board), matchObservations: [], presentation: emptyPresentationLog(), wave: emptyWaveState(), stability: { previousReasonableStable: false }, sugarCrush: null }
+}
+/** Reconcile occupant lifecycle state after a board/event transition. */
+export function synchronizeLifecycle(
+  state: Resolution,
+  landedIds: Iterable<number> = [],
+): Resolution {
+  const lifecycle = reconcileLifecycle(state.lifecycle, state.game.board, state.moving, state.settling, state.queue.tick, landedIds)
+  return { ...state, lifecycle }
 }
 
 /** Keep at most one pending match wakeup at the earliest required tick. */
@@ -95,6 +114,7 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
       case 'match': state = rules.match(state); break
       case 'transport': {
         const hadArrivals = state.settling.size > 0
+        const landing = new Set(state.settling)
         const transfers = planTransport(state.game, state.moving)
         const moving = new Set(state.moving)
         const cellCauses = new Map(state.cellCauses)
@@ -109,6 +129,7 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
         }
         if (transfers.length) state = emitPresentation(state, ...transfers.map(transfer => ({ kind: 'move' as const, occupantId: transfer.occupantId, from: transfer.source, to: transfer.destination, reason: 'transport' as const })))
         state = rules.spawn({ ...state, cellCauses, moving, settling: new Set(), queue: pending, game: { ...state.game, board: applyTransport(state.game.board, transfers) } })
+        state = synchronizeLifecycle(state, landing)
         if (hadArrivals) state = scheduleMatchWakeup(state, event.tick)
         break
       }
@@ -117,6 +138,7 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
         break
       case 'stability': state = rules.stability(state); break
     }
+    state = synchronizeLifecycle(state)
     if (payload.kind !== 'terminal' && !state.queue.pending.some(item => item.tick === event.tick && item.phase !== 'input' && item.phase !== 'terminal')) state = rules.complete(state)
     if (payload.kind !== 'terminal' && !state.moving.size && !state.queue.pending.length && !state.matchContext.deferred.size) {
       state = { ...state, queue: schedule(state.queue, event.tick, 'terminal', { kind: 'terminal' }) }
