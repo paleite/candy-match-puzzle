@@ -91,6 +91,25 @@ The version 2 [manifest](level-difficulty-baseline.json) still records the origi
 
 One pre-existing level exceeds the upper bound: Level 39 reached 91.0% calibration wins (87.0% evaluation), compared with 88%/87% recorded in the manifest. The manifest was not refreshed because `--update-baseline` requires every selected level to pass, and the stale engine hash selects all 100 levels. Existing levels 1–60 were left unchanged as required. The older 1–60 curve retains twelve adjacent evaluation warnings of at least 30 percentage points (Levels 9–11, 17–20, 24–27, 39–40, 47–49 and 50–51); levels 61–100 add none. Playtesting can determine whether these swings are desirable.
 
+### Fresh 200-level campaign assessment after the correctness pass (2027-01-01)
+
+After the gameplay, presentation, concurrent-matching and replay fixes were integrated (commit `3052e1f`), all 200 campaign levels were assessed with 100 calibration and 100 evaluation runs (40,000 attempts, 6 workers). A matching 100/100 run of the pre-fix reference snapshot `744d5a9` provided a like-for-like baseline without changing repository files.
+
+| Metric (200 levels, 100/100) | Pre-fix `744d5a9` | Post-fix | Change |
+|---|---:|---:|---:|
+| Mean calibration win rate | 51.58% | 58.68% | +7.10 pp |
+| Mean evaluation win rate | 50.99% | 59.15% | +8.16 pp |
+| Structural pass | 200/200 | 200/200 | 0 |
+| Engine-failure-free levels | not reported | 200/200 (0 failures) | all clean |
+| Above 20% floor (both splits) | 192/200 | 195/200 | +3 |
+| Not too easy (≤90%, both splits) | 194/200 | 177/200 | −17 |
+| Acceptance `passed` | false | false | unchanged (pre-existing failures) |
+
+- **Post-fix failures:** 5 levels miss the 20% floor in at least one split: Level 146 (13% calibration / 20% evaluation), Level 160 (18%/27%), Level 166 (14%/23%), Level 186 (15%/7%), Level 190 (18%/14%). 23 levels exceed 90% in at least one split: Levels 2, 5, 6, 7, 9, 15, 18, 20, 21, 22, 24, 29, 30, 35, 36, 38, 39, 41, 43, 45, 51, 57, 59 (Level 39: 95%/92%). Before fixes 8 levels failed the floor (135, 146, 160, 166, 170, 179, 186, 190) and 6 exceeded 90% (5, 9, 21, 35, 39, 41), a union of 14 failing levels; after fixes the union is 28. Newly passing floor levels: 135, 170, 179. Newly too easy: 2, 6, 7, 15, 18, 20, 22, 24, 29, 30, 36, 38, 43, 45, 51, 57, 59.
+- **Material changes:** 80 levels changed by at least 10 evaluation percentage points and 14 by at least 20. Largest increases: Level 169 43→67, Level 122 43→66, Level 185 31→54, Level 74 36→59, Level 102 46→68, Level 108 32→54, Level 132 45→67, Level 150 28→50, Level 145 41→62, Level 195 44→65, Level 134 39→60, Level 182 20→41, Level 118 48→68, Level 68 32→52. Largest decreases were small: Level 90 47→37, Level 85 68→61, Level 129 62→55, Level 56 90→85. Level 1 moved 75%/71% → 81%/72%; Level 10 31%/25% → 24%/23%; Level 140 38%/49% → 53%/54%.
+- **Evaluation group means post-fix:** 1–10 79.4%, 11–20 71.6%, 21–30 79.3%, 31–40 79.5%, 41–50 75.9%, 51–60 86.3%, 61–70 55.8%, 71–80 64.1%, 81–90 52.3%, 91–100 57.8%, 101–110 52.4%, 111–120 52.6%, 121–130 51.4%, 131–140 50.0%, 141–150 43.0%, 151–160 47.6%, 161–170 45.9%, 171–180 44.8%, 181–190 43.4%, 191–200 49.9%. The progression report flags 23 adjacent evaluation pairs differing by at least 30 pp; the largest are 9→10 −71, 10→11 +53, 17→18 +63, 18→19 −61, 19→20 +57, 24→25 −49, 145→146 −42, 151→152 +40, 185→186 −47 and 190→191 +39.
+- **Decision:** level tuning is a separate decision. No levels were changed and `level-difficulty-baseline.json` was not refreshed; the stale baseline and this report document the increased ease and newly >90% early levels for a future tuning pass. Raw reports are `/tmp/candy-difficulty-before.json` and `/tmp/candy-difficulty-after.json` in the working environment.
+
 ## Metrics
 
 ### Win rate and attempts per solve
@@ -161,6 +180,20 @@ Human replay validation replays with the historical level's moves/thresholds fir
 ### First human-replay calibration (2027-01-01)
 
 The first exported human replay was a booster-free Level 1 win: six swaps, score 47,250, three stars and four moves remaining from an opening board that reproduced exactly from its exported snapshot. Level 1's current-engine greedy calibration was 95 calibration / 93 evaluation wins out of 100, above the 90% upper bound (the stale baseline manifest recorded an older 85/81). Reducing Level 1's move allowance from 10 to 7 brought the current-engine calibration to 75/71 wins per 100 while keeping the human replay a win (score 37,950, three stars, one move remaining). The baseline manifest was not refreshed because a full current-source all-level reassessment is still required.
+
+### Focused Level 140 budget assessment (2027-01-01)
+
+Level 140 (`jelly-order`, seed 240, 40 current moves) was assessed after the correctness pass at budgets 25, 28, 30, 32 and 40 with no engine failures in any run. The 100-seed greedy sweep (`--budgets 25,28,30,32,40 --greedy --runs 100`, evaluation seeds 1000240–1000339) gave:
+
+| Budget | Wins/100 | Win rate | Median left on wins | Mean left on wins | Max left | Wins > half budget left | Engine failures |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 25 | 10 | 10% | 3.5 | 4.00 | 12 | 0 | 0 |
+| 28 | 17 | 17% | 3 | 4.53 | 15 | 1 | 0 |
+| 30 | 19 | 19% | 5 | 5.84 | 17 | 1 | 0 |
+| 32 | 25 | 25% | 5 | 6.16 | 19 | 1 | 0 |
+| 40 | 54 | 54% | 7 | 8.52 | 27 | 4 | 0 |
+
+The paired 5-seed rollout sweep (`--runs 5`, evaluation seeds 1000240–1000244, four samples, depth two) gave greedy/rollout wins of 1/1 at budget 25, 1/2 at 28, 1/3 at 30, 2/3 at 32 and 4/3 at 40; rollout median moves left on wins were 10, 9, 7, 9 and 17 respectively, versus greedy medians 0, 3, 5, 4 and 5.5. Seed 1000284 (`--start 44 --runs 1`) remains a win for both policies after fixes: greedy 7 moves left, rollout 34 moves left (6 moves used; the pre-fix snapshot gave greedy 10 and rollout 33 left). Rollout improves win counts on this small sample at 28–32 but not at 40; evidence is seed-limited. No level tuning or budget change was applied.
 
 ## Interpretation limits
 
