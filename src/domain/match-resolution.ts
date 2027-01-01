@@ -20,6 +20,7 @@ import { hudPresentation } from './presentation'
 import {
   emitPresentation,
   type MatchRequest,
+  refreshBoardIdleCache,
   type Resolution,
   scheduleMatchWakeup,
   synchronizeLifecycle,
@@ -44,6 +45,8 @@ type PatternData = Readonly<{
 type GateDecision = Readonly<{
   eligible: boolean
   swapExempt: boolean
+  boardAllIdle: boolean
+  gateActive: boolean
   gateCells: readonly number[]
   gateMemberIds: readonly number[]
   missingGateCells: readonly number[]
@@ -122,10 +125,17 @@ function matchGateDecision(
   pattern: MatchGroup,
   request: MatchRequest,
 ): GateDecision {
+  const boardAllIdle = state.boardAllIdle
+  const gateActive = !boardAllIdle
   const gateCells = matchGateCells(pattern, 8)
   if (!gateCells.length) {
     // Native gate bypasses records whose +0x40 span is empty.
-    return { eligible: true, swapExempt: false, gateCells, gateMemberIds: [], missingGateCells: [] }
+    return { eligible: true, swapExempt: false, boardAllIdle, gateActive, gateCells, gateMemberIds: [], missingGateCells: [] }
+  }
+  if (!gateActive) {
+    // Native gate setup passes x7=0 when the cached CBoard+0x48 all-idle flag
+    // is set: records resolve without age filtering.
+    return { eligible: true, swapExempt: false, boardAllIdle, gateActive, gateCells, gateMemberIds: [], missingGateCells: [] }
   }
   const swap = request.swapCells
   const swapExempt = !!swap && (gateCells.includes(swap[0]) || gateCells.includes(swap[1]))
@@ -148,6 +158,8 @@ function matchGateDecision(
   return {
     eligible: swapExempt || (missingGateCells.length === 0 && !insufficient),
     swapExempt,
+    boardAllIdle,
+    gateActive,
     gateCells,
     gateMemberIds,
     missingGateCells,
@@ -175,6 +187,8 @@ function observeMatch(
     projectionChanged,
     ageEligible: age.eligible,
     swapExempt: age.swapExempt,
+    boardAllIdle: age.boardAllIdle,
+    gateActive: age.gateActive,
     reasons,
   }
 }
@@ -185,7 +199,7 @@ function deferredLivenessIds(record: DeferredMatch): readonly number[] {
 }
 
 function nextAgeDeadlineTick(state: Resolution): number | undefined {
-  if (state.matchEligibility.mode !== 'age-gate') return undefined
+  if (state.matchEligibility.mode !== 'age-gate' || state.boardAllIdle) return undefined
   const threshold = state.matchEligibility.threshold
   const inFlight = inFlightIds(state.moving, state.settling)
   let wake: number | undefined
@@ -219,6 +233,11 @@ function scheduleDeferredWakeup(state: Resolution): Resolution {
   if (state.matchEligibility.mode !== 'age-gate') {
     return scheduleMatchWakeup(state, arrival ?? state.queue.tick + 1)
   }
+  if (state.boardAllIdle) {
+    // The refreshed cache disables age filtering on the next pass, so wake on
+    // the next logical pass rather than waiting for idle ages to mature.
+    return scheduleMatchWakeup(state, state.queue.tick + 1)
+  }
   const ageDeadline = nextAgeDeadlineTick(state)
   const candidates = [arrival, ageDeadline].filter((tick): tick is number => tick !== undefined)
   const earliest = candidates.length ? Math.min(...candidates) : state.queue.tick + 1
@@ -234,7 +253,8 @@ function reconcileNoPatterns(state: Resolution, excludedIds: ReadonlySet<number>
     const livenessIds = deferredLivenessIds(record)
     if (livenessIds.every(memberId => positions.has(memberId)) && livenessIds.some(memberId => excludedIds.has(memberId))) deferred.set(id, record)
   }
-  const next = { ...state, matchContext: reconcileContext(state.matchContext, deferred, state.matchContext.nextDeferredId) }
+  let next = { ...state, matchContext: reconcileContext(state.matchContext, deferred, state.matchContext.nextDeferredId) }
+  next = refreshBoardIdleCache(next)
   return scheduleDeferredWakeup(next)
 }
 
@@ -335,7 +355,7 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}, su
     const causes = mergeCauses(cellCauses, ...owners.map(owner => owner.causes))
     const projectionChanged = patternChangedByProjection(projected, pattern, memberIds)
     const age: GateDecision = mode === 'baseline'
-      ? { eligible: true, swapExempt: false, gateCells: [], gateMemberIds: [], missingGateCells: [] }
+      ? { eligible: true, swapExempt: false, boardAllIdle: state.boardAllIdle, gateActive: false, gateCells: [], gateMemberIds: [], missingGateCells: [] }
       : matchGateDecision(state, pattern, request)
     if (mode !== 'baseline') observations.push(observeMatch(state, pattern, memberIds, projectionChanged, age))
     const deferred = mode === 'age-gate' ? projectionChanged || !age.eligible : projectionChanged
@@ -380,6 +400,7 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}, su
   const context: MatchContext = reconcileContext(state.matchContext, deferred, nextDeferredId)
   next = { ...next, matchContext: context }
   next = synchronizeLifecycle(next)
+  next = refreshBoardIdleCache(next)
   next = scheduleDeferredWakeup(next)
   if (observations.length) next = { ...next, matchObservations: [...next.matchObservations, ...observations] }
   return synchronizeLifecycle(next)

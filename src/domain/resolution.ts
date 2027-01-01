@@ -48,6 +48,11 @@ export type Resolution = Readonly<{
   matchContext: MatchContext
   matchEligibility: MatchEligibilityConfig
   lifecycle: IdleSinceMap
+  /**
+   * Cached native CBoard+0x48 all-idle flag read at the start of a match pass
+   * and refreshed at the end of the pass. True disables age filtering.
+   */
+  boardAllIdle: boolean
   matchObservations: readonly MatchObservation[]
   presentation: PresentationLog
   wave: WaveState
@@ -73,7 +78,7 @@ export function createResolution(game: Game, options: ResolutionOptions = {}): R
   const seededGame = matchEligibility.mode === 'age-gate'
     ? { ...game, matchEligibility, lifecycle: encodeIdleSamples(lifecycle, game.board, empty, empty, 0) }
     : withoutExperimentalFields(game)
-  return { game: seededGame, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), matchEligibility, lifecycle, matchObservations: [], presentation: emptyPresentationLog(), wave: emptyWaveState(), stability: { previousReasonableStable: false }, sugarCrush: null }
+  return { game: seededGame, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), matchEligibility, lifecycle, boardAllIdle: true, matchObservations: [], presentation: emptyPresentationLog(), wave: emptyWaveState(), stability: { previousReasonableStable: false }, sugarCrush: null }
 }
 /** Reconcile occupant lifecycle state after a board/event transition. */
 export function synchronizeLifecycle(
@@ -110,6 +115,24 @@ export function resetIdleLifecycle(
   if (!reset.size) return state
   const lifecycle = resetIdleSamples(state.lifecycle, reset, state.queue.tick)
   return synchronizeLifecycle({ ...state, lifecycle })
+}
+
+/**
+ * Native CBoard+0x60 recomputes CBoard+0x48 at the end of a resolution pass
+ * (after spawner transfer) by checking item states {1,2,3,4,6,7,9}. The
+ * project has no persistent removal/animation item states, so in-flight
+ * moving/settling occupants, pending arrival/transport work and any transport
+ * event scheduled by an applied match stand in for that active set. The
+ * cached value is refreshed only after a pass, never read live by the gate.
+ */
+export function refreshBoardIdleCache(state: Resolution): Resolution {
+  if (state.matchEligibility.mode === 'baseline') return state
+  const active = state.moving.size > 0 || state.settling.size > 0 || state.queue.pending.some(event =>
+    event.payload.kind === 'transport' ||
+    (event.payload.kind === 'arrival' && state.moving.has(event.payload.occupantId)),
+  )
+  const boardAllIdle = !active
+  return state.boardAllIdle === boardAllIdle ? state : { ...state, boardAllIdle }
 }
 
 function mergeMatchRequests(left: MatchRequest | undefined, right: MatchRequest | undefined): MatchRequest | undefined {

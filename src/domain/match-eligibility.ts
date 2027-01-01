@@ -22,6 +22,10 @@ export type MatchObservation = Readonly<{
   projectionChanged: boolean
   ageEligible: boolean
   swapExempt: boolean
+  /** Cached CBoard+0x48 all-idle flag read at the start of this pass. */
+  boardAllIdle: boolean
+  /** True when the age gate was active (cached board active, experimental mode). */
+  gateActive: boolean
   reasons: readonly MatchObservationReason[]
 }>
 
