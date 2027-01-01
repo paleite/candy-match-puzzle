@@ -1,0 +1,161 @@
+# Modern Android APK gravity, paving and fall timing (static analysis)
+
+Status: **static native-code analysis of the documented modern Android APK. No APK was executed, captured or measured at runtime. Version-specific modern-client evidence, not a parity claim.**
+
+This extends [modern-apk-special-special-precedence.md](modern-apk-special-special-precedence.md) to board layout/occupancy, gravity and fall timing. The repository has no literal `paving` term and no standalone `paving`/`pave` identifier was found in the APK strings; this report treats "paving" as **board topology/occupancy and fall-path routing** ("how cells are laid out and covered by fall paths"), together with when candies fall relative to clears, refill and settle.
+
+## Scope and provenance
+
+- APKM archive identifier: `com.king.candycrushsaga_1.340.0.2-13400020_2arch_7dpi_25lang_693a481daa57a99f3d937c0fa8dfc9f1`; decoded manifest reports **`com.king.candycrushsaga` 1.339.0.2 / 13390020**. Same package and checksums as [animation-resources.md](animation-resources.md) and [modern-apk-special-special-precedence.md](modern-apk-special-special-precedence.md).
+- `.apkm` SHA-256: `debbdf6bd4c9185a384c6237472a501cfbd8d82f1d1e7eb1b6f4f50385165c41`; `base.apk` SHA-256: `208ecb80f2e35857db57351bfe1543b9d5b4852281df51d17bbf985eaf71d5fd`.
+- Native ELF: `/tmp/candy-crush-research/arm64/lib/arm64-v8a/libcandycrushsaga.so`, SHA-256 `5f7462f00f1a932b5571f9abfa7e44466b0c4ed398932f46369d94e6ae20e77c`. Board logic is in this stripped ARM64 library; DEX/resources are not the resolution authority.
+- Method: RTTI/vtable resolution, Kuna decompilation and `llvm-objdump` disassembly. Critical field offsets and constants were checked against disassembly. Addresses are ELF virtual addresses.
+- No APK or extracted King file is committed. This is static code evidence only; remote/profile configuration defaults and runtime frame timings are not recoverable from the bundle and were not executed.
+
+Project references used for comparison: [rule-ledger G01/S01/S06](../specification/rule-ledger.md), [`src/domain/transport.ts`](../../src/domain/transport.ts), [`src/domain/spawn.ts`](../../src/domain/spawn.ts), [`src/domain/resolution.ts`](../../src/domain/resolution.ts), [`src/presentation/plan.ts`](../../src/presentation/plan.ts), [`src/presentation/timing.ts`](../../src/presentation/timing.ts) and [presentation pacing](../presentation-pacing-and-semantics.md).
+
+## Fixed logic tick versus per-frame motion
+
+`sub_318715c` is the frame update entry:
+
+- It accumulates `(int)(frameDeltaSeconds * 1000)` into `field_0x2b6`.
+- While the accumulator is at least `0x20` ms, it subtracts 32 ms, sets the tick-context delta (`field_0x178`) to `0.032f`, and calls `sub_3187cdc` (the logic tick/state machine). The logic tick is therefore **32 ms (31.25 Hz)** when not paused/gated.
+- `sub_3187218` runs once per render frame **before** the fixed-tick loop and calls per-frame board updates, including `CBoard+0x68` (item state 7/8 offset decay via `item+0x48`) and `CBoard+0x58` (falling physics/collision via `item+0x50`). It passes the real frame delta.
+- `sub_318781c` runs after the fixed-tick loop for state/endgame transitions.
+
+On the fixed tick `sub_3187cdc`, while the guarding predicates pass, the board maintenance order is:
+
+1. `CBoard+0x38` (`0x31d5b24`): item fixed-tick state updates and **vertical fall start**.
+2. `CBoard+0x48` (`0x31d639c`): **diagonal fallback**.
+3. `CBoard+0x40` (`0x31d3ce0`): **state-5 removal pass** (see below).
+4. `CBoard+0x50` (`0x31d5dd0`): decrement grid-cell timer counters (`cell+0x30` object `+0xc`).
+
+The swap/match state machine runs after this board maintenance. At the end of `sub_318dfc0` (resolution), `CBoard+0x60` (`0x31d7180`) recomputes the board's item-idle flag (`CBoard byte +0x48`), and `CBoard+0x30` (`0x31d7494`, the **spawner/refill transfer pass**) runs only when the resolution entry flag `a2 & 1` is clear (non-swap resolution) and the game/level guards pass.
+
+Consequence: modern logic advances on a fixed 32 ms clock, while visual fall integration and collision run on real frame time. Both are independent of the project's presentation plan; the project's logical tick is abstract (no wall-clock clock) and its `domainTickMilliseconds: 100` is only a nominal presentation reference.
+
+## Board, paving and occupancy representation
+
+- `CBoard` is constructed by `sub_31d352c` (vtable `0x4dce080`) and held at `CGameLogic::Impl +0x130`. Relevant fields:
+  - `+0x28`: grid/item source (dimensions via vtable `+0x10`, cell lookup via `+0x28`, cell/item list via `+0x38`; also neighbor checks in `+0x18`/`+0x40` paths).
+  - `+0xa0`: `CBoardModel` (vtable `0x4dcd2b8`, constructed by `sub_31c5a58`). Its `vtable+0x48` returns a vector of 20-byte source/destination transfer records consumed by the spawner/refill pass.
+  - `+0x78`: random/helper object used by the diagonal fallback shuffle (`vtable+0x20` with tag `"StableShuffle.h"`).
+  - `+0x110`: settings pointer (`GameLogicSettings`-style struct); `+0x151`: inverse `EnableConcurrentMatching` flag passed by the `CGameLogic::Impl` constructor.
+- Grid cells returned by source lookup (`CBoard+0x28` objects) hold the current item pointer and cell state used by fall/spawn gates. Observed checks include cell field `+0x18 <= 0` for fall/spawn eligibility, and a cell subobject at `+0x30` whose `+0xc` integer is decremented by `CBoard+0x50` and checked by the busy predicate.
+- Fallable items are recognized by item-type descriptor byte `+0xb2`; some blocker/state predicates are descriptor bytes `+0xd8`/`+0xd9`/`+0xda` and board-source helper methods (`sub_3130f68`, `sub_312cb7c`, `sub_31300e8`, `sub_3130efc`). The exact mapping to King blocker/frosting/chocolate/overlay classes was not decoded.
+
+This corroborates the project's conceptual separation of playable/occupied/blocked cells and its requirement that blocked cells stop fall paths. It does **not** verify the project's exact frosting/chocolate/overlay rules or its explicit topological edge graph; the modern APK uses board-grid state and board-model records.
+
+## Vertical fall
+
+On the fixed tick, `CBoard+0x38` (`sub_31d5b24`) scans the board **bottom-up** (`y = height-1..0`, `x = 0..width-1`) and for each cell item:
+
+1. Updates the item's fixed-tick state/timers through `item+0x58` (`sub_314a478`) with the 32 ms tick context.
+2. If the item is fallable (`descriptor +0xb2`), not in states 4/1/9, its cell gate `+0x18 <= 0`, and not skipped by `UseStasisByGrid` (`settings +0x1d1` with item `+0xb8`), it calls `CBoard+0x100` (`sub_31d57b8`) to scan **downward** from the item's cell.
+3. `sub_31d57b8` walks `y+1` while cells are empty and not blocked; it returns the **deepest reachable empty cell** before an obstacle/item/boundary. When `UseStasisByGrid` (`settings +0x1d1`) is set it returns after the first empty cell instead (one-cell step).
+4. If the returned grid cell is empty, `CBoard+0x38` calls `item+0x178` (`sub_3149a68`). That routine:
+   - computes the visual offset from the destination minus the current grid position,
+   - writes the offset fields (`item+0x50` pair and a `-1` adjustment to `item+0x4c`),
+   - calls `item+0x30` to **rebind the item to the destination grid cell immediately**,
+   - calls `item+0x80` (`0x314a63c`), which enters **state 2** (zeroing `field_0x58` unless the item was already state 2/3).
+   - `CBoard+0x38` sets fall speed `0.15f` when the item's pre-pass state was state 1.
+
+Thus, by default, a fixed logic tick can move an item logically more than one row (to the deepest reachable cell) while its visual body animates over the gap. With `UseStasisByGrid` set, the scan returns after one empty cell, producing one-row logical steps. The scan is bottom-up, so lower items are processed first; `CBoard` occupancy is updated in place for subsequent items.
+
+## Diagonal fallback
+
+`CBoard+0x48` (`sub_31d639c`) runs immediately after vertical fall in the same logic tick:
+
+- It iterates rows `y = 1..height-1` and columns, collecting empty destination cells that pass `sub_31d68cc` (checks emptiness, board/cell blockers, active vertical fallers and board-model records; consults `UseStasisByGrid` where applicable).
+- For each candidate destination it looks at upper-left/upper-right diagonal cells `(x±1, y-1)` and tests the source item with `sub_31d6c9c` (fallable descriptor, not active/falling/destroyed states, cell/blocker and board-model checks, `UseStasisByGrid` rules).
+- If at least two destination cells qualify, the destination coordinate list is Fisher-Yates shuffled using the board random object at `CBoard+0x78` (`Rand` call tagged `"StableShuffle.h"`).
+- For each candidate destination it tries diagonal source cells in alternating side order, then moves the chosen source item:
+  - `item+0x30(destinationGridCell)` rebinds the item to the destination immediately,
+  - `item+0x150(±1.0f, -1.0f)` sets the visual offset,
+  - `item+0x1b8` enters **state 1** (controller-driven offset motion).
+
+The vertical pass running first corroborates vertical-supply precedence. The diagonal fallback itself corroborates the existence of diagonal filling for empty pockets. However, candidate destination order is RNG-shuffled in the modern APK and side preference alternates; the project's G01 fallback is deterministic row-major with fixed source order (documented as provisional). Exact treatment of all blockers, dispensers and model entries in `sub_31d68cc`/`sub_31d6c9c` remains unresolved.
+
+## Item states, fall kinematics and collision
+
+`CBoardItem` is constructed by `sub_3148f68` (primary vtable `0x4dc5498`, secondary `0x4dc59c8`). It stores a state config pointer at `+0x18`, current state at `+0x68` (setter `sub_314a8f8`), visual offsets at `+0x48`/`+0x4c`, fall speed at `+0x58`, and a motion-controller object at `+0x180`. `CBoardItemPool` (`sub_3148328`) copies a state config created by `sub_3145000` and passes it to every item.
+
+Static defaults in `sub_3145000` (all values are overwritten when the noted settings flags are set; the input `a3` is read from the outer constructor field passed as `((uint*)outer)[0x179]`, whose domain meaning is not established):
+
+| Config offset | Static value | Use in observed code |
+|---|---|---|
+| `+0x00` (float) | `5.5f` when `a3 <= 999`, `10.725f` otherwise; overridden by settings `+0x1c4` when byte `+0x1c8` is set | Linear offset decay speed for item states 7/8 in `item+0x48` |
+| `+0x04` (float) | `0.032f` when `a3 <= 999`, `0.0624f` otherwise; overridden by settings `+0x1cc` when `EnableConcurrentMatching` (`+0x1d0`) is set | Fall acceleration in item states 2/3 |
+| `+0x08` (float) | `0.4f` | Fall-speed cap in states 2/3 |
+| `+0x0c` (int) | `4` | Copied to item `+0x134`; threshold for state 4 timer |
+| `+0x10` (float) | `5.5f` | Additional controller parameter |
+| `+0x14` (byte) | low byte of settings `+0x1d4` (`InstantMatchTickThreshold`) | State-2 physics guard alongside item flags `+0x150`/`+0x149` |
+| `+0x15` (byte) | constructor argument | Ground/position guard flag |
+
+Item motion paths observed:
+
+- **State 2 (vertical fall from idle / rebinding):** per frame `item+0x50` (`sub_314a0ac`) integrates `speed += config[+0x04] * (int)(frameDeltaMs) / 32`, caps at `0.4f`, and moves the visual offset by `speed * frameDeltaMs / 32` along the item's transformed grid vector. On the fixed tick, `item+0x58` returns state 2 to state 0 when the visual offset reaches zero.
+- **State 3 (spawner drop):** entered by `item+0x1e8` when a source item is transferred into the board (see refill below). It uses the same acceleration profile and transitions to state 2 after its progress/timer condition passes.
+- **State 1 (diagonal fallback):** visual offset driven by the item's motion-controller object (`+0x180`) each frame; fixed tick returns to state 0 when offset reaches zero.
+- **State 4:** controller-driven offset plus timer accumulation `field_0x138 += frameDelta * 30`; fixed tick transitions to state 5 when the timer exceeds `item+0x134` (default config value `4`). `item+0x78` enters state 4.
+- **States 7/8:** per-frame linear offset decay using config `+0x00`; `CBoard+0x68` detects state-7 exit and invokes the board callback at `CBoard+0x40`'s embedded game-logic subobject.
+- **State 5:** removal-ready; consumed by `CBoard+0x40` later in the same fixed-tick pass (after the vertical and diagonal fall passes).
+
+Per-frame `CBoard+0x58` (`sub_31d58b4`) scans cells bottom-up. For every item in state 2/3 it computes the vertical gap to the item below using grid coordinates, config values and current offset; if the gap is `< 0.99f`, it aligns the upper item's offset to the neighbor and copies the neighbor's fall speed. It then calls `item+0x50` for every item. This is a physical collision/stacking model absent from the project's uniform move tween.
+
+A derived consequence of the default `0.032` acceleration and `0.4`/tick cap (zero initial speed) is roughly 0.25 s for the first cell and 0.36 s for two cells before any collision/override, versus the project's uniform 0.12 s per cell. This is arithmetic from static constants, not a runtime measurement; runtime values can be overridden by settings/profile data.
+
+## Removal, refill and settlement gates
+
+### Removal/clear pipeline
+
+- `item+0x78` (`sub_314a608`) enters state 4 and sets item field `+0x130` to `-1`.
+- State 4's timer increments per frame at `frameDelta * 30`; fixed tick `item+0x58` moves it to state 5 once `field_0x138 > field_0x134` (default `4` from config `+0x0c`).
+- On the fixed tick, **after** vertical and diagonal fall passes, `CBoard+0x40` (`sub_31d3ce0`) collects items in state 5 whose grid item pointer exists, calls `CBoard+0x10` (`sub_31d3bdc`) to detach each (`sub_314b6f8(gridItem, 0)`, `item+0x330`, lifetime/board callback), and sets board busy flag `CBoard byte +0x49 = 1`.
+- At the end of resolution, `CBoard+0x60` computes item-idle byte `CBoard +0x48` by checking item states (it sets 1 by default and clears it if any grid item is in an active state such as 1, 2/3, 4, 6, 7 or 9).
+
+The state-4/5 path is the only observed pipeline that detaches an item through `CBoard+0x40` and the lifetime callback; I infer it is the clear/crush removal path. The exact caller that enters state 4 was not traced. It does show that the APK keeps occupancy in the grid until the clear/removal timer completes, whereas the project removes the logical occupant during resolution and delays **presentation** gravity/refill through plan dependencies.
+
+### Spawner/refill transfer
+
+- `CBoard+0x30` (`sub_31d7494`) is called at the end of `sub_318dfc0` only on non-swap resolution when the level/state/pause guards pass.
+- It reads the `CBoardModel` record vector (`field_0xa0 -> vtable+0x48`); records are 20-byte entries containing source/destination coordinates and flags.
+- For each destination grid cell that exists and is not blocked (`sub_3130efc` false), it calls `CBoard+0xa8` (`sub_31d5608`). That routine finds the matching record, looks up the source grid cell, validates the source item (fallable descriptor, not falling/active/destroyed states, descriptor subtype `+0xd8`, cell gate `+0x18 <= 0`, cell timer state), then calls `item+0x1e8` (`sub_3149b4c`):
+  - computes the visual offset from destination minus source with an extra `-1` row,
+  - rebinds the item to the destination grid cell,
+  - enters state 3,
+  - marks the record flag and recurses on the source cell (chainable records).
+- Color selection/RNG distribution for new items was not traced; this report only establishes the transfer/placement path and state-3 fall entry.
+
+### Busy/idle and swap resolution gate
+
+- `CBoard+0x80` (`sub_31d7f14`) is the board busy predicate used by the state-2 swap path; it returns true if board flag `+0x49` is set, or a grid item's forwarding method `item+0x428` (delegating to its view/controller object at `+0x78`, `vtable+0x170`) returns true, or a grid cell's timer object (`cell+0x30`, `+0xc >= 1`) is active.
+- In the non-concurrent state-2 path, `sub_3187cdc` calls `CBoard+0x80`; while busy it runs item cleanup (`item+0x350` for all grid items and `sub_318d294`) and does not resolve the swap; once idle it sets state 1 and calls `sub_318dfc0(..., 1)` for swap resolution.
+- In the concurrent path (`field_f58`/`EnableConcurrentMatching`), the state-2 logic scans for an unstable item (`item+0xf0`, state 8, not state 5), consults a controller state, and can call resolution with `a2=0` while the board is unstable when `AlwaysTickBoard` (`+0x1d2`) or `AlwaysClassifyMovesUnstable` (`+0x1d3`) allows it. The exact unstable/state-8 semantics are only partly mapped.
+
+## Comparison with the project
+
+| Area | Project (G01 / S01 / S06 / source) | Modern APK static evidence | Verdict |
+|---|---|---|---|
+| Board topology/paving | Explicit DAG topology; campaign emits vertical one-row edges; `canReceiveCandy` requires playable, empty, no frosting/chocolate; overlay allowed as destination but blocks vertical supply; reserved disjoint endpoints; source must be non-moving/non-overlay | Grid-source cell lookup; fall/spawn gates use empty cell, cell `+0x18`, board-source blocker helpers and `CBoardModel` records; exact blocker class mapping not decoded | **Conceptually corroborated** on empty/blocked-cell gating. Overlay/frosting/chocolate specifics and explicit edge-graph model are not verified. |
+| Vertical-first gravity + diagonal fallback | Vertical edges priority `vertical` before `diagonal` before `portal`; bounded dynamic diagonal fallback fills pockets with no straight-down supply; vertical supply/dispenser wins | Fixed tick runs `CBoard+0x38` vertical start before `CBoard+0x48` diagonal fallback; diagonal helpers check empty pockets, blockers, items and model records | **Corroborated in order and concept** (vertical first, then diagonal pocket filling). |
+| Diagonal candidate ordering | Deterministic row-major destination scan; fixed left/right source order; documented provisional | Fisher-Yates shuffle of candidate destinations using board RNG (`StableShuffle.h` tag); alternating side preference per candidate | **Discrepancy:** modern order is RNG-dependent; project order is deterministic. |
+| Logical occupancy vs visual fall | `applyTransport` moves logical occupancy immediately to destination; arrivals next tick; moving/settling sets; match eligibility excludes `moving ∪ settling`; projection reuses planner | `item+0x178` immediately rebinds item to destination grid cell and enters state 2; visual offset/physics animates separately; spawner transfer rebinds and enters state 3; state machine waits on busy/idle in non-concurrent path | **Corroborated in intent** (logical destination ownership at fall start, separate visual motion, busy gate before swap). **Discrepancy:** APK can compact multiple cells in one logic tick (unless `UseStasisByGrid`), while project moves one row per arrival tick; APK busy/state object model differs from project in-flight sets and concurrent matching has no direct project equivalent. |
+| Fall kinematics and pacing | Uniform 0.12 s `move` tween, ease none; equal-speed vertical neighbors start together; no acceleration/collision; logical tick abstract; Flash 0.0185/tick² / max 0.4 is documented as reference only | 32 ms fixed logic tick; per-frame acceleration from config `+0x04` (default 0.032 or 0.0624/tick², settings override) capped at 0.4/tick; state 2/3 integration; per-frame collision gap `<0.99f` copies neighbor speed; state 1/4 controller motion; state 7/8 decay | **Discrepancy:** project uniform tween is not modern kinematics. Modern uses accelerated per-frame motion, collision/stacking, and state-dependent offset controllers; runtime setting values/defaults are not in the APK bundle. |
+| Clear/removal, refill and settle order | Clear presentation = windup 0.045 s + collapse 0.075 s; gravity/refill plan dependencies wait for destination release; logical removal is immediate in domain; temporary wrapped second blast waits for in-flight settlement; input/gates exclude `moving ∪ settling` | State-4 timer (frame-dt *30, threshold default 4) → state-5 removal pass `CBoard+0x40` after fall passes; board busy/idle flags; spawner transfer `CBoard+0x30`/`CBoard+0xa8` after non-swap resolution moves source items into empty destinations with state-3 offset | **Intent corroborated** (do not fall/refill through clearing cells; settle/busy gating; refill after resolution). **Discrepancy:** APK removal is gated by item-state timers and retains grid occupancy; project removes logical occupancy immediately and delays presentation through plan dependencies. |
+| Refill/spawn model | `spawnDispensers` fills a receive-capable dispenser cell directly with a basic weighted color, marks moving, schedules arrival next tick; presentation `spawn` enters from top with 0.12 s if dispenser top-row | `CBoardModel` source→destination 20-byte records; `CBoard+0x30` finds empty destinations, `CBoard+0xa8` validates source item and calls `item+0x1e8` moving it from source cell to destination with `-1` row offset and state 3; record flag and recursive chain | **Concept partially corroborated** (only empty valid destinations receive; fall animation begins in destination). **Discrepancy:** APK transfers pre-existing source items through model entries/state 3; project directly spawns generated candies at dispensers and uses arrival ticks. Color distribution not compared. |
+| Falling created specials / reveal timing (S06) | Falling created specials use `reveal: 0` and can move during transport; stationary creations reveal after 0.32 s (special) / 0.42 s (bomb) plus pop; activation waits for creation end and movement; explicitly calibrated, not exact parity | Item state machine has separate state-1/4 controller motion, state-2/3 fall physics, state-4 timer and state-7/8 offset decay; falling creation/reveal mapping to these states was not traced | **Unresolved:** project timing remains calibrated; this analysis did not recover modern creation/reveal timing, so no S06 parity claim. |
+| Concurrent/stasis settings | Synchronous turn resolution; no equivalent of board-unstable concurrent ticks; `moving ∪ settling` eligibility; campaigns explicit topology | `ConcurrentMatchingSettings` (`EnableConcurrentMatching` +0x1d0, `UseStasisByGrid` +0x1d1, `AlwaysTickBoard` +0x1d2, `AlwaysClassifyMovesUnstable` +0x1d3, `InstantMatchTickThreshold` +0x1d4) affects item config, fall scan (one-cell step), state-2 stability loop and spawner/model gates; defaults not present in bundle | **Discrepancy / unimplemented project equivalent:** modern has configuration-dependent concurrent/stasis behavior; runtime defaults and full semantics unresolved. |
+
+## Related documentation observations
+
+- The repository uses no literal "paving" term; G01 is the relevant transport/gravity contract.
+- Scout survey found stale documentation unrelated to this APK pass: G02 still says "Defer portals until core gravity works" while portal transport is implemented and tested, and older implementation-audit docs still describe removed presentation components. They are noted here rather than changed as part of the APK corroboration.
+
+## Limits
+
+- Static ELF analysis only; no APK execution, frame capture, or profile/server configuration retrieval. Runtime fall durations, setting defaults, and animation speeds were not measured.
+- Exact mapping of King blocker types, overlays, frosting/chocolate and board-model record flags to project layers is incomplete; the exact meaning of `UseStasisByGrid`, `InstantMatchTickThreshold`, item state 8/10, the `sub_3145000` `a3` input, and item `vtable+0x108` remains unresolved.
+- The state-4 entry caller and its animation/visual mapping were not fully traced; the state-4/5 removal interpretation is based on the observed timer, state-5 consumption and lifetime-callback detach path.
+- Color generation/refill distribution and special-creation/reveal timings were not established.
+- Modern APK findings are version-specific (`1.339.0.2 / 13390020`) and must remain distinct from the Flash 2014 reference and from project calibrations. No behavior was changed based on this evidence; rule ledger G01 remains a project decision/provisional contract with modern static corroboration and named discrepancies.

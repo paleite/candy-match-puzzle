@@ -137,6 +137,8 @@ Reference evidence remains the Flash decompilation (`Ticks.as`, `Board.as`, `Ite
 | Hint | Check every 150 ticks (5 s); visible animation 41 ticks (~1.37 s) | Idle 5 s; pulse endpoint is activity-driven | Idle **exact**; visible pulse calibrated |
 | FX misc (`Fx_Mix_ColorColor`) | Color+Color done >90 ticks; blast delays 7/5 or 10/0 ticks | Generic tail/duration fields | Calibrated visuals; not exact frame mapping |
 
+Modern Android APK static analysis adds another comparison point for the Falling row: the 1.339.0.2 client uses a 32 ms fixed logic tick plus per-frame fall integration with a settings-dependent static acceleration (`0.032` or `0.0624` per tick²), a `0.4`/tick speed cap and collision/state controllers. The project's uniform `0.12 s` per-cell tween therefore remains calibrated, not modern kinematic parity; see [modern-apk-gravity-and-fall.md](research/modern-apk-gravity-and-fall.md). Logical gravity is unchanged.
+
 ## Booster presentation contract
 
 `src/domain/presentation.ts` emits booster payloads from `submitBooster()`; `recording.ts` projects them into turns and `buildPresentationPlan` schedules them. The machine spends inventory synchronously only for an accepted booster and never waits for animation.
