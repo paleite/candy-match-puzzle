@@ -61,10 +61,11 @@ export type Resolution = Readonly<{
 }>
 export type ResolutionOptions = Readonly<{ matchEligibility?: MatchEligibilityConfig }>
 function withoutExperimentalFields(game: Game): Game {
-  if (game.matchEligibility === undefined && game.lifecycle === undefined) return game
+  if (game.matchEligibility === undefined && game.lifecycle === undefined && game.boardAllIdle === undefined) return game
   const stripped: Game = { ...game }
   delete stripped.matchEligibility
   delete stripped.lifecycle
+  delete stripped.boardAllIdle
   return stripped
 }
 export function createResolution(game: Game, options: ResolutionOptions = {}): Resolution {
@@ -75,10 +76,17 @@ export function createResolution(game: Game, options: ResolutionOptions = {}): R
     : game.lifecycle
       ? reconcileLifecycle(decodeIdleSamples(game.lifecycle), game.board, empty, empty, 0)
       : initializeLifecycle(game.board)
-  const seededGame = matchEligibility.mode === 'age-gate'
-    ? { ...game, matchEligibility, lifecycle: encodeIdleSamples(lifecycle, game.board, empty, empty, 0) }
-    : withoutExperimentalFields(game)
-  return { game: seededGame, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), matchEligibility, lifecycle, boardAllIdle: true, matchObservations: [], presentation: emptyPresentationLog(), wave: emptyWaveState(), stability: { previousReasonableStable: false }, sugarCrush: null }
+  // Native CBoard starts with +0x48 = 0 (active) and never refreshes it during
+  // board setup. Non-baseline resolutions therefore inherit the persisted
+  // cache, defaulting to active on the first pass.
+  const boardAllIdle = matchEligibility.mode === 'baseline' ? false : game.boardAllIdle ?? false
+  const stripped = withoutExperimentalFields(game)
+  const seededGame = matchEligibility.mode === 'baseline'
+    ? stripped
+    : matchEligibility.mode === 'age-gate'
+      ? { ...stripped, matchEligibility, lifecycle: encodeIdleSamples(lifecycle, game.board, empty, empty, 0), boardAllIdle }
+      : { ...stripped, boardAllIdle }
+  return { game: seededGame, moving: new Set(), settling: new Set(), queue: emptyQueue<ResolutionEvent>(), chocolateCommands: [], cellCauses: new Map(), activeCauses: [], matchContext: emptyMatchContext(), matchEligibility, lifecycle, boardAllIdle, matchObservations: [], presentation: emptyPresentationLog(), wave: emptyWaveState(), stability: { previousReasonableStable: false }, sugarCrush: null }
 }
 /** Reconcile occupant lifecycle state after a board/event transition. */
 export function synchronizeLifecycle(
@@ -132,7 +140,8 @@ export function refreshBoardIdleCache(state: Resolution): Resolution {
     (event.payload.kind === 'arrival' && state.moving.has(event.payload.occupantId)),
   )
   const boardAllIdle = !active
-  return state.boardAllIdle === boardAllIdle ? state : { ...state, boardAllIdle }
+  if (state.boardAllIdle === boardAllIdle && state.game.boardAllIdle === boardAllIdle) return state
+  return { ...state, boardAllIdle, game: { ...state.game, boardAllIdle } }
 }
 
 function mergeMatchRequests(left: MatchRequest | undefined, right: MatchRequest | undefined): MatchRequest | undefined {
@@ -252,6 +261,10 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
     if (payload.kind !== 'terminal' && !state.moving.size && !state.queue.pending.length && !state.matchContext.deferred.size) {
       state = { ...state, queue: schedule(state.queue, event.tick, 'terminal', { kind: 'terminal' }) }
     }
+    // Native CBoard refreshes +0x48 once per resolution pass, after spawner
+    // transfer. In the event model refresh at the logical tick boundary so
+    // same-tick match passes still read the previous pass's cached value.
+    if (!state.queue.pending.some(item => item.tick === event.tick)) state = refreshBoardIdleCache(state)
     return { state, queue: state.queue }
   })
   if (!result.exhausted) return { ...result.state, queue: result.queue }

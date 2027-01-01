@@ -37,7 +37,7 @@ function key(game: Game): string {
   // All branches share a level. The next valid command replaces lastSwap.
   // Keep occupant IDs, both RNG streams and every mutable obstacle layer.
   return JSON.stringify([game.board, game.jelly, game.frosting, game.overlay, game.chocolate,
-    game.remaining, game.moves, game.nextId, game.seed, game.itemRng, game.matchEligibility ?? null, game.lifecycle ?? null])
+    game.remaining, game.moves, game.nextId, game.seed, game.itemRng, game.matchEligibility ?? null, game.lifecycle ?? null, game.boardAllIdle ?? null])
 }
 
 function compare(a: Branch, b: Branch): number {

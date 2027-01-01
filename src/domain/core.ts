@@ -70,6 +70,12 @@ export type Game = {
   /** Present only for the experimental age-gated match model. */
   matchEligibility?: MatchEligibilityConfig
   lifecycle?: StoredIdleSamples
+  /**
+   * Cached native CBoard+0x48 all-idle flag. The native constructor starts it
+   * at 0 (board active); only a later refresh can mark it idle. Persisting it
+   * on Game keeps the cache alive across resolution passes and turns.
+   */
+  boardAllIdle?: boolean
 }
 export type MoveResult = { game: Game; frames: Board[] }
 export function matches(board: Board): Set<number> { return new Set(groups(board, size).flatMap(group => group.cells)) }

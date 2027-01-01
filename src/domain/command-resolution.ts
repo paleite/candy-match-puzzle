@@ -9,7 +9,7 @@ import { type DamagePresentationEvent, type Effect, executeEffects } from './exe
 import { createSwapDescriptor, type SwapCommand } from './interaction'
 import { resolveMatches } from './match-resolution'
 import { startWave, storeWave } from './match-wave'
-import { emitPresentation, refreshBoardIdleCache, resetIdleLifecycle, type Resolution, scheduleMatchWakeup, synchronizeLifecycle } from './resolution'
+import { emitPresentation, resetIdleLifecycle, type Resolution, scheduleMatchWakeup, synchronizeLifecycle } from './resolution'
 import { awardScore, scorePoints } from './scoring'
 import { specialCells } from './special-effects'
 import { eligibleGroups } from './specials'
@@ -159,11 +159,11 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
       { causes: state.activeCauses, swapCells: [first, second] },
       new Set([colorBombPlan.occupantId]),
     )
-    return synchronizeLifecycle(refreshBoardIdleCache(resolveColorBombActivation(
+    return synchronizeLifecycle(resolveColorBombActivation(
       matched,
       colorBombPlan,
       state.matchEligibility.mode === 'baseline' ? undefined : { swapCells: [first, second] },
-    )))
+    ))
   }
   if (!effects.length) {
     return resolveMatches(state, { causes: state.activeCauses, swapCells: [first, second] })
@@ -188,5 +188,5 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   if (temporaryRequests.length) next = insertTemporaryWrapped(next, temporaryRequests, state.activeCauses)
   next = ensureStabilityTick(next)
   next = { ...next, queue: schedule(next.queue, next.queue.tick, 'transport', { kind: 'transport' }) }
-  return synchronizeLifecycle(refreshBoardIdleCache(next))
+  return synchronizeLifecycle(next)
 }
