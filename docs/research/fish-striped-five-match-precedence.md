@@ -133,6 +133,6 @@ Regression coverage is in `tests/domain/fish-striped-match-precedence.test.ts`:
 ## Limits
 
 - This is a version-specific Flash SWF observation (commit/SHA above), not a claim about modern HTML5/mobile clients.
-- Only the Fish + Striped special-special interaction is established here. The combination-before-match result must not be generalized to every other special-special pair without its own source and runtime evidence.
+- The remaining special-special matrix (Fish + Wrapped, Fish + Color Bomb, Striped + Striped, Striped + Wrapped, Wrapped + Wrapped, Color Bomb + striped/wrapped/Color Bomb) is established in [special-special-swap-match-precedence.md](special-special-swap-match-precedence.md); Fish + Fish has no Flash handler and is covered there. The combination-before-match result still must not be generalized to combinations without their own source and runtime evidence.
 - The project keeps its modern 2025 Fish combination effect (S02) and its single-count scoring contract; the old 2014 Flash target-conversion/auto-blast effect and Flash's batch-scoring quirks are documented as reference evidence, not adopted as new mechanics.
 - Runtime fixtures, frame captures, and the temporary probe live under `/tmp` and are not committed. Frame times are approximate presentation samples; logical ordering is established by the ActionScript trace and the observed score/frame transitions.

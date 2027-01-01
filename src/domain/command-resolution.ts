@@ -34,10 +34,13 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   let combinationTemporary: TemporaryWrappedRequest[] = []
   let colorBombPlan: ColorBombActivationPlan | undefined
   if (first !== second && left.special && right.special) {
-    // Combinations consume both swapped partners before ordinary match
-    // resolution. Flash SwedishFishStripedSwap marks both swapped cells
-    // toBeRemoved before MatchProcessor, so a simultaneous five-match through
-    // the Fish is not classified and creates no Color Bomb.
+    // Combination handlers consume or mark both swapped partners before
+    // ordinary match resolution. In the Flash reference, match precedence
+    // follows occupant matchability when MatchProcessor rebuilds the grid:
+    // special-special handlers mark or destroy swapped cells before match
+    // check, suppressing a simultaneous match. Fish + Fish has no Flash
+    // handler; the modern project Fish + Fish combination (S02) uses this
+    // branch intentionally.
     const plan = planCombination(game, first, second)
     const suppressed = new Set([left.id, right.id])
     const previousSpecials = new Map(board.flatMap(occupant => occupant ? [[occupant.id, occupant.special] as const] : []))
