@@ -40,7 +40,9 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     // special-special handlers mark or destroy swapped cells before match
     // check, suppressing a simultaneous match. Fish + Fish has no Flash
     // handler; the modern project Fish + Fish combination (S02) uses this
-    // branch intentionally.
+    // branch intentionally. Static analysis of the modern Android APK
+    // (1.339.0.2) also executes special-special handlers before ordinary
+    // pattern matching; see docs/research/modern-apk-special-special-precedence.md.
     const plan = planCombination(game, first, second)
     const suppressed = new Set([left.id, right.id])
     const previousSpecials = new Map(board.flatMap(occupant => occupant ? [[occupant.id, occupant.special] as const] : []))

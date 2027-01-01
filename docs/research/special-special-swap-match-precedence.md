@@ -1,6 +1,6 @@
 # Special-special swap match precedence (Flash reference matrix)
 
-Status: **research complete; the current 8x8 resolver's two-special branch is consistent with every special-special combination handler in this Flash build. No resolver refactor was required. Fish + Fish is not a Flash combination and is documented separately below. Version-specific Flash reference behavior, not modern-client parity.**
+Status: **research complete; the current 8x8 resolver's two-special branch is consistent with every special-special combination handler in this Flash build. No resolver refactor was required. Fish + Fish is not a Flash combination and is documented separately below. Version-specific Flash reference behavior, not modern-client parity. Modern Android APK static analysis is recorded separately in [modern-apk-special-special-precedence.md](modern-apk-special-special-precedence.md); it supports the same combo-first precedence and Fish + Fish = three fish.**
 
 This extends [Fish + Striped swap precedence](fish-striped-five-match-precedence.md) to the remaining special-special pairs:
 
@@ -115,11 +115,12 @@ Flash 2014 has **no Fish + Fish combination handler**. Therefore:
 
 - A match-forming Fish + Fish swap is an ordinary match swap: the five-match resolves, the matched Fish and regular candies are removed, a Color Bomb is created at a fallback regular blue anchor, and the other Fish survives.
 - A non-matching Fish + Fish swap fails and reverts without spending a move.
-- The project's Fish + Fish = three fish combination is a modern 2025 contract under rule ledger S02, not a Flash 2014 behavior. The current resolver keeps that modern behavior (and suppresses simultaneous matches through the blanket two-special branch), but Flash does not establish modern Fish + Fish precedence. This remains a client-specific open question if modern parity is ever pursued; do not change it based on the 2014 Flash matrix alone.
+- The project's Fish + Fish = three fish combination is a modern 2025 contract under rule ledger S02, not a Flash 2014 behavior. The current resolver keeps that modern behavior and suppresses simultaneous matches through the blanket two-special branch.
+- Static analysis of the documented modern Android APK (1.339.0.2 / 13390020) resolves the Fish + Fish existence and effect count in favor of the existing contract: `CSpecialMatcherFish` registers Fish + Fish mode 0, its `CDestructionPlanFish` effect descriptor requests 3 fish, and modern swap resolution executes special-special handlers before ordinary pattern-match rebuild. See [modern-apk-special-special-precedence.md](modern-apk-special-special-precedence.md). The APK was not executed, so runtime verification remains outstanding; do not extend the Flash matrix itself with modern behavior.
 
 ## Remaining limits / follow-ups
 
-- Version-specific Flash SWF evidence only; modern HTML5/mobile clients are not verified.
+- Version-specific Flash SWF evidence for the matrix itself; modern APK static analysis is in [modern-apk-special-special-precedence.md](modern-apk-special-special-precedence.md) and was not runtime-executed.
 - The matrix covers ordinary five-match geometry through the swapped cell and the immediate `MatchProcessor` pass. Later-tick interactions of `StripedColorBombSwap` converted `Temp_Line`/`Temp_Column` items and `WrapWrapSwap` `Temp_Wrapped` countdown items are only briefly characterized in source and runtime captures; they are outside immediate swap precedence.
 - Jelly Frog/UFO/subclass swap handlers, locked/shielded cells, and free-switch bypasses were not runtime-tested.
 - The mechanism is explicit: precedence follows whether swapped colored cells remain matchable (`canBeMatched()`) when match processing rebuilds `_mInt`, not a generic rule that every combination or every match always wins.
