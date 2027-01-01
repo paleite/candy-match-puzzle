@@ -6,7 +6,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ImageId } from './assets/manifest'
 import { SpriteIcon } from './assets/SpriteIcon'
 import { audioManager } from './audio/audio-manager'
-import { clearAttempt, saveAttempt } from './campaign/progress'
+import { type AttemptReplay, clearAttempt, saveAttempt } from './campaign/progress'
+import { createWinningReplay, type WinningReplay } from './campaign/replays'
 import {
   BOOSTER_IDS,
   type BoosterId,
@@ -112,21 +113,25 @@ function dialogCopy(action: PendingAction, boosters: BoosterInventory, status: G
   }
 }
 
-export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoosterInventory, onBoosterUsed, initialGame = null, persistAttempt = false, restartGame, onRestart }: {
+export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoosterInventory, onBoosterUsed, initialGame = null, initialReplay = null, persistAttempt = false, restartGame, onRestart }: {
   level: Level
-  onWin: (result: AttemptResult) => void
+  onWin: (result: AttemptResult, replay?: WinningReplay) => void
   onExit: () => void
   onNext?: () => void
   boosters?: BoosterInventory
   onBoosterUsed?: (booster: BoosterId) => void
   initialGame?: Game | null
+  initialReplay?: AttemptReplay | null
   persistAttempt?: boolean
   restartGame?: (seed: number) => Game
   onRestart?: () => void
 }) {
   const restoredGame = initialGame && initialGame.level.id === level.id && initialGame.status === 'playing' ? initialGame : undefined
-  const [snapshot, send] = useMachine(gameMachine, { input: { level, boosters, game: restoredGame } })
-  const { game, recording, presenting, turn, selected, generation, boosterReceipts, boosterError } = snapshot.context
+  const restoredReplay = restoredGame && initialReplay ? initialReplay : undefined
+  const [snapshot, send] = useMachine(gameMachine, {
+    input: { level, boosters, ...(restoredGame ? { game: restoredGame } : {}), ...(restoredReplay ? { replay: restoredReplay } : {}) },
+  })
+  const { game, attemptStart, replayMoves, recording, presenting, turn, selected, generation, boosterReceipts, boosterError } = snapshot.context
   const [splash, setSplash] = useState<{ attempt: number; turn: number; text: string } | null>(null)
   const busy = presenting
   const timing = useMemo(() => presentationTiming(), [])
@@ -188,13 +193,13 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   useLayoutEffect(() => {
     if (!persistAttempt) return
     if (game.status === 'playing') {
-      const failed = !saveAttempt(game)
+      const failed = !saveAttempt(game, { initial: attemptStart, moves: replayMoves })
       queueMicrotask(() => setAttemptWarning(failed))
       return
     }
     clearAttempt()
     queueMicrotask(() => setAttemptWarning(false))
-  }, [game, persistAttempt])
+  }, [attemptStart, game, persistAttempt, replayMoves])
 
   useLayoutEffect(() => {
     const pendingReceipts = boosterReceipts.filter(receipt => receipt.sequence > lastReceiptRef.current)
@@ -232,8 +237,10 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     // player leaves before presentation settles.
     if (game.status !== 'won' || reportedRef.current === generation) return
     reportedRef.current = generation
-    onWin(attemptResult(game))
-  }, [game, generation, onWin])
+    const winResult = attemptResult(game)
+    const replay = persistAttempt ? createWinningReplay(level.id, attemptStart, replayMoves, winResult) : undefined
+    onWin(winResult, replay)
+  }, [attemptStart, game, generation, level.id, onWin, persistAttempt, replayMoves])
 
   const canUseBooster = game.status === 'playing' && !busy && !rendererFailed
 

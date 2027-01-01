@@ -132,6 +132,16 @@ Use this checklist when tuning:
 5. **Protect against overfitting.** Tune with calibration seeds, then check evaluation seeds. A change that helps only one split is not validated.
 6. **Keep the agent in mind.** The greedy agent does not plan multi-move setups, predict refills, or deliberately create special combinations. A low estimate identifies a level worth inspecting; it is not proof that no human strategy can solve it.
 
+## Human winning replays
+
+Campaign play tracks accepted human commands on the current attempt and stores each winning run in browser `localStorage` (`candy-match-puzzle:replays:v1`, capped at the 200 most recent wins). On the campaign map, **Export replays** copies a versioned JSON payload to the clipboard; if clipboard access is unavailable, a dialog shows the same JSON for manual copying. The payload contains:
+
+- `levels`: current campaign level definitions for the levels present in the replays.
+- `replays`: each winning run with `levelId`, `wonAt`, `initialGame` (the complete opening game snapshot: board, jelly, frosting, chocolate, overlay, seed, item RNG state, `lastSwap`, `nextId`, moves, remaining, score and shuffles), ordered `moves`, and the win `result`.
+- `moves`: accepted human commands in order, either `{ "kind": "swap", "command": { "first": …, "second": … } }` or `{ "kind": "booster", "command": … }`, using the same index/occupant-ID references as the authoritative engine.
+
+Replay a run by restoring `initialGame` with its level and applying `moves` through `resolveSwapTurn` / `resolveBoosterTurn` (provide a non-empty booster inventory because exported records contain only accepted commands). Active attempts include this tracking in their resumable snapshot, so reloading mid-level preserves the opening board and moves already played. Debug and editor playtests are not tracked. Use exported human wins alongside the simulated calibration report to inspect levels where humans solve much more easily than the visible-state agent predicts.
+
 ## Interpretation limits
 
 The simulator uses a visible-state-only greedy policy and the project's provisional shuffle/special rules. `meanAttemptsPerWin` is an empirical estimate from a finite sample of that policy, not a probability model of real players. Difficulty bands and target attempt counts are not verified King behaviour.

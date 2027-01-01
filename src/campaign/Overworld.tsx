@@ -12,6 +12,7 @@ import type { Level } from '../levels/schema'
 import { JellyButton } from '../ui/JellyButton'
 import { StarRating } from '../ui/StarRating'
 import {
+  type AttemptReplay,
   clearAttempt,
   consumeBooster,
   loadAttempt,
@@ -20,6 +21,14 @@ import {
   recordAttempt,
   saveProgress,
 } from './progress'
+import { ReplayExportDialog } from './ReplayExportDialog'
+import {
+  appendWinningReplay,
+  buildReplayExport,
+  loadWinningReplays,
+  saveWinningReplays,
+  type WinningReplay,
+} from './replays'
 
 type TrailPoint = Readonly<{ x: number; y: number }>
 
@@ -48,13 +57,20 @@ export function Overworld() {
   const [initial] = useState(() => {
     const progressLoad = loadProgress()
     const attempt = loadAttempt()
-    return { ...progressLoad, attempt }
+    const replayLoad = loadWinningReplays()
+    return { ...progressLoad, attempt, replayLoad }
   })
   const [progress, setProgress] = useState(initial.progress)
   const [storageFailed, setStorageFailed] = useState(initial.storageFailed)
   const progressRef = useRef(progress)
+  const [replays, setReplays] = useState<readonly WinningReplay[]>(initial.replayLoad.replays)
+  const replaysRef = useRef(replays)
+  const [replayStorageFailed, setReplayStorageFailed] = useState(initial.replayLoad.storageFailed)
+  const [replayExportNotice, setReplayExportNotice] = useState('')
+  const [replayFallback, setReplayFallback] = useState<string | null>(null)
   const [selected, setSelected] = useState<Level | null>(initial.attempt?.level ?? null)
   const [resumeGame, setResumeGame] = useState<Game | null>(initial.attempt?.game ?? null)
+  const [resumeReplay, setResumeReplay] = useState<AttemptReplay | null>(initial.attempt?.replay ?? null)
   const [debug, setDebug] = useState<DebugLevel | null>(null)
   const mapFrameRef = useRef<HTMLDivElement>(null)
   const mapScrollRef = useRef(0)
@@ -83,9 +99,14 @@ export function Overworld() {
     setStorageFailed(!saveProgress(next))
   }, [])
 
-  const onWin = useCallback((result: AttemptResult) => {
+  const onWin = useCallback((result: AttemptResult, replay?: WinningReplay) => {
     wonLevelRef.current = result.levelId
     commit(recordAttempt(progressRef.current, result))
+    if (!replay) return
+    const nextReplays = appendWinningReplay(replaysRef.current, replay)
+    replaysRef.current = nextReplays
+    setReplays(nextReplays)
+    setReplayStorageFailed(!saveWinningReplays(nextReplays))
   }, [commit])
 
   const onBoosterUsed = useCallback((booster: BoosterId) => {
@@ -98,8 +119,11 @@ export function Overworld() {
     wonLevelRef.current = null
     clearAttempt()
     setResumeGame(null)
+    setResumeReplay(null)
     setDebug(null)
     setSelected(level)
+    setReplayExportNotice('')
+    setReplayFallback(null)
   }
   const openDebug = (debugLevel: DebugLevel) => {
     mapScrollRef.current = mapFrameRef.current?.scrollTop ?? mapScrollRef.current
@@ -107,6 +131,7 @@ export function Overworld() {
     wonLevelRef.current = null
     clearAttempt()
     setResumeGame(null)
+    setResumeReplay(null)
     setSelected(null)
     setDebug(debugLevel)
   }
@@ -119,6 +144,7 @@ export function Overworld() {
       if (next && progressRef.current.levels[played.id]?.completed) targetId = next.id
     }
     setResumeGame(null)
+    setResumeReplay(null)
     setSelected(null)
     setDebug(null)
     wonLevelRef.current = null
@@ -129,7 +155,26 @@ export function Overworld() {
     playedLevelRef.current = nextLevel.id
     wonLevelRef.current = null
     setResumeGame(null)
+    setResumeReplay(null)
     setSelected(nextLevel)
+  }
+  const exportReplays = async () => {
+    const current = replaysRef.current
+    if (current.length === 0) {
+      setReplayExportNotice('No winning replays recorded yet. Win a campaign level to record one.')
+      return
+    }
+    const text = buildReplayExport(current)
+    try {
+      const clipboard: Clipboard = navigator.clipboard
+      if (typeof clipboard.writeText !== 'function') throw new Error('Clipboard unavailable')
+      await clipboard.writeText(text)
+      setReplayFallback(null)
+      setReplayExportNotice(`Copied ${current.length} winning replay${current.length === 1 ? '' : 's'} to clipboard.`)
+    } catch {
+      setReplayFallback(text)
+      setReplayExportNotice('Clipboard unavailable. Copy the replay JSON from the dialog.')
+    }
   }
 
   useLayoutEffect(() => {
@@ -155,6 +200,9 @@ export function Overworld() {
     setMapReturn(null)
   }, [debug, mapReturn, selected])
 
+  const replayStatus = replayExportNotice || (replays.length > 0
+    ? `${replays.length} winning replay${replays.length === 1 ? '' : 's'} recorded.`
+    : '')
   let unlockedIndex = 0
   let unlockedCount = 0
   for (let index = 0; index < levels.length; index++) {
@@ -186,23 +234,29 @@ export function Overworld() {
       level={selected}
       boosters={progress.boosters}
       initialGame={resumeGame}
+      initialReplay={resumeReplay}
       persistAttempt
       onWin={onWin}
       onBoosterUsed={onBoosterUsed}
       onExit={exitLevel}
       onNext={nextLevel ? () => advanceToLevel(nextLevel) : undefined}
-      onRestart={() => { wonLevelRef.current = null }}
+      onRestart={() => { wonLevelRef.current = null; setResumeGame(null); setResumeReplay(null) }}
     />
   }
   return <main className="game overworld">
     <h1>Candy Match</h1>
-    <p className="menu-reward">Reward points: <strong>{progress.rewardPoints}</strong></p>
+    <div className="menu-tools">
+      <p className="menu-reward">Reward points: <strong>{progress.rewardPoints}</strong></p>
+      <JellyButton className="export-replays" title={`${replays.length} winning replay${replays.length === 1 ? '' : 's'} stored`} onClick={() => { void exportReplays() }}>Export replays</JellyButton>
+    </div>
     <div className="menu-boosters" aria-label="Booster inventory">
       <span><SpriteIcon id="booster-hammer" className="booster-icon" />Hammer {progress.boosters.hammer}</span>
       <span><SpriteIcon id="booster-free-switch" className="booster-icon" />Shuffle {progress.boosters.shuffle}</span>
       <span><SpriteIcon id="booster-extra-moves" className="booster-icon" />+3 Moves {progress.boosters.extraMoves}</span>
     </div>
     {storageFailed && <p role="alert">Progress could not be stored. This session keeps progress in memory.</p>}
+    {replayStorageFailed && <p role="alert">Winning replays could not be stored or loaded. This session keeps new replays in memory.</p>}
+    <p className="replay-export-status" role="status">{replayStatus}</p>
     <section aria-labelledby="campaign-map-heading">
       <h2 id="campaign-map-heading" className="section-heading">Campaign map</h2>
       <p className="map-progress-note">{unlockedCount} of {levels.length} levels unlocked</p>
@@ -267,5 +321,6 @@ export function Overworld() {
         </JellyButton>)}
       </div>
     </details>
+    {replayFallback && <ReplayExportDialog text={replayFallback} onClose={() => setReplayFallback(null)} />}
   </main>
 }

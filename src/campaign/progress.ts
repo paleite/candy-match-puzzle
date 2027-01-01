@@ -2,10 +2,12 @@ import { z } from 'zod'
 
 import { type BoosterId, type BoosterInventory, emptyBoosterInventory } from '../domain/boosters'
 import type { Game } from '../domain/core'
-import { deriveItemRng } from '../domain/random'
+import type { ReplayMove } from '../domain/replay'
 import type { AttemptResult } from '../domain/scoring'
 import { levels } from '../levels/campaign'
 import type { Level } from '../levels/schema'
+import { gameFromState, GameStateSchema, snapshotFromGame } from './game-state'
+import { ActiveReplaySchema } from './replays'
 
 const v2Key = 'candy-match-puzzle:progress:v2'
 const v1Key = 'candy-match-puzzle:progress:v1'
@@ -146,70 +148,15 @@ export function saveProgress(progress: Progress): boolean {
   }
 }
 
-const SpecialSchema = z.enum(['horizontal', 'vertical', 'wrapped', 'bomb', 'fish'])
-const TemporaryWrappedSchema = z.object({
-  kind: z.literal('wrapped'),
-  countdown: z.number().int().min(0).max(10),
-  radius: z.number().int().min(1).max(5),
-  sourceId: z.number().int().positive(),
-  createdTick: z.number().int().nonnegative(),
-  causes: z.array(z.number().int().nonnegative()),
-}).strict()
-const CandySchema = z.object({
-  id: z.number().int().positive(),
-  color: z.enum(['red', 'blue', 'green', 'yellow', 'purple', 'orange']),
-  special: SpecialSchema.optional(),
-  licorice: z.literal(true).optional(),
-  temporary: TemporaryWrappedSchema.optional(),
-}).strict().refine(candy => {
-  const kinds = [candy.special !== undefined, candy.licorice !== undefined, candy.temporary !== undefined].filter(Boolean).length
-  return kinds <= 1
-}, { message: 'Candy may only have one kind of special state' })
-const MtRandomStateSchema = z.object({
-  seed: z.number().int().min(0).max(4294967295),
-  index: z.number().int().min(0).max(624),
-  words: z.array(z.number().int().min(0).max(4294967295)).length(624),
-}).strict()
-const SwapCellDescriptorSchema = z.object({
-  index: z.number().int().min(0).max(63),
-  occupantId: z.number().int().positive(),
-  x: z.number().int().min(0).max(7),
-  y: z.number().int().min(0).max(7),
-}).strict()
-const SwapDescriptorSchema = z.object({
-  from: SwapCellDescriptorSchema,
-  to: SwapCellDescriptorSchema,
-  axis: z.enum(['horizontal', 'vertical']),
-  failed: z.boolean(),
-}).strict()
-
-const AttemptSchema = z.object({
+const AttemptSchema = GameStateSchema.extend({
   version: z.literal(1),
   levelId: z.string().min(1),
-  board: z.array(CandySchema.nullable()).length(64),
-  jelly: z.array(z.number().int().min(0).max(2)).length(64),
-  frosting: z.array(z.number().int().min(0).max(5)).length(64),
-  chocolate: z.array(z.boolean()).length(64),
-  overlay: z.array(z.number().int().min(0).max(2)).length(64),
-  seed: z.number().int().min(0).max(4294967295),
-  itemRng: MtRandomStateSchema.optional(),
-  lastSwap: SwapDescriptorSchema.nullable().optional(),
-  nextId: z.number().int().positive(),
-  moves: z.number().int().min(0).max(1000),
-  remaining: z.number().int().min(0).max(500),
-  score: z.number().int().min(0),
-  shuffles: z.number().int().min(0),
-}).strict().superRefine((attempt, context) => {
-  const ids = new Set<number>()
-  for (const candy of attempt.board) {
-    if (!candy) continue
-    if (candy.id >= attempt.nextId) context.addIssue({ code: 'custom', path: ['board'], message: 'Candy id must be below nextId' })
-    if (ids.has(candy.id)) context.addIssue({ code: 'custom', path: ['board'], message: 'Candy ids must be unique' })
-    ids.add(candy.id)
-  }
-})
+  replay: ActiveReplaySchema.optional(),
+}).strict()
 
-export function loadAttempt(): Readonly<{ game: Game; level: Level }> | null {
+export type AttemptReplay = Readonly<{ initial: Game; moves: readonly ReplayMove[] }>
+
+export function loadAttempt(): Readonly<{ game: Game; level: Level; replay: AttemptReplay | null }> | null {
   try {
     const raw = localStorage.getItem(attemptKey)
     if (raw === null) return null
@@ -230,55 +177,24 @@ export function loadAttempt(): Readonly<{ game: Game; level: Level }> | null {
     }
     return {
       level,
-      game: {
-        board: attempt.board.map(candy => {
-          if (!candy) return null
-          if (candy.special !== undefined) return { id: candy.id, color: candy.color, special: candy.special }
-          if (candy.licorice !== undefined) return { id: candy.id, color: candy.color, licorice: true }
-          if (candy.temporary !== undefined) return { id: candy.id, color: candy.color, temporary: { ...candy.temporary, causes: [...candy.temporary.causes] } }
-          return { id: candy.id, color: candy.color }
-        }),
-        level,
-        jelly: [...attempt.jelly],
-        frosting: [...attempt.frosting],
-        chocolate: [...attempt.chocolate],
-        overlay: [...attempt.overlay],
-        seed: attempt.seed,
-        itemRng: attempt.itemRng ? { seed: attempt.itemRng.seed, index: attempt.itemRng.index, words: [...attempt.itemRng.words] } : deriveItemRng(attempt.seed),
-        lastSwap: attempt.lastSwap ?? null,
-        nextId: attempt.nextId,
-        moves: attempt.moves,
-        remaining: attempt.remaining,
-        score: attempt.score,
-        result: null,
-        shuffles: attempt.shuffles,
-        status: 'playing',
-      },
+      game: gameFromState(attempt, level),
+      replay: attempt.replay
+        ? { initial: gameFromState(attempt.replay.initial, level), moves: attempt.replay.moves }
+        : null,
     }
   } catch {
     return null
   }
 }
 
-export function saveAttempt(game: Game): boolean {
+export function saveAttempt(game: Game, replay?: AttemptReplay): boolean {
   if (game.status !== 'playing' || game.result !== null) return false
   try {
     localStorage.setItem(attemptKey, JSON.stringify(AttemptSchema.parse({
       version: 1,
       levelId: game.level.id,
-      board: game.board,
-      jelly: game.jelly,
-      frosting: game.frosting,
-      chocolate: game.chocolate,
-      overlay: game.overlay,
-      seed: game.seed,
-      itemRng: game.itemRng,
-      lastSwap: game.lastSwap,
-      nextId: game.nextId,
-      moves: game.moves,
-      remaining: game.remaining,
-      score: game.score,
-      shuffles: game.shuffles,
+      ...snapshotFromGame(game),
+      ...(replay ? { replay: { initial: snapshotFromGame(replay.initial), moves: replay.moves } } : {}),
     })))
     return true
   } catch {
