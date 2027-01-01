@@ -1,4 +1,5 @@
 import { recordDamage } from './causality'
+import { type ColorBombActivationPlan, planColorBombActivation, resolveColorBombActivation } from './color-bomb'
 import { planCombination } from './combinations'
 import type { Game, TemporaryWrappedRequest } from './core'
 import { areaCells } from './effects'
@@ -31,6 +32,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   let bombEvent: DamagePresentationEvent | undefined
   let wrappedStripeEvent: DamagePresentationEvent | undefined
   let combinationTemporary: TemporaryWrappedRequest[] = []
+  let colorBombPlan: ColorBombActivationPlan | undefined
   if (first !== second && left.special && right.special) {
     const plan = planCombination(game, first, second)
     const suppressed = new Set([left.id, right.id])
@@ -125,11 +127,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     const special = game.board[anchor]!.special
     const partner = left.special ? right : left
     if (special === 'bomb' && first !== second && !partner.licorice) {
-      game = awardScore(game, scorePoints.specialActivation.bomb)
-      const bombOccupant = game.board[anchor]!
-      const targetCells = specialCells(game, anchor, 'bomb', partner.color)
-      bombEvent = { kind: 'special', special: 'bomb', anchor, occupantId: bombOccupant.id, targetColor: partner.color, targetCells }
-      effects.push({ cells: targetCells, suppressActivation: new Set([bombOccupant.id]), source: { special: 'bomb', anchor, occupantId: bombOccupant.id } })
+      colorBombPlan = planColorBombActivation(game, anchor, partner.color)
     } else if (special === 'fish' && !matchGroups.some(group => group.cells.includes(anchor))) {
       // A Fish swapped with an ordinary candy activates even without a match,
       // but a match created by the same swap must survive until match
@@ -142,6 +140,12 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
   cellCauses.set(first, state.activeCauses)
   cellCauses.set(second, state.activeCauses)
   state = { ...state, game, cellCauses }
+  if (colorBombPlan) {
+    // Flash resolves a match formed by the swap before the Color Bomb's
+    // deferred target-color plan removes surviving snapshot targets.
+    const matched = resolveMatches(state, { causes: state.activeCauses }, new Set([colorBombPlan.occupantId]))
+    return resolveColorBombActivation(matched, colorBombPlan)
+  }
   if (!effects.length) return resolveMatches(state, { causes: state.activeCauses })
   const started = startWave(state, 'command')
   const damage = executeEffects(game, effects, started.wave)

@@ -23,7 +23,12 @@ export type Effect =
   | (DamageEffect & { suppressActivation?: ReadonlySet<number>; fishExcluded?: ReadonlySet<number>; source?: PresentationCause; targets?: readonly BombTarget[] })
   | { fish: true; special?: Special; color?: Color; excluded: ReadonlySet<number>; reservations?: Set<number>; source?: PresentationCause; occupantId?: number; origin?: number }
 
-export function executeEffects(initial: Game, initialEffects: readonly Effect[], initialWave: MatchWave) {
+export function executeEffects(
+  initial: Game,
+  initialEffects: readonly Effect[],
+  initialWave: MatchWave,
+  suppressedActivationIds?: ReadonlySet<number>,
+) {
   let game = initial
   const wave = initialWave
   const presentation: PresentationPayload[] = []
@@ -93,7 +98,7 @@ export function executeEffects(initial: Game, initialEffects: readonly Effect[],
     const activations: { index: number; occupantId: number; color: Color; special: Special }[] = []
     for (const index of new Set(effect.cells)) {
       const occupant = game.board[index]
-      if (!canActivateDestructionEffect(occupant) || game.overlay[index] || activated.has(occupant.id) || effect.suppressActivation?.has(occupant.id)) continue
+      if (!canActivateDestructionEffect(occupant) || game.overlay[index] || activated.has(occupant.id) || effect.suppressActivation?.has(occupant.id) || suppressedActivationIds?.has(occupant.id)) continue
       const special: Special = occupant.special
       activated.add(occupant.id)
       game = awardScore(game, scorePoints.specialActivation[special])

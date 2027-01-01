@@ -119,6 +119,7 @@ function executeReadyPlans(
   state: Resolution,
   ready: readonly PatternData[],
   settled: Board,
+  suppressedActivationIds?: ReadonlySet<number>,
 ): Resolution {
   let nextId = state.game.nextId
   let rng = state.game.itemRng
@@ -149,7 +150,7 @@ function executeReadyPlans(
   for (const plan of plans) {
     const creation = plan.creation
     if (creation && next.game.board[creation.anchor]?.id !== creation.occupantId) activeCreations.delete(creation.anchor)
-    const damage = executeEffects(next.game, [matchDamageEffect(next.game, plan.pattern.cells)], wave)
+    const damage = executeEffects(next.game, [matchDamageEffect(next.game, plan.pattern.cells)], wave, suppressedActivationIds)
     wave = damage.wave
     for (const request of damage.temporaryWrapped) temporaryRequests.push({ ...request, causes: plan.causes })
     const recorded = recordDamage(next, damage.game, plan.causes)
@@ -179,7 +180,7 @@ function executeReadyPlans(
   return { ...placed, queue }
 }
 
-export function resolveMatches(state: Resolution, request: MatchRequest = {}): Resolution {
+export function resolveMatches(state: Resolution, request: MatchRequest = {}, suppressedActivationIds?: ReadonlySet<number>): Resolution {
   const requestCauses = request.causes ?? []
   state = registerRequestOwner(state, request)
   if (state.settling.size > 0) return state
@@ -207,7 +208,7 @@ export function resolveMatches(state: Resolution, request: MatchRequest = {}): R
 
   const ready = data.filter(item => !item.deferred)
   const deferredData = data.filter(item => item.deferred)
-  let next = ready.length ? executeReadyPlans(state, ready, settled) : state
+  let next = ready.length ? executeReadyPlans(state, ready, settled, suppressedActivationIds) : state
   const finalPositions = new Set<number>()
   for (const occupant of next.game.board) if (occupant) finalPositions.add(occupant.id)
   const finalInFlight = inFlightIds(next.moving, next.settling)

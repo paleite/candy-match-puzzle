@@ -335,9 +335,10 @@ class PlanBuilder {
     }
     const schedule = this.bombSchedules.get(causeKey(cause))
     if (!schedule) {
-      // Chained bombs have no conversion schedule. Their beams start on activation.
+      // Simple and chained bombs have no conversion schedule. Their beams start
+      // on activation and their target damage waits for the beam impact.
       const op = this.bombOps.get(causeKey(cause))
-      if (op?.kind !== 'effect' || op.event.kind !== 'special' || !op.event.cause) return null
+      if (op?.kind !== 'effect' || op.event.kind !== 'special') return null
       return { deps: [{ op, milestone: 'impact', offset: 0 }], minStart: op.start + milestoneValue(op, 'impact') }
     }
     const order = schedule.order.get(target)
