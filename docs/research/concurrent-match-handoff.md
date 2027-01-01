@@ -1,5 +1,7 @@
 # OMP handoff — when a landed candy can match
 
+Tracking ledger: [concurrent-match-tracking.md](concurrent-match-tracking.md) records the complete 23-item implementation checklist, verification evidence and remaining questions.
+
 Start from repository revision `11eadf1`. The question is whether an ordinary formation can resolve while other items are moving, and which **item updates** must happen first. A visible delay could also come from removal or animation. Establish which step differs before changing gameplay.
 
 **Current decision.** Keep the existing resolver as the baseline. The Android binary establishes a conditional rule and its units. We have no measured live settings or proof that this path runs in the target mode. Treat any chosen threshold or mapping to project ticks as experimental until verified. An opt-in experimental implementation now exists (`baseline`/`shadow`/`age-gate`); baseline remains the production and solver default.
