@@ -1,5 +1,7 @@
 # Level difficulty assessment
 
+See the [assessor inventory and implementation roadmap](assessor-roadmap.md) for available commands, proposed additions and verification criteria.
+
 ## Purpose
 
 The calibration report answers two practical questions for a level:
