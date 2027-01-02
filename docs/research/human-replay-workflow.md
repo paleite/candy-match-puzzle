@@ -129,3 +129,65 @@ The first human assessment used the two exports above, engine revision 2 and ten
 | 27 | 30 | 0 | Lost | 8 | 0 |
 
 Prioritize level 38 for a larger budget sweep. Inspect decisions on levels 16 and 33 for opportunities missed by greedy. Level 27 illustrates how a high seeded win count can coexist with a last-move human win. Repeat with larger independent samples before tuning.
+
+### Paste 21 batch (2027-01-02)
+
+Source `paste-21.md` exported `2027-01-02T01:22:23.137Z`, engine revision 2, archive 56 wins, analyzed at repository revision `79dd22f`. Canonical replay-object digest comparison against the earlier exports (sorted keys, array order preserved) found no duplicates: paste 19 had 23 records, paste 20 had 45, and all 45 paste-20 records appear unchanged in paste 21. The **11 new records are levels 46–56**. All 56 replays are booster-free swaps: 829 recorded commands, 809 accepted moves and 20 failed attempts, all status `fits` with no exclusions. The 11 new records contain 141 commands, 133 accepted moves and 8 failed attempts.
+
+All 56 records were validated with `node tools/assess-budget.mjs --level all --greedy --runs 1 --replays /tmp/human-replays-21.json`, and screened with `node tools/assess-human.mjs --replays /tmp/human-replays-21.json --runs 20`. Levels 38, 48, 51, 53, 55 and 56 were then confirmed with `--runs 100`. Every run had zero engine failures. One win per level was recorded, so no level has a repeated-human-over-half flag yet.
+
+| Level | Budget | Used | Human left | Greedy same opening left | Greedy seeded sample | Greedy >half left | Review flags |
+|---:|---:|---:|---:|---:|---:|---:|---|
+| 46 | 24 | 13 | 11 | 1 | 80% (20 runs) | 0/20 | — |
+| 47 | 28 | 17 | 11 | 2 | 55% (20 runs) | 0/20 | — |
+| 48 | 10 | 7 | 3 | Lost | 90% (100 runs) | 13/100 | — (20-run sample was 95%; 100-run is 90%, not >90) |
+| 49 | 30 | 18 | 12 | 1 | 45% (20 runs) | 0/20 | — |
+| 50 | 25 | 17 | 8 | Lost | 55% (20 runs) | 1/20 | — |
+| 51 | 12 | 5 | 7 | 8 | 89% (100 runs) | 17/100 | human-over-half, same-opening-over-half |
+| 52 | 28 | 16 | 12 | 13 | 90% (20 runs) | 4/20 | — |
+| 53 | 22 | 21 | 1 | 5 | 83% (100 runs) | 7/100 | close-human-win |
+| 54 | 16 | 10 | 6 | 10 | 90% (20 runs) | 5/20 | — |
+| 55 | 29 | 8 | 21 | 1 | 89% (100 runs) | 17/100 | human-over-half (20-run sample was 95%; 100-run is 89%) |
+| 56 | 8 | 1 | 7 | 4 | 85% (100 runs) | 19/100 | human-over-half (one-move win) |
+
+The existing 45 records are unchanged. Across all 56 at 20 evaluation seeds, `human-over-half` flagged levels 11, 16, 21, 24, 33, 34, 36, 38, 41, 44, 51, 55 and 56; `same-opening-over-half` flagged 38 and 51; `close-human-win` flagged 1, 10, 27 and 53. Level 38 remained the strongest confirmed candidate: 100-run greedy 94/100, 16 wins with over half left, same-opening greedy 14 left (equal to human 14 left). The 100-run confirmations showed that the 20-run above-90% prompts on levels 48 and 55 were borderline (90 and 89).
+
+Representative new-batch observations:
+
+- **Level 55** — human won in 8 moves with 21/29 left; same-opening greedy needed 28 moves (1 left), while 100-run independent greedy won 89/100 with 17 over half. The large same-opening gap points to skilled setup/combinations, not a >90% broad seeded failure.
+- **Level 51** — human won in 5 moves with 7/12 left; same-opening greedy won with 8 left, and independent greedy won 89/100 with 17 over half. The opening itself offers a large margin.
+- **Level 56** — a single swap (indices 28↔20, occupant IDs 462/470, ordinary green/red; no initial specials) cleared target and frosting for 48,300 points, leaving 7/8 moves. Same-opening greedy left 4; 100-run greedy won 85/100 with 19 over half. This is a one-move outlier on a favorable opening.
+- **Level 53** — 22 commands, 21 accepted swaps, 1 move left; same-opening greedy left 5 and 100-run greedy won 83/100. Close finish, not an ease flag.
+
+### Candidate budgets tested on paste 21
+
+The workflow's calibration/evaluation split was run at 100 greedy seeds per budget with the human replay checked at each budget. All tested budgets fit the known human solutions, and no engine failures occurred.
+
+| Level (human used) | Budget | Calibration wins/100 | Evaluation wins/100 |
+|---:|---:|---:|---:|
+| 38 (13) | 14 | 17 | — |
+| 38 | 16 | 30 | — |
+| 38 | 18 | 44 | 42 |
+| 38 | 20 | 54 | 53 |
+| 38 | 22 | 65 | — |
+| 38 | 24 | 74 | — |
+| 38 | 27 (current) | 87 | 94 |
+| 51 (5) | 6 | 29 | — |
+| 51 | 8 | 54 | 53 |
+| 51 | 10 | 78 | 69 |
+| 51 | 12 (current) | 91 | 89 |
+| 55 (8) | 10 | 0 | — |
+| 55 | 12 | 1 | — |
+| 55 | 15 | 13 | — |
+| 55 | 18 | 28 | 28 |
+| 55 | 22 | 55 | 53 |
+| 55 | 25 | 74 | — |
+| 55 | 29 (current) | 88 | 89 |
+| 56 (1) | 2 | 8 | 5 |
+| 56 | 3 | 21 | 19 |
+| 56 | 4 | 36 | 32 |
+| 56 | 5 | 51 | 55 |
+| 56 | 6 | 60 | — |
+| 56 | 8 (current) | 85 | 85 |
+
+Recommendations for a separate tuning review (not applied here): level 38 budget 20 is backed by both splits (budget 22 was calibrated at 65/100 and not evaluation-confirmed); level 51 budget 8 or 10; level 55 budget 22 (or 18); level 56 budget 4 if reducing, noting that the one-move human outlier remains over half for any budget ≥3, while budget 2 removes the flag but leaves greedy at 5% evaluation wins (below the 20% floor). Level 38 also remains the priority for the deeper decision-comparison gap: per-decision greedy/rollout analysis is still unimplemented, winning exports cannot estimate human win rates, and no level definition or baseline was changed.

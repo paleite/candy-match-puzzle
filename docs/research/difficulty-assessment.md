@@ -185,6 +185,22 @@ Human replay validation replays with the historical level's moves/thresholds fir
 
 The first exported human replay was a booster-free Level 1 win: six swaps, score 47,250, three stars and four moves remaining from an opening board that reproduced exactly from its exported snapshot. Level 1's current-engine greedy calibration was 95 calibration / 93 evaluation wins out of 100, above the 90% upper bound (the stale baseline manifest recorded an older 85/81). Reducing Level 1's move allowance from 10 to 7 brought the current-engine calibration to 75/71 wins per 100 while keeping the human replay a win (score 37,950, three stars, one move remaining). The baseline manifest was not refreshed because a full current-source all-level reassessment is still required.
 
+### Paste 21 human-replay batch (2027-01-02)
+
+The third export (`paste-21.md`, exported `2027-01-02T01:22:23.137Z`, engine revision 2, analyzed at revision `79dd22f`) contains **56 booster-free winning replays**, all validated `fits` against the current campaign definitions with zero exclusions. Canonical record digests show all 45 paste-20 records unchanged and **11 new records on levels 46–56**; no duplicates exist. The batch contains 829 recorded commands (809 accepted moves, 20 failed attempts); all new records are levels 46–56 (141 commands, 133 accepted, 8 failed).
+
+A 20-seed `assess:human` screen across all 56 levels (zero engine failures) followed by 100-seed confirmation on levels 38, 48, 51, 53, 55 and 56 found:
+
+- **Human over half left:** existing levels 11, 16, 21, 24, 33, 34, 36, 38, 41, 44 plus new levels **51, 55, 56**.
+- **Same opening also over half:** levels 38 and 51. Level 51's human won with 7/12 left while same-opening greedy left 8; 100-run independent greedy won 89/100 (17 wins with over half left).
+- **Level 38 remains the strongest ease candidate:** 100-run greedy 94/100, 16 wins with over half left, and same-opening greedy equaled the human's 14 moves left.
+- **Level 55:** human won in 8 moves with 21/29 left while same-opening greedy left 1 and 100-run greedy won 89/100 (20-run sample was 95%, clearing the >90% prompt at 100 runs).
+- **Level 56:** one swap (indices 28↔20, no initial specials) cleared target and frosting for 48,300 points, leaving 7/8 moves; same-opening greedy left 4 and 100-run greedy won 85/100 (19 over half). A favorable-opening outlier, not enough to tune alone.
+- **Close wins:** existing levels 1, 10, 27 plus new level 53 (1/22 left; 100-run greedy 83/100, same-opening left 5).
+- **Cleared at 100 runs:** level 48's 20-run 95% prompt resolved to 90/100 (same-opening greedy lost, human 3/10 left); level 55's 95% prompt resolved to 89/100.
+
+Calibration/evaluation 100-seed greedy budget sweeps with known human solutions retained produced candidate ranges: level 38 budget 20 (calibration 54, evaluation 53; current 27: 87/94), level 51 budget 8–10 (8: 54/53; 10: 78/69; current 12: 91/89), level 55 budget 22 (calibration 55, evaluation 53; 18: 28/28; current 29: 88/89), and level 56 budget 4 (calibration 36, evaluation 32; current 8: 85/85). All tested budgets kept the human replays as `fits`; zero engine failures. No level definition or baseline was changed; these are recommendations for a separate tuning review. Full sample tables, one-move outlier notes and unresolved questions are in the [human replay workflow](human-replay-workflow.md#paste-21-batch-2027-01-02).
+
 ### Focused Level 140 budget assessment (2027-01-01)
 
 Level 140 (`jelly-order`, seed 240, 40 current moves) was assessed after the correctness pass at budgets 25, 28, 30, 32 and 40 with no engine failures in any run. The 100-seed greedy sweep (`--budgets 25,28,30,32,40 --greedy --runs 100`, evaluation seeds 1000240–1000339) gave:
