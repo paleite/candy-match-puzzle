@@ -155,13 +155,15 @@ Use this checklist when tuning:
 
 ## Human winning replays
 
-Campaign play tracks accepted human commands on the current attempt and stores each winning run in browser `localStorage` (`candy-match-puzzle:replays:v1`, capped at the 200 most recent wins). On the campaign map, **Export replays** copies a versioned JSON payload to the clipboard; if clipboard access is unavailable, a dialog shows the same JSON for manual copying. The payload contains:
+Follow the [human replay workflow](human-replay-workflow.md) for each new export, including deduplication, decision analysis and budget comparisons.
+
+Campaign play tracks human commands on the current attempt and stores each winning run in browser `localStorage` (`candy-match-puzzle:replays:v1`, capped at the 200 most recent wins). On the campaign map, **Export replays** copies a versioned JSON payload to the clipboard; if clipboard access is unavailable, a dialog shows the same JSON for manual copying. The payload contains:
 
 - `levels`: current campaign level definitions for the levels present in the replays.
 - `replays`: each winning run with `levelId`, `wonAt`, `initialGame` (the complete opening game snapshot: board, jelly, frosting, chocolate, overlay, seed, item RNG state, `lastSwap`, `nextId`, moves, remaining, score and shuffles), ordered `moves`, and the win `result`.
-- `moves`: accepted human commands in order, either `{ "kind": "swap", "command": { "first": …, "second": … } }` or `{ "kind": "booster", "command": … }`, using the same index/occupant-ID references as the authoritative engine.
+- `moves`: recorded human commands in order, either `{ "kind": "swap", "command": { "first": …, "second": … } }` or `{ "kind": "booster", "command": … }`, using the same index/occupant-ID references as the authoritative engine.
 
-Replay a run by restoring `initialGame` with its level and applying `moves` through `resolveSwapTurn` / `resolveBoosterTurn` (provide a non-empty booster inventory because exported records contain only accepted commands). Active attempts include this tracking in their resumable snapshot, so reloading mid-level preserves the opening board and moves already played. Debug and editor playtests are not tracked. Use exported human wins alongside the simulated calibration report to inspect levels where humans solve much more easily than the visible-state agent predicts.
+Replay a run by restoring `initialGame` with its level and applying `moves` through `resolveSwapTurn` / `resolveBoosterTurn` (provide a non-empty booster inventory for booster-assisted runs). Active attempts include this tracking in their resumable snapshot, so reloading mid-level preserves the opening board and moves already played. Debug and editor playtests are not tracked. Use exported human wins alongside the simulated calibration report to inspect levels where humans solve much more easily than the visible-state agent predicts.
 
 ### Replay/engine compatibility and validation statuses (2027-01-01)
 
@@ -172,7 +174,7 @@ Winning replays, exported replay payloads and active attempts now carry optional
 - `replayMismatch`: the historical commands do not reproduce the exported result;
 - `levelChanged`: the exported historical level and current candidate differ in gameplay-defining fields (everything except moves, title and star thresholds), or the export lacks its historical level definition;
 - `boosterExcluded`: the replay used boosters and is excluded from booster-free summary accounting;
-- `engineChanged`: an explicit replay/export engine revision is incompatible with the current engine;
+- `engineChanged`: an explicit per-replay engine revision is incompatible with the current engine;
 - `engineFailed`: a bounded simulated replay attempt ended in engine failure.
 
 Human replay validation replays with the historical level's moves/thresholds first, accepts historical failed swap attempts (they only update `lastSwap` metadata), counts accepted moves rather than raw command count, and then evaluates candidate move budgets using gameplay definitions only (moves, title and star thresholds may change without making a replay incompatible). Booster-free and booster-assisted replays are reported separately.
