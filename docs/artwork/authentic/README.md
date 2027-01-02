@@ -38,6 +38,55 @@ python3 tools/blender/build_authentic_sheets.py \
 
 The reference arguments are optional; without them no reference crops are read.
 
+Targeted special color rerender after the 2027-01-02 brightness/vibrancy pass:
+
+```sh
+blender -b --python tools/blender/render_candy_authentic.py -- \
+  --out docs/artwork/authentic --stage masters \
+  --only wrapped,fish --special-samples 32
+
+python3 tools/blender/build_authentic_sheets.py --out docs/artwork/authentic
+pnpm sprites
+```
+
+`--only` limits the master pass to selected categories and merges metadata by
+asset name while retaining the other 86 shot records. The updated 256px
+candidates were copied over `docs/artwork/source/` and the matching
+`docs/artwork/comparisons/recreations/` snapshots; `docs/artwork/comparisons/build.py`
+regenerated the comparison blends, sheets and metrics. `pnpm sprites` rebuilt
+the runtime atlases. No regular, striped or Color Bomb source PNG changed in
+this pass.
+
+### Special brightness/vibrancy pass (2027-01-02)
+
+The fish were noticeably darker than the regular candies (median opaque OKLCH
+lightness roughly 0.52–0.79 versus 0.59–0.87 across families), and wrapped film
+let the dark board show through, muting orange/yellow/green/blue wrappers and
+making red/purple wrappers read heavy. Compared with the original Candy Crush
+reference crops, the fish should read as luminous translucent gummy and the
+wrapped film as a bright, saturated packet with the glossy core visible.
+
+- `FISH_SURFACE_DARK_MIX = 0.97` (from 0.56) removes most of the groove
+  darkening while preserving scale relief; fish material overrides use
+  roughness 0.10, coat 0.42/0.035, specular 0.58, SSS 0.26, subsurface scale
+  0.34 and a small 0.14 emission lift of the family base color.
+- Wrapped film uses color lighten 0.30 with alpha 0.78 (from lighten 0.22 /
+  alpha 0.46), seal color lighten 0.20 with alpha 0.94, and the molded core
+  sits at `WRAPPED_CORE_OFFSET_Y = -0.40` so the saturated core and its
+  highlight protrude through the film instead of being hidden behind a
+  board-diluted transparent layer. Film/seal alpha now stays bright on the
+  board while retaining the serrated packet silhouette.
+- Candidate midtone lightness/chroma moved close to each regular counterpart:
+  wrapped/fish median OKLCH lightness 0.611/0.598 (red), 0.749/0.727 (orange),
+  0.733/0.709 (yellow), 0.716/0.707 (green), 0.619/0.596 (blue), 0.618/0.609
+  (purple) against normal 0.611/0.724/0.762/0.693/0.601/0.614; chroma stays
+  close to normal for every family and does not wash out to grey.
+- Reference cropped originals remain local comparison evidence only; no
+  reference pixels are copied. The comparison sheets and metrics are
+  diagnostic, not parity claims.
+- Real browser verification used the built debug `Wrapped` and `Fish` boards;
+  both now show bright, saturated wrapped/fish sprites beside regular candies.
+
 ## Implementation plan (executed)
 
 | Stage | Actions | Dependencies | Expected result / validation |
@@ -123,9 +172,11 @@ All regular shapes are original parametric meshes. Parameters are recorded in
 
 ## Materials
 
-Every material is dielectric (`Metallic = 0`). Transmission and subsurface
+Every material is dielectric (`Metallic = 0`); fish additionally use a small
+low-strength emission lift for gummy brightness. Transmission and subsurface
 scattering are configured independently and are not used interchangeably.
-Exact selected values are in `renders/metadata.json` under `materials`.
+Base selected values are in `renders/metadata.json` under `materials`; the
+2027-01-02 fish/film overrides are in `specialColorConfig`.
 
 | Family | Physical direction | Selected mechanisms |
 |---|---|---|
@@ -135,8 +186,8 @@ Exact selected values are in `renders/metadata.json` under `materials`.
 | Orange | Translucent hard-boiled sugar | Roughness 0.10, coat 0.20/0.04, SSS 0.04, transmission 0.02, IOR 1.53 |
 | Yellow | Translucent hard-boiled sugar | Roughness 0.095, coat 0.22/0.04, SSS 0.08, transmission 0.05, IOR 1.53 |
 | Purple | Translucent gummy | Roughness 0.17, coat 0.20/0.06, SSS 0.08, transmission 0.03 |
-| Fish | Translucent molded gummy | Roughness 0.155, coat 0.20/0.06, SSS 0.12, transmission 0.06 |
-| Film | Predominantly opaque colored packaging film (low translucency) | Roughness 0.075, coat 0.82/0.025, transmission 0.12, IOR 1.44 |
+| Fish | Translucent molded gummy | Base 0.155/0.20/0.12 plus color-pass override roughness 0.10, coat 0.42/0.035, SSS 0.26, emission 0.14, transmission 0.06 |
+| Film | Bright colored packaging film (core-forward wrapped packet) | Base roughness 0.075, coat 0.82/0.025, IOR 1.44; color-pass film lighten 0.30/alpha 0.78, seal lighten 0.20/alpha 0.94, core offset -0.40 |
 | Chocolate | Chocolate substrate | Roughness 0.235, coat 0.24/0.09, SSS 0.02, no metallic |
 | Pearl | Sugar dragee | Roughness 0.095, coat 0.62/0.022, IOR 1.55 |
 
@@ -214,10 +265,13 @@ too clean. The five mechanism-isolation experiment inputs are unchanged.
 - Rebuilt all six as rectangular sealed film packets: closed translucent
   colored film pouch with wavy top/bottom hems, seven-tooth zigzag side
   serrations, shallow surface ripples and corrugated seal bands at both edges.
-- The inner candy is built with the family's regular-candy geometry and remains
-  visible through the translucent film (`alpha 0.46`), scaled per family
-  (`red` 0.60, `orange` 0.76, `yellow` 0.92, `green` 0.49, `blue` 0.51,
-  `purple` 0.49) so it fits the packet.
+- The inner candy is built with the family's regular-candy geometry, scaled per
+  family (`red` 0.60, `orange` 0.76, `yellow` 0.92, `green` 0.49, `blue` 0.51,
+  `purple` 0.49) so it fits the packet. The 2027-01-02 color pass raises film
+  alpha from 0.46 to 0.78 with lighten 0.30 (seal 0.94/0.20) and places the
+  core forward at `y = -0.40`; the glossy core and saturated wrapper colors
+  stay bright and visible instead of being muted by the dark board through
+  the film.
 - No gold fasteners, metallic hardware, bow-tie fans or detached wrapper
   sparkles remain.
 - Rendered at target coverage 0.482; reference wrappers are wrapped
@@ -241,7 +295,10 @@ too clean. The five mechanism-isolation experiment inputs are unchanged.
   fish sprite is used for the travel effect.
 - Gummy material uses subsurface scattering plus modest transmission; the
   scale/fin-ray bump and groove tint break up specular highlights so the
-  surface no longer reads as a perfectly smooth molded plastic.
+  surface no longer reads as a perfectly smooth molded plastic. The
+  2027-01-02 color pass raises the scale dark mix from 0.56 to 0.97, lowers
+  roughness to 0.10, raises coat/SSS and adds a low 0.14 base-color emission
+  lift so fish brightness and chroma track the regular counterparts on board.
 - **Remaining uncertainty:** the tail reads slightly rounder than the reference
   fan at gameplay size; further refinement needs clearer reference shapes.
 

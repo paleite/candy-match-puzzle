@@ -79,6 +79,29 @@ STRIPE_BORDER_WIDTH = 0.016
 CREAM = '#FFF4D9'
 GOLD = '#E6B43C'
 
+# Specials use the same candy palette as regular candies, but need a dedicated
+# brightness/vibrancy balance so they read at the same intensity as the regular
+# counterpart on a board. Fish use a brighter gummy material with lower scale
+# darkening, a stronger coat highlight, subsurface lift and a low-strength
+# internal glow. Wrapped film is brighter and less board-diluted, and the core
+# sits forward through the film so its saturated candy color and highlight stay
+# visible like the reference wrapped candies.
+FISH_SURFACE_DARK_MIX = 0.97
+FISH_MATERIAL_OVERRIDES = {
+    'roughness': 0.10,
+    'coat': 0.42,
+    'coat_roughness': 0.035,
+    'specular': 0.58,
+    'subsurface': 0.26,
+    'subsurface_scale': 0.34,
+    'emission_strength': 0.14,
+}
+WRAPPED_FILM_COLOR_LIGHTEN = 0.30
+WRAPPED_FILM_ALPHA = 0.78
+WRAPPED_SEAL_COLOR_LIGHTEN = 0.20
+WRAPPED_SEAL_ALPHA = 0.94
+WRAPPED_CORE_OFFSET_Y = -0.40
+
 # ---------------------------------------------------------------------------
 # Render / lighting configuration
 # ---------------------------------------------------------------------------
@@ -483,7 +506,7 @@ def _add_fish_surface_detail(mat, bsdf, cfg):
 
     base_rgba = tuple(bsdf.inputs['Base Color'].default_value)
     base_color = tuple(base_rgba[:3]) + (1.0,)
-    dark_color = tuple(channel * 0.56 for channel in base_rgba[:3]) + (1.0,)
+    dark_color = tuple(channel * FISH_SURFACE_DARK_MIX for channel in base_rgba[:3]) + (1.0,)
     color_mix = nodes.new('ShaderNodeMixRGB')
     color_mix.blend_type = 'MIX'
     color_mix.inputs['Color1'].default_value = dark_color
@@ -588,6 +611,9 @@ def make_confection_material(
             pass
     if cfg.get('transmission', 0.0) > 0:
         bsdf.inputs['Transmission Weight'].default_value = cfg['transmission']
+    if cfg.get('emission_strength', 0.0) > 0:
+        bsdf.inputs['Emission Color'].default_value = artlib.hex_rgba(color_hex)
+        bsdf.inputs['Emission Strength'].default_value = cfg['emission_strength']
     if cfg.get('alpha', 1.0) < 0.999:
         bsdf.inputs['Alpha'].default_value = cfg['alpha']
         try:
@@ -1164,22 +1190,22 @@ def make_wrapped(prefix, color):
     bottom hems, zigzag seal serrations at both ends, and a continuous film
     face over the enclosed candy. No gathered bow-tie ends or fasteners.
     """
-    film_hex = artlib.lighten_hex(PALETTE[color], 0.22)
+    film_hex = artlib.lighten_hex(PALETTE[color], WRAPPED_FILM_COLOR_LIGHTEN)
     film_mat = make_confection_material(
         prefix + '_film', film_hex, 'film',
-        overrides={'alpha': 0.46, 'roughness': 0.065, 'coat': 0.86,
+        overrides={'alpha': WRAPPED_FILM_ALPHA, 'roughness': 0.065, 'coat': 0.86,
                    'coat_roughness': 0.022, 'transmission': 0.0,
                    'bump_strength': 0.004, 'bump_scale': 36.0},
     )
     seal_mat = make_confection_material(
-        prefix + '_seal', artlib.lighten_hex(PALETTE[color], 0.13), 'film',
-        overrides={'alpha': 0.82, 'roughness': 0.10, 'coat': 0.62,
+        prefix + '_seal', artlib.lighten_hex(PALETTE[color], WRAPPED_SEAL_COLOR_LIGHTEN), 'film',
+        overrides={'alpha': WRAPPED_SEAL_ALPHA, 'roughness': 0.10, 'coat': 0.62,
                    'coat_roughness': 0.035, 'transmission': 0.0,
                    'bump_strength': 0.006, 'bump_scale': 44.0},
     )
     shell = _wrapped_packet_mesh(prefix + '_shell', film_mat)
     core_mat = make_confection_material(prefix + '_core_mat', PALETTE[color], color)
-    BUILDERS[color](prefix + '_core', core_mat, loc=(0.0, 0.03, 0.0), scale=WRAPPED_CORE_SCALE[color])
+    BUILDERS[color](prefix + '_core', core_mat, loc=(0.0, WRAPPED_CORE_OFFSET_Y, 0.0), scale=WRAPPED_CORE_SCALE[color])
     # Corrugated vertical seal bands along the serrated ends.
     for sx in (-1, 1):
         nx, nz = 12, 72
@@ -1293,7 +1319,8 @@ def _fish_body_mesh(name, mat):
 
 
 def make_fish(prefix, color):
-    mat = make_confection_material(prefix + '_gummy', PALETTE[color], 'fish')
+    mat = make_confection_material(prefix + '_gummy', PALETTE[color], 'fish',
+                                   overrides=FISH_MATERIAL_OVERRIDES)
     body = _fish_body_mesh(prefix + '_body', mat)
     # Match the tail polygon to the body's recentered coordinates.
     cx = 0.5 * (-1.04 + 0.60)

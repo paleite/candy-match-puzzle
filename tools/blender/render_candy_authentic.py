@@ -46,6 +46,8 @@ def parse_args():
     p.add_argument('--master-samples', type=int, default=64)
     p.add_argument('--special-samples', type=int, default=48)
     p.add_argument('--experiment-samples', type=int, default=24)
+    p.add_argument('--only', default='',
+                   help='Optional comma list of master categories to render: normal,horizontal,vertical,wrapped,fish,bomb')
     return p.parse_args(argv)
 
 
@@ -85,10 +87,16 @@ def master_stripe_mapping(color):
     return 'planar' if color in ('red', 'blue') else 'attribute'
 
 
-def render_masters(scene, out: Path, shots, args):
+def render_masters(scene, out: Path, shots, args, only=None):
     temp = out / 'tmp' / 'preview.png'
+
+    def selected(category):
+        return not only or category in only
+
     # 6 normal
     for color in FAMILIES:
+        if not selected('normal'):
+            continue
         A.clear_scene(scene)
         obj = build_regular(color, f'master_{color}_normal')
         A.frame_to_coverage(scene, A.visible_renderable_objects(), TARGET_COVERAGE[color], temp, 0.84, samples=8)
@@ -102,6 +110,8 @@ def render_masters(scene, out: Path, shots, args):
     # 12 striped
     for color in FAMILIES:
         for orient in ('horizontal', 'vertical'):
+            if not selected(orient):
+                continue
             A.clear_scene(scene)
             build_regular(color, f'master_{color}_{orient}', stripes=orient,
                           stripe_mapping=master_stripe_mapping(color))
@@ -117,6 +127,8 @@ def render_masters(scene, out: Path, shots, args):
                               stripeBorderWidth=A.STRIPE_BORDER_WIDTH))
     # 6 wrapped
     for color in FAMILIES:
+        if not selected('wrapped'):
+            continue
         A.clear_scene(scene)
         A.make_wrapped(f'master_{color}_wrapped', color)
         A.frame_to_coverage(scene, A.visible_renderable_objects(), WRAPPED_TARGET, temp, 0.84, samples=8)
@@ -129,6 +141,8 @@ def render_masters(scene, out: Path, shots, args):
                           notes='Sealed rectangular translucent film pouch with serrated ends, crimped edge seals and enclosed candy.'))
     # 6 fish
     for color in FAMILIES:
+        if not selected('fish'):
+            continue
         A.clear_scene(scene)
         A.make_fish(f'master_{color}_fish', color)
         A.frame_to_coverage(scene, A.visible_renderable_objects(), FISH_TARGET, temp, 0.84, samples=8)
@@ -140,16 +154,17 @@ def render_masters(scene, out: Path, shots, args):
                           material='translucent gummy fish',
                           notes='Left-facing molded gummy fish with rounded dorsal hump, short fan tail and embossed scale/fin-ray surface detail; no cartoon eye or sharp fins.'))
     # 1 color bomb
-    A.clear_scene(scene)
-    A.make_color_bomb(prefix='master_color_bomb')
-    A.frame_to_coverage(scene, A.visible_renderable_objects(), BOMB_TARGET, temp, 0.84, samples=8)
-    rel = Path('masters') / 'candy-color-bomb.png'
-    render_to(scene, out / rel, 1024, args.special_samples, '16')
-    shots.append(shot('candy-color-bomb', rel, 'color-bomb', 'masters',
-                      resolution=1024, samples=args.special_samples,
-                      targetCoverage=BOMB_TARGET,
-                      material='chocolate + sugar pearls',
-                      notes='Deterministic Poisson-disk sugar dragees embedded in chocolate.'))
+    if selected('bomb'):
+        A.clear_scene(scene)
+        A.make_color_bomb(prefix='master_color_bomb')
+        A.frame_to_coverage(scene, A.visible_renderable_objects(), BOMB_TARGET, temp, 0.84, samples=8)
+        rel = Path('masters') / 'candy-color-bomb.png'
+        render_to(scene, out / rel, 1024, args.special_samples, '16')
+        shots.append(shot('candy-color-bomb', rel, 'color-bomb', 'masters',
+                          resolution=1024, samples=args.special_samples,
+                          targetCoverage=BOMB_TARGET,
+                          material='chocolate + sugar pearls',
+                          notes='Deterministic Poisson-disk sugar dragees embedded in chocolate.'))
 
 
 # ---------------------------------------------------------------------------
@@ -414,8 +429,12 @@ def main():
     A.reset_render(scene, resolution=512, samples=32, depth='8', view_transform=A.RENDER_CONFIG['view_transform'])
 
     shots = []
+    only = {s.strip() for s in args.only.split(',') if s.strip()} or None
+    valid_only = {'normal', 'horizontal', 'vertical', 'wrapped', 'fish', 'bomb'}
+    if only and not only <= valid_only:
+        raise SystemExit(f'Unknown --only categories: {sorted(only - valid_only)}')
     if run_all or 'masters' in stages:
-        render_masters(scene, out, shots, args)
+        render_masters(scene, out, shots, args, only=only)
     if run_all or 'experiments' in stages:
         render_experiments(scene, out, shots, args)
     if run_all or 'diagnostics' in stages:
@@ -437,6 +456,15 @@ def main():
         'stripeBorders': A.STRIPE_BORDERS,
         'stripeBorderWidth': A.STRIPE_BORDER_WIDTH,
         'materials': A.MATERIALS,
+        'specialColorConfig': {
+            'fishSurfaceDarkMix': A.FISH_SURFACE_DARK_MIX,
+            'fishMaterialOverrides': A.FISH_MATERIAL_OVERRIDES,
+            'wrappedFilmColorLighten': A.WRAPPED_FILM_COLOR_LIGHTEN,
+            'wrappedFilmAlpha': A.WRAPPED_FILM_ALPHA,
+            'wrappedSealColorLighten': A.WRAPPED_SEAL_COLOR_LIGHTEN,
+            'wrappedSealAlpha': A.WRAPPED_SEAL_ALPHA,
+            'wrappedCoreOffsetY': A.WRAPPED_CORE_OFFSET_Y,
+        },
         'geometryParams': A.REGULAR_PARAMS,
         'targetCoverage': {
             **TARGET_COVERAGE, 'wrapped': WRAPPED_TARGET,
@@ -450,7 +478,11 @@ def main():
             # Replace only the stages rendered in this invocation; retain the
             # others, and drop stale shots from the replaced stages so removed
             # ablations do not linger in metadata.
-            retained = [s for s in old.get('shots', []) if s.get('stage') not in stages]
+            if only:
+                new_names = {s.get('name') for s in shots}
+                retained = [s for s in old.get('shots', []) if s.get('name') not in new_names]
+            else:
+                retained = [s for s in old.get('shots', []) if s.get('stage') not in stages]
             meta['shots'] = retained + shots
         except Exception:
             pass
