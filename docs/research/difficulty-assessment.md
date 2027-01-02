@@ -211,6 +211,35 @@ Calibration/evaluation 100-seed greedy budget sweeps with known human solutions 
 
 No candidate budget sweep or level/baseline change was made for this batch. Full table and observations are in the [human replay workflow](human-replay-workflow.md#paste-23-batch-2027-01-02).
 
+### Level 57 budget reduction (2027-01-02)
+
+Level 57 was reduced from **27 to 20 moves** after the all-assessor review found it too generous at 27. Fresh current-source results:
+
+| Assessor | At 27 moves | At 20 moves |
+|---|---|---|
+| Greedy difficulty (100 calibration / 100 evaluation) | 92/100, 90/100; 0 failures | **63/100, 59/100**; 0 failures; attempts/win 1.59/1.69 |
+| Beam search (width 4, budget 2000, 100 eval seeds) | 100/100 wins; median 20 left (range 16–25) | 100/100 wins; median 13 left (range 9–18) |
+| Rollout (4 samples, depth 2, 20 eval seeds) | Greedy 20/20, rollout 20/20; mean left 9.1 vs 14.45 | **Greedy 13/20, rollout 19/20**; mean left on wins 4.62 vs 7.89; rollout-only 7, greedy-only 1 |
+| Random policy (30 attempts) | 5/30 (16.7%); median 2 spare | 1/30 (3.3%); median 12 spare on sole win |
+| Special-seeking policy (30 attempts) | 30/30 (100%); median 9 spare | **18/30 (60%)**; median 3.5 spare |
+| Combination-seeking policy (30 attempts) | 30/30 (100%); median 9 spare | **21/30 (70%)**; median 2 spare; setup 81→47, 65 combos |
+| Human replays (paste 23, two wins) | Both fit; left 8 and 13; same-opening greedy left 6 / lost | **Both fit**; left **1** and **6**; same-opening greedy lost both; seeded greedy 59/100, 4 over half |
+
+All reassessment runs had zero engine failures, timeouts or excluded replays. Structural diagnostics are unchanged: one connected component, 64 playable cells, 5 colors, 40 jelly layers over 32 cells + 12 frosting layers over 8 cells (52 objective units; **2.6 per move** at budget 20), no special-required objective cells.
+
+The 100-seed calibration/evaluation greedy budget sweep at the new state:
+
+| Budget | Calibration wins | Evaluation wins | Evaluation median left | Evaluation >half left | Human replays |
+|---:|---:|---:|---:|---:|---|
+| 16 | 30/100 | 33/100 | 3 | 3/100 | first overBudget, second fits |
+| 18 | 48/100 | 47/100 | 3 | 3/100 | first overBudget, second fits |
+| **20 (current)** | **63/100** | **59/100** | **4** | **4/100** | **both fit** |
+| 22 | 76/100 | 72/100 | 5 | 7/100 | both fit |
+| 24 | 82/100 | 83/100 | 7 | 10/100 | both fit |
+| 27 (previous) | 92/100 | 90/100 | 9 | 17/100 | both fit |
+
+Budget 20 is the lowest tested budget that preserves both known human wins (first uses 19 moves; second uses 14) while bringing greedy into a mid-range 59–63% and reducing special/combination policy wins from 100% to 60–70%. Under budget 20, the 19-move human win is flagged `close-human-win` (1 left); both human replays still validate as `fits`. No baseline manifest refresh was performed; the stored Level 57 fingerprint and 83/84 wins are from an older campaign snapshot and a full 200-level reassessment is still required before updating the baseline.
+
 ### Focused Level 140 budget assessment (2027-01-01)
 
 Level 140 (`jelly-order`, seed 240, 40 current moves) was assessed after the correctness pass at budgets 25, 28, 30, 32 and 40 with no engine failures in any run. The 100-seed greedy sweep (`--budgets 25,28,30,32,40 --greedy --runs 100`, evaluation seeds 1000240–1000339) gave:

@@ -113,7 +113,7 @@ The campaign continues with 20 original extension levels (`level-41` through `le
 
 - **Difficulty tuning:** the initial extension had several near-100% levels and one zero-win sampled level (Level 58 with 44 frosting layers). The tuning pass reduced moves on over-easy levels and simplified Level 58's side-rampart frosting to 8 layers at 30 target candies.
 - **Validation:** all 60 levels pass `LevelSchema`, topology reachability/DAG validation and opening-board generation; structural diagnostics report zero warnings.
-- **Difficulty profile (100 calibration / 100 evaluation greedy runs):** every level 41–60 is solvable in both splits, with win rates from 28% (Level 50 evaluation) to 84% (Level 57 evaluation); no level exceeds 90%. Harder levels include Level 47 (53%/48%), Level 49 (48%/43%) and Level 50 (38%/28%). These are advisory measurements, not King parity claims.
+- **Difficulty profile (earlier 100 calibration / 100 evaluation greedy snapshot):** every level 41–60 is solvable in both splits, with win rates from 28% (Level 50 evaluation) to 84% (Level 57 evaluation); no level exceeded 90% in that snapshot. Harder levels include Level 47 (53%/48%), Level 49 (48%/43%) and Level 50 (38%/28%). These are advisory measurements, not King parity claims. **Later retuning:** a fresh current-engine run measured Level 57 at 92%/90% at 27 moves; its budget was reduced to 20 moves, where greedy measures 63%/59% and both known human wins still validate. See [Level 57 budget reduction](difficulty-assessment.md#level-57-budget-reduction-2027-01-02).
 
 ## Fourth arc: levels 61–100
 

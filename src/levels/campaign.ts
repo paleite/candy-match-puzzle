@@ -1831,8 +1831,11 @@ export const levels: readonly Level[] = [
     ],
   }),
   // Turtle mosaic.
+  // Reduced from 27 to 20 moves after all-assessor review showed greedy at
+  // 92/90% (100 seeds) and special/combination policies at 100%; both paste-23
+  // human wins (19 and 14 moves) still validate under 20 moves.
   makeLevel(57, {
-    moves: 27,
+    moves: 20,
     colors: 5,
     targetColor: 'red',
     jelly: [
