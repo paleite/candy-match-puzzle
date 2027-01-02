@@ -2,6 +2,8 @@
 
 Start with the [available methods](assessor-roadmap.md#available-today). All 15 entries below are **proposals for difficulty assessment**. The first release should deliver the random and special-seeking baselines on the same openings as production greedy. Add the combination and objective policies next, then the comparison report. Each section gives an implementation approach, report fields and a check for completion.
 
+**Status (2027-01-02):** Phase 1 items 1–3 (random legal moves, special-seeking, combination-seeking) are implemented in `pnpm assess:policies`; see the [policy assessment guide](policy-assessment.md) for commands, report schema, sample results and verification. Item 4 (objective-focused) and later phases remain proposed.
+
 ## Shared contract
 
 - Build one headless runner under `src/simulation/` with a proposed `pnpm assess:policies` entry point. Support level selection, policy selection, split, start index, run count and a JSON report. Reuse [seedForRun](../../src/simulation/simulator.ts), [level fingerprints](../../src/verification/fingerprint.ts) and existing attempt/report conventions. Keep existing CLI defaults stable.

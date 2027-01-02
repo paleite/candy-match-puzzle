@@ -11,8 +11,9 @@ Use this page to choose an assessor or pick up the next implementation. Update i
 | How much does planning under refill uncertainty help? | `pnpm assess:rollout --level 19` | [Monte Carlo rollout](../../src/solver/rollout.ts) scores moves using hypothetical refills and greedy continuations. [Campaign runner](../../tools/rollout-campaign.mjs) supports checkpoints. |
 | How sensitive is difficulty to the move allowance? | `pnpm assess:budget --level 140 --budgets 25,28,30,32` | [Budget sweep](../../tools/assess-budget.mjs) reruns greedy and rollout on paired seeds and optionally checks known human paths with `--replays FILE`. |
 | Does real play suggest a level is too easy? | `pnpm assess:human --replays FILE` | [Human assessment](../../tools/assess-human.mjs) compares validated wins with greedy on identical openings and independent evaluation seeds. It flags large margins and close wins. |
+| How do random, special-seeking and combination-seeking policies perform? | `pnpm assess:policies --level 16,27,33,36,38,140 --runs 3 --decision-seeds 3` | [Policy assessment](../../tools/assess-policies.mjs) runs visible-only policies on shared openings with deterministic seeds, setup search, event counts, paired metrics and uncertainty. See the [policy assessment guide](policy-assessment.md). Diagnostic only; does not drive acceptance. |
 
-The first three rows describe move-selection policies. The last two combine evidence from existing policies and human play. `assess:new`, `assess:old` and `assess:all` select campaign subsets. The stress runner checks correctness. See [acceptance criteria](difficulty-assessment.md#acceptance-criteria) for the current thresholds.
+The first three rows describe move-selection policies. The human and policy assessment rows combine evidence from existing policies and human play. `assess:new`, `assess:old` and `assess:all` select campaign subsets. The stress runner checks correctness. See [acceptance criteria](difficulty-assessment.md#acceptance-criteria) for the current thresholds.
 
 ## Proposed non-human assessors
 
@@ -20,12 +21,12 @@ Use the [OMP implementation guide](non-human-assessors.md) for shared interfaces
 
 | Phase | Deliverables in recommended order |
 | --- | --- |
-| 1. Playable policies | Random legal moves, special-seeking, combination-seeking, objective-focused |
+| 1. Playable policies | **Random legal moves**, **special-seeking**, **combination-seeking** (delivered via `pnpm assess:policies`; see [policy assessment](policy-assessment.md)); objective-focused (next) |
 | 2. Explain difficulty | Skill ladder, seed sensitivity, move criticality, recovery after mistakes |
 | 3. Search and board analysis | Monte Carlo Tree Search, structural difficulty, cascade dependency, expectimax, near-optimal seeded search |
 | 4. Resources and learning | Booster dependency, reinforcement learning |
 
-Start by adapting random and special-seeking strategies from the stress runner. Existing structural checks also provide a starting point for phase 3.
+The first three Phase 1 deliverables are implemented with shared visible scoring, a deterministic runner and 20 focused tests. Next is objective-focused, followed by the Phase 2 comparison/explanation policies. Existing structural checks provide a starting point for phase 3.
 
 ## Proposed human calibration backlog
 

@@ -199,6 +199,10 @@ Level 140 (`jelly-order`, seed 240, 40 current moves) was assessed after the cor
 
 The paired 5-seed rollout sweep (`--runs 5`, evaluation seeds 1000240–1000244, four samples, depth two) gave greedy/rollout wins of 1/1 at budget 25, 1/2 at 28, 1/3 at 30, 2/3 at 32 and 4/3 at 40; rollout median moves left on wins were 10, 9, 7, 9 and 17 respectively, versus greedy medians 0, 3, 5, 4 and 5.5. Seed 1000284 (`--start 44 --runs 1`) remains a win for both policies after fixes: greedy 7 moves left, rollout 34 moves left (6 moves used; the pre-fix snapshot gave greedy 10 and rollout 33 left). Rollout improves win counts on this small sample at 28–32 but not at 40; evidence is seed-limited. No level tuning or budget change was applied.
 
+## Non-human policy assessment
+
+The first three Phase 1 non-human policies (random legal moves, special-seeking and combination-seeking) are available through `pnpm assess:policies`. They run on shared openings with deterministic seeds, visible-state-only scoring, bounded combination setup search, replayable command records, paired metrics and opening-seed uncertainty. The focused sample on levels 16, 27, 33, 36, 38 and 140 and the Level 140 evaluation-index-44 combo sequence are documented in the [policy assessment guide](policy-assessment.md). These are separate diagnostics and do not change the greedy baseline or acceptance criteria.
+
 ## Interpretation limits
 
 The simulator uses a visible-state-only greedy policy and the project's provisional shuffle/special rules. `meanAttemptsPerWin` is an empirical estimate from a finite sample of that policy, not a probability model of real players. Difficulty bands and target attempt counts are not verified King behaviour.
