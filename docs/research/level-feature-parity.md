@@ -124,6 +124,8 @@ The campaign continues with 20 original fourth-arc levels (`level-61` through `l
 
 ## What this means for parity checking
 
+**Automated support audit (2027-01-02):** `pnpm audit:reference-parity` validates all 23,765 local reference rows and checks them against the current game capability profile. Current result: **0 / 23,765 reference levels directly supported**. Blockers: board geometry (all reference boards are 9×9 or 11×9; the game is fixed 8×8), no reference `tileMap`/token importer (23,765), three `scoreTargets` versus two game star thresholds (23,765), unsupported mode/objective semantics (18,898 non-Light-up levels), unsupported `levelType` tags (21,349), and 23,570 levels using at least one unsupported side-feature field. The audit is read-only and needs the local, git-ignored `reference-levels/levels.jsonl`.
+
 1. Direct execution of shipped levels is blocked by the fixed 8×8 engine and missing objective/mode schemas; there is no meaningful one-to-one conversion today.
 2. A representative parity suite should cover the high-frequency axes first: 9×9 geometry, 4- and 5-color levels, Light up / Order / Jelly / Drop down modes, portals/cannons/gates, and special spawners.
 3. Raw King level data remains outside the repository. If a test fixture is ever needed, use a small, explicitly reviewed adapter/fixture that contains only the fields required for the parity case, not a copied level catalogue.
