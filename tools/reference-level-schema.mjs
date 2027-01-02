@@ -36,10 +36,8 @@ const tileCellSchema = z.string()
   }, 'tile cell contains an unknown property token')
 
 const tileRowSchema = z.array(tileCellSchema).length(9)
-const tileMapSchema = z.array(tileRowSchema)
-  .min(9)
-  .max(11)
-  .refine(rows => rows.length === 9 || rows.length === 11, 'tileMap must have 9 or 11 rows')
+const tileMap9Schema = z.array(tileRowSchema).length(9)
+const tileMapSchema = z.union([tileMap9Schema, z.array(tileRowSchema).length(11)])
 
 const preferredColorsSchema = z.array(int(0, 5))
   .min(2)
@@ -56,12 +54,13 @@ const itemsToOrderSchema = z.array(z.strictObject({
   quantity: int(0, 500),
 })).min(1).max(3).refine(items => new Set(items.map(entry => entry.item)).size === items.length, 'item ids must be unique')
 
-const objectiveSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('ORDER'), amount: int(1, 205), item: int(1, 42) }),
-  z.strictObject({ type: z.literal('INGREDIENTS'), amount: int(1, 205) }),
-  z.strictObject({ type: z.literal('JELLY'), amount: int(1, 205).optional() }),
-  z.strictObject({ type: z.literal('RAINBOW_RAPIDS'), amount: int(1, 205) }),
-])
+const objectiveSchemaByType = {
+  ORDER: z.strictObject({ type: z.literal('ORDER'), amount: int(1, 205), item: int(1, 42) }),
+  INGREDIENTS: z.strictObject({ type: z.literal('INGREDIENTS'), amount: int(1, 205) }),
+  JELLY: z.strictObject({ type: z.literal('JELLY'), amount: int(1, 205).optional() }),
+  RAINBOW_RAPIDS: z.strictObject({ type: z.literal('RAINBOW_RAPIDS'), amount: int(1, 205) }),
+}
+const objectiveSchema = z.discriminatedUnion('type', Object.values(objectiveSchemaByType))
 const objectivesSchema = z.array(objectiveSchema).min(1).max(3)
 
 const tileGroupTilesSchema = z.array(z.tuple([int(0, 8), int(0, 10)])).min(3).max(9)
@@ -94,10 +93,12 @@ const orlockObjectSchema = z.strictObject({
   skin: z.literal(0),
   type: z.literal(0),
 })
-const orlocksSchema = z.union([
+const orlocksPerLevelSchema = z.union([
   z.array(orlockObjectSchema).max(56),
   z.array(orlockArrayDataSchema).max(56),
 ])
+const orlocks05Schema = z.array(orlockArrayDataSchema).max(56)
+const orlocks06Schema = z.array(orlockObjectSchema).max(56)
 
 const skullSchema = z.tuple([int(0, 8), int(0, 10), int(0, 13), z.boolean(), z.boolean()])
 const skullsSchema = z.array(skullSchema).max(46)
@@ -168,9 +169,33 @@ const PROTOCOL_GAME_MODES = Object.freeze({
   '0.5.0': Object.freeze(['Order', 'Jelly Order', 'Order Drop Down', 'Rainbow Rapids Order']),
   '0.6.0': GAME_MODES,
 })
+// Game modes are combinations of three orthogonal capabilities:
+// - Order modes require _itemsToOrder.
+// - Drop-down modes require ingredients and may carry the ingredient screen/spawn fields.
+// - Rainbow Rapids modes require rainbowRapidsTargets; the base mode has no side objectives,
+//   while variants may carry mode-compatible side objectives.
+// Legacy event fields (Moon Struck, Time Candy, named levels, etc.) occur only in some old
+// 0.3 levels, but their absence is tied to content generation rather than mode mechanics, so
+// they are deliberately left optional in 0.3 instead of being mode-gated (avoid overfitting).
 const ORDER_MODES = new Set(['Order', 'Jelly Order', 'Order Drop Down', 'Rainbow Rapids Order'])
 const DROP_DOWN_MODES = new Set(['Drop down', 'Order Drop Down', 'Jelly Drop down', 'Rainbow Rapids Drop Down'])
 const RAINBOW_MODES = new Set(['Rainbow Rapids', 'Rainbow Rapids Order', 'Rainbow Rapids Jelly', 'Rainbow Rapids Drop Down'])
+const JELLY_OBJECTIVE_MODES = new Set(['Light up', 'Jelly Order', 'Jelly Drop down', 'Rainbow Rapids Jelly'])
+const DROP_DOWN_ONLY_FIELDS = new Set([
+  'ingredients',
+  'ingredientSpawnDensity',
+  'maxNumIngredientsOnScreen',
+  'numIngredientsOnScreen',
+])
+
+function objectivesSchemaForMode(mode) {
+  const types = []
+  if (ORDER_MODES.has(mode)) types.push('ORDER')
+  if (DROP_DOWN_MODES.has(mode)) types.push('INGREDIENTS')
+  if (JELLY_OBJECTIVE_MODES.has(mode)) types.push('JELLY')
+  if (RAINBOW_MODES.has(mode)) types.push('RAINBOW_RAPIDS')
+  return z.array(z.discriminatedUnion('type', types.map(type => objectiveSchemaByType[type]))).min(1).max(3)
+}
 
 const LEVEL_FIELD_SCHEMAS = {
   protocolVersion: z.enum(['0.3', '0.5.0', '0.6.0']),
@@ -238,7 +263,7 @@ const LEVEL_FIELD_SCHEMAS = {
   evilSpawnerElements: z.array(int(2, 53)).max(5),
   evilSpawnerAmount: int(1, 8),
   evilSpawnerInterval: int(2, 5),
-  orlocks: orlocksSchema,
+  orlocks: orlocksPerLevelSchema,
   skulls: skullsSchema,
   leftWeightToTriggerMoonStruck: int(0, 10),
   initialMovesDuringMoonStruck: int(0, 5),
@@ -332,13 +357,38 @@ const MODE_REQUIRED_FIELDS = {
   ingredients: DROP_DOWN_MODES,
   rainbowRapidsTargets: RAINBOW_MODES,
 }
+// Protocol-specific field overrides keep package-version shapes precise without changing
+// the shared field catalog.
+const PROTOCOL_FIELD_OVERRIDES = {
+  '0.3': {},
+  '0.5.0': {
+    boardRows: z.literal(9),
+    tileMap: tileMap9Schema,
+    episodeId: z.literal(0),
+    levelId: numericLevelIdSchema,
+    orlocks: orlocks05Schema,
+  },
+  '0.6.0': {
+    boardRows: z.literal(9),
+    tileMap: tileMap9Schema,
+    orlocks: orlocks06Schema,
+  },
+}
 
 function buildModeVariant(protocol, mode) {
   const required = new Set(PROTOCOL_REQUIRED_FIELDS[protocol])
   const absent = new Set(PROTOCOL_ABSENT_FIELDS[protocol])
+  const overrides = PROTOCOL_FIELD_OVERRIDES[protocol]
   const shape = {}
-  for (const [key, schema] of Object.entries(LEVEL_FIELD_SCHEMAS)) {
+  for (const [key, defaultSchema] of Object.entries(LEVEL_FIELD_SCHEMAS)) {
     if (absent.has(key)) continue
+    if (DROP_DOWN_ONLY_FIELDS.has(key) && !DROP_DOWN_MODES.has(mode)) continue
+    if (key === 'objectives') {
+      if (mode === 'Rainbow Rapids') continue
+      shape[key] = objectivesSchemaForMode(mode).optional()
+      continue
+    }
+    const schema = overrides[key] ?? defaultSchema
     if (key === 'protocolVersion') {
       shape[key] = z.literal(protocol)
     } else if (key === 'gameModeName') {
@@ -371,6 +421,44 @@ export const ReferenceLevelSchema = z.discriminatedUnion('protocolVersion', prot
   if (level.preferredColors && level.preferredColors.length !== level.numberOfColours) {
     context.addIssue({ code: 'custom', path: ['preferredColors'], message: 'preferredColors length must equal numberOfColours' })
   }
+  if (level.levelId !== undefined && level.episodeId === undefined) {
+    context.addIssue({ code: 'custom', path: ['levelId'], message: 'levelId requires episodeId' })
+  }
+  if ((level.cannons === undefined) !== (level.evilSpawnerCount === undefined)) {
+    context.addIssue({ code: 'custom', path: ['cannons'], message: 'cannons and evilSpawnerCount must appear together' })
+  }
+  if (level.ammoCannons !== undefined && level.cannons === undefined) {
+    context.addIssue({ code: 'custom', path: ['ammoCannons'], message: 'ammoCannons requires cannons' })
+  }
+  if (level.ammoCannons !== undefined && level.cannons !== undefined && level.ammoCannons.length > level.cannons.length) {
+    context.addIssue({ code: 'custom', path: ['ammoCannons'], message: 'ammoCannons cannot outnumber cannons' })
+  }
+
+  const rows = level.tileMap.length
+  const checkCoordinate = (path, x, y) => {
+    if (x < 0 || x >= 9 || y < 0 || y >= rows) {
+      context.addIssue({ code: 'custom', path, message: `coordinate (${x}, ${y}) is outside the ${rows}x9 board` })
+    }
+  }
+  level.tileGroups?.forEach((group, groupIndex) => {
+    group.tiles.forEach(([x, y], tileIndex) => checkCoordinate(['tileGroups', groupIndex, 'tiles', tileIndex], x, y))
+  })
+  level.skulls?.forEach((skull, index) => checkCoordinate(['skulls', index], skull[0], skull[1]))
+  level.orlocks?.forEach((orlock, index) => {
+    const data = Array.isArray(orlock) ? orlock : orlock.data
+    checkCoordinate(['orlocks', index], data[0], data[1])
+  })
+  level.portals?.forEach((portal, portalIndex) => {
+    portal.forEach((endpoint, endpointIndex) => checkCoordinate(['portals', portalIndex, endpointIndex], endpoint[0], endpoint[1]))
+  })
+  level.gates?.forEach((gate, gateIndex) => {
+    for (const endpointIndex of [0, 1]) {
+      checkCoordinate(['gates', gateIndex, endpointIndex], gate[endpointIndex][0], gate[endpointIndex][1])
+    }
+  })
+  level.candyCobras?.forEach((cobra, index) => checkCoordinate(['candyCobras', index], cobra[0], cobra[1]))
+  level.wonderfulWrappers?.forEach((wrapper, index) => checkCoordinate(['wonderfulWrappers', index], wrapper[0], wrapper[1]))
+  level.candyBars?.forEach((bar, index) => checkCoordinate(['candyBars', index], bar[0], bar[1]))
 })
 
 export const ReferenceLevelRowSchema = z.strictObject({
