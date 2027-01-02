@@ -201,6 +201,16 @@ A 20-seed `assess:human` screen across all 56 levels (zero engine failures) foll
 
 Calibration/evaluation 100-seed greedy budget sweeps with known human solutions retained produced candidate ranges: level 38 budget 20 (calibration 54, evaluation 53; current 27: 87/94), level 51 budget 8–10 (8: 54/53; 10: 78/69; current 12: 91/89), level 55 budget 22 (calibration 55, evaluation 53; 18: 28/28; current 29: 88/89), and level 56 budget 4 (calibration 36, evaluation 32; current 8: 85/85). All tested budgets kept the human replays as `fits`; zero engine failures. No level definition or baseline was changed; these are recommendations for a separate tuning review. Full sample tables, one-move outlier notes and unresolved questions are in the [human replay workflow](human-replay-workflow.md#paste-21-batch-2027-01-02).
 
+### Paste 23 human-replay batch (2027-01-02)
+
+`paste-23.md` exported `2027-01-02T01:46:44.386Z` (engine revision 2, analyzed at `97b109c`) is a **non-cumulative batch** with 8 new booster-free wins on levels 57–63 and no overlap with paste 21; combined deduplication gives 64 unique wins across levels 1–63 (level 57 has two). All 8 replays validated `fits` (154 commands, 151 accepted, 3 failed) with zero exclusions and zero engine failures in validation, 100-seed greedy scoring of every represented level, and same-opening checks.
+
+- **Review flags:** level 60 (`close-human-win`, 0/28 left; same-opening greedy left 6) and level 61 (`close-human-win`, 1/8 left; same-opening greedy left 1). No human-over-half, same-opening-over-half, repeated-human-over-half or >90% greedy flags appeared.
+- **Level 57 watch item:** two distinct human wins (19 used / 8 left and 14 used / 13 left; the latter is 48.1%, just under half), second win's same-opening greedy lost; 100-run greedy won 90/100 with 17 over half left. Not flagged by thresholds, but a candidate for decision comparison.
+- **Other levels:** 100-run greedy wins were 80/100 (level 58), 88/100 (59), 84/100 (60), 69/100 (61), 51/100 (62) and 47/100 (63), all zero failures.
+
+No candidate budget sweep or level/baseline change was made for this batch. Full table and observations are in the [human replay workflow](human-replay-workflow.md#paste-23-batch-2027-01-02).
+
 ### Focused Level 140 budget assessment (2027-01-01)
 
 Level 140 (`jelly-order`, seed 240, 40 current moves) was assessed after the correctness pass at budgets 25, 28, 30, 32 and 40 with no engine failures in any run. The 100-seed greedy sweep (`--budgets 25,28,30,32,40 --greedy --runs 100`, evaluation seeds 1000240–1000339) gave:

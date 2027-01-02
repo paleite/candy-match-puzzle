@@ -193,3 +193,21 @@ The workflow's calibration/evaluation split was run at 100 greedy seeds per budg
 | 56 | 8 (current) | 85 | 85 |
 
 Recommendations for a separate tuning review (not applied here): level 38 budget 20 is backed by both splits (budget 22 was calibrated at 65/100 and not evaluation-confirmed); level 51 budget 8 or 10; level 55 budget 22 (or 18); level 56 budget 4 if reducing, noting that the one-move human outlier remains over half for any budget ≥3, while budget 2 removes the flag but leaves greedy at 5% evaluation wins (below the 20% floor). Level 38 also remains the priority for the deeper decision-comparison gap: per-decision greedy/rollout analysis is still unimplemented, winning exports cannot estimate human win rates, and no level definition or baseline was changed.
+
+### Paste 23 batch (2027-01-02)
+
+Source `paste-23.md` exported `2027-01-02T01:46:44.386Z`, engine revision 2, archive 8 wins, analyzed at repository revision `97b109c`. Unlike pastes 19–21, this export is **not cumulative**: it contains only levels **57–63**, with no overlap with the paste-21 records. The 8 records are booster-free swaps with **two distinct wins on level 57** and one win on each of levels 58–63: 154 recorded commands, 151 accepted moves and 3 failed attempts (level 59 one, level 63 two). Canonical record digests confirm all 8 are new; combined deduplication with paste 21 gives **64 unique wins across levels 1–63** (level 57 has two).
+
+All 8 records validated as `fits` with no exclusions and zero engine failures (`node tools/assess-budget.mjs --level all --greedy --runs 1 --replays /tmp/human-replays-23.json`). A 100-seed `assess:human` run on all 7 represented levels also had zero engine failures.
+
+| Level | Budget | Wins | Human used / left | Same-opening greedy left | Greedy 100-seed wins | Greedy >half left | Review flags |
+|---:|---:|---:|---|---:|---:|---:|---|
+| 57 | 27 | 2 | 19 / 8; 14 / 13 | 6; Lost | 90/100 | 17/100 | — (13/27 is just under half) |
+| 58 | 30 | 1 | 17 / 13 | 8 | 80/100 | 6/100 | — |
+| 59 | 27 | 1 | 15 / 12 | 8 | 88/100 | 10/100 | — |
+| 60 | 28 | 1 | 28 / 0 | 6 | 84/100 | 4/100 | close-human-win |
+| 61 | 8 | 1 | 7 / 1 | 1 | 69/100 | 8/100 | close-human-win |
+| 62 | 31 | 1 | 25 / 6 | 7 | 51/100 | 1/100 | — |
+| 63 | 30 | 1 | 26 / 4 | 3 | 47/100 | 3/100 | — |
+
+No new level has a human-over-half, same-opening-over-half, repeated-human-over-half or above-90% greedy flag. Level 57 is worth watching despite no flag: it has two distinct human wins, one with 13/27 left (48.1%, just short of half), the second win's same-opening greedy lost, and 100-run greedy wins 90/100 with 17 over half left. Level 60 and 61 are close finishes (0 and 1 left), not too-easy flags; their same-opening greedy left 6 and 1 respectively. No candidate budget sweep or level change was made for this batch.
