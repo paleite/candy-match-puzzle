@@ -134,6 +134,8 @@ Prioritize level 38 for a larger budget sweep. Inspect decisions on levels 16 an
 
 Source `paste-21.md` exported `2027-01-02T01:22:23.137Z`, engine revision 2, archive 56 wins, analyzed at repository revision `79dd22f`. Canonical replay-object digest comparison against the earlier exports (sorted keys, array order preserved) found no duplicates: paste 19 had 23 records, paste 20 had 45, and all 45 paste-20 records appear unchanged in paste 21. The **11 new records are levels 46–56**. All 56 replays are booster-free swaps: 829 recorded commands, 809 accepted moves and 20 failed attempts, all status `fits` with no exclusions. The 11 new records contain 141 commands, 133 accepted moves and 8 failed attempts.
 
+`paste-22.md` is byte-identical to `paste-21.md` (SHA-256 `4b602b2a8641a0dc2325424ea6998eb7a1dd99d9333f5718097387a609035e41`, same export time and 56 records). It adds no new attempts and requires no reassessment; the paste-21 results below remain the combined 56-record assessment.
+
 All 56 records were validated with `node tools/assess-budget.mjs --level all --greedy --runs 1 --replays /tmp/human-replays-21.json`, and screened with `node tools/assess-human.mjs --replays /tmp/human-replays-21.json --runs 20`. Levels 38, 48, 51, 53, 55 and 56 were then confirmed with `--runs 100`. Every run had zero engine failures. One win per level was recorded, so no level has a repeated-human-over-half flag yet.
 
 | Level | Budget | Used | Human left | Greedy same opening left | Greedy seeded sample | Greedy >half left | Review flags |
