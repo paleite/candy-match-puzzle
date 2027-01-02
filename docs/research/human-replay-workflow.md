@@ -4,7 +4,7 @@ When someone pastes a replay export, validate it, identify new attempts, and exp
 
 ## 1. Preserve and compare exports
 
-On the campaign map use **Export replays**. Save the complete JSON locally outside Git. Keep each original with its export time and source reference. The browser retains the latest 200 wins, so consecutive exports overlap and older wins eventually drop out.
+On the campaign map use **Export replays**. It downloads a minified timestamped JSON file; keep each original outside Git with its export time and source reference. The browser retains the latest 200 wins, so consecutive exports overlap and older wins eventually drop out.
 
 - Record the Git revision used for analysis, export time, archive revision, per-replay engine revisions, level IDs and record counts. Label absent revisions as legacy.
 - Compare individual records across batches. For exact duplicates use a SHA-256 digest of the complete replay object serialized with sorted keys, preserving array order. Exclude the archive envelope. Retain all source references for each unique record.

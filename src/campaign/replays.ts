@@ -120,6 +120,11 @@ export function createWinningReplay(
   })
 }
 
+export function replayExportFilename(exportedAt: Date = new Date()): string {
+  const stamp = exportedAt.toISOString().replace(/[:.]/g, '-')
+  return `candy-match-replays-${stamp}.json`
+}
+
 export function buildReplayExport(replays: readonly WinningReplay[], exportedAt: Date = new Date()): string {
   const levelIds = new Set(replays.map(replay => replay.levelId))
   const includedLevels: Record<string, Level> = {}
@@ -133,5 +138,5 @@ export function buildReplayExport(replays: readonly WinningReplay[], exportedAt:
     levels: includedLevels,
     replays: [...replays],
   })
-  return JSON.stringify(payload, null, 2)
+  return JSON.stringify(payload)
 }

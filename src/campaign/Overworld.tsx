@@ -21,11 +21,11 @@ import {
   recordAttempt,
   saveProgress,
 } from './progress'
-import { ReplayExportDialog } from './ReplayExportDialog'
 import {
   appendWinningReplay,
   buildReplayExport,
   loadWinningReplays,
+  replayExportFilename,
   saveWinningReplays,
   type WinningReplay,
 } from './replays'
@@ -34,6 +34,23 @@ type TrailPoint = Readonly<{ x: number; y: number }>
 
 const MAP_LANES = levels.map((_, index) => Math.round(50 + 23 * Math.sin(index * 0.85)))
 const MAP_POINTS: readonly TrailPoint[] = levels.map((_, index) => ({ x: MAP_LANES[index]!, y: (index + 0.5) * 100 }))
+
+function downloadReplayExport(filename: string, text: string): void {
+  const blob = new Blob([text], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  try {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    link.rel = 'noopener'
+    link.style.display = 'none'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+}
 
 function trailPath(points: readonly TrailPoint[]): string {
   const first = points[0]
@@ -67,7 +84,6 @@ export function Overworld() {
   const replaysRef = useRef(replays)
   const [replayStorageFailed, setReplayStorageFailed] = useState(initial.replayLoad.storageFailed)
   const [replayExportNotice, setReplayExportNotice] = useState('')
-  const [replayFallback, setReplayFallback] = useState<string | null>(null)
   const [selected, setSelected] = useState<Level | null>(initial.attempt?.level ?? null)
   const [resumeGame, setResumeGame] = useState<Game | null>(initial.attempt?.game ?? null)
   const [resumeReplay, setResumeReplay] = useState<AttemptReplay | null>(initial.attempt?.replay ?? null)
@@ -128,7 +144,6 @@ export function Overworld() {
     setDebug(null)
     setSelected(level)
     setReplayExportNotice('')
-    setReplayFallback(null)
   }
   const openDebug = (debugLevel: DebugLevel) => {
     mapScrollRef.current = mapFrameRef.current?.scrollTop ?? mapScrollRef.current
@@ -163,22 +178,19 @@ export function Overworld() {
     setResumeReplay(null)
     setSelected(nextLevel)
   }
-  const exportReplays = async () => {
+  const exportReplays = () => {
     const current = replaysRef.current
     if (current.length === 0) {
       setReplayExportNotice('No winning replays recorded yet. Win a campaign level to record one.')
       return
     }
-    const text = buildReplayExport(current)
+    const exportedAt = new Date()
+    const filename = replayExportFilename(exportedAt)
     try {
-      const clipboard: Clipboard = navigator.clipboard
-      if (typeof clipboard.writeText !== 'function') throw new Error('Clipboard unavailable')
-      await clipboard.writeText(text)
-      setReplayFallback(null)
-      setReplayExportNotice(`Copied ${current.length} winning replay${current.length === 1 ? '' : 's'} to clipboard.`)
+      downloadReplayExport(filename, buildReplayExport(current, exportedAt))
+      setReplayExportNotice(`Downloaded ${current.length} winning replay${current.length === 1 ? '' : 's'} as ${filename}.`)
     } catch {
-      setReplayFallback(text)
-      setReplayExportNotice('Clipboard unavailable. Copy the replay JSON from the dialog.')
+      setReplayExportNotice('Could not download the replay export.')
     }
   }
 
@@ -252,7 +264,7 @@ export function Overworld() {
     <h1>Candy Match</h1>
     <div className="menu-tools">
       <p className="menu-reward">Reward points: <strong>{progress.rewardPoints}</strong></p>
-      <JellyButton className="export-replays" title={`${replays.length} winning replay${replays.length === 1 ? '' : 's'} stored`} onClick={() => { void exportReplays() }}>Export replays</JellyButton>
+      <JellyButton className="export-replays" title={`${replays.length} winning replay${replays.length === 1 ? '' : 's'} stored`} onClick={exportReplays}>Export replays</JellyButton>
     </div>
     <div className="menu-boosters" aria-label="Booster inventory">
       <span><SpriteIcon id="booster-hammer" className="booster-icon" />Hammer {progress.boosters.hammer}</span>
@@ -326,6 +338,5 @@ export function Overworld() {
         </JellyButton>)}
       </div>
     </details>
-    {replayFallback && <ReplayExportDialog text={replayFallback} onClose={() => setReplayFallback(null)} />}
   </main>
 }

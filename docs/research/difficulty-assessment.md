@@ -185,7 +185,7 @@ Use this checklist when tuning:
 
 Follow the [human replay workflow](human-replay-workflow.md) for each new export, including deduplication, decision analysis and budget comparisons.
 
-Campaign play tracks human commands on the current attempt and stores each winning run in browser `localStorage` (`candy-match-puzzle:replays:v1`, capped at the 200 most recent wins). On the campaign map, **Export replays** copies a versioned JSON payload to the clipboard; if clipboard access is unavailable, a dialog shows the same JSON for manual copying. The payload contains:
+Campaign play tracks human commands on the current attempt and stores each winning run in browser `localStorage` (`candy-match-puzzle:replays:v1`, capped at the 200 most recent wins). On the campaign map, **Export replays** downloads a minified versioned JSON file (`candy-match-replays-<timestamp>.json`). The payload contains:
 
 - `levels`: current campaign level definitions for the levels present in the replays.
 - `replays`: each winning run with `levelId`, `wonAt`, `initialGame` (the complete opening game snapshot: board, jelly, frosting, chocolate, overlay, seed, item RNG state, `lastSwap`, `nextId`, moves, remaining, score and shuffles), ordered `moves`, and the win `result`.
