@@ -433,6 +433,23 @@ function buildProtocolSchema(protocol) {
 
 const protocolLevelSchemas = ['0.3', '0.5.0', '0.6.0'].map(buildProtocolSchema)
 
+// Flat JSON fields that are emitted as indivisible configuration groups in the bundle.
+const TOGETHER_FIELD_GROUPS = [
+  ['timeCandyMax', 'timeCandySpawn'],
+  ['chameleonCandyMax', 'chameleonCandySpawn', 'mysteryCandyMax', 'mysteryCandySpawn'],
+  ['evilSpawnerAmount', 'evilSpawnerElements'],
+  [
+    'leftWeightToTriggerMoonStruck',
+    'initialMovesDuringMoonStruck',
+    'rightWeightToTriggerMoonStruck',
+    'totalWeightToTriggerMoonStruck',
+    'useSplitWeightConditionToTriggerMoonStruck',
+    'maxAllowedScaleDiff',
+    'useTotalWeightConditionToTriggerMoonStruck',
+    'initialMovesUntilMoonStruck',
+  ],
+]
+
 export const ReferenceLevelSchema = z.discriminatedUnion('protocolVersion', protocolLevelSchemas).superRefine((level, context) => {
   if ((level.boardRows === undefined) !== (level.boardColumns === undefined)) {
     context.addIssue({ code: 'custom', path: ['boardColumns'], message: 'boardRows and boardColumns must appear together' })
@@ -457,6 +474,31 @@ export const ReferenceLevelSchema = z.discriminatedUnion('protocolVersion', prot
   }
   if (level.ammoCannons !== undefined && level.cannons !== undefined && level.ammoCannons.length > level.cannons.length) {
     context.addIssue({ code: 'custom', path: ['ammoCannons'], message: 'ammoCannons cannot outnumber cannons' })
+  }
+  for (const group of TOGETHER_FIELD_GROUPS) {
+    const present = group.filter(field => level[field] !== undefined)
+    if (present.length > 0 && present.length < group.length) {
+      context.addIssue({
+        code: 'custom',
+        path: [present.length === 1 ? present[0] : group[0]],
+        message: `${group.join(', ')} must appear together`,
+      })
+    }
+  }
+  if (level.timeCandyMax !== undefined && level.timeCandyMax !== level.timeCandySpawn) {
+    context.addIssue({ code: 'custom', path: ['timeCandySpawn'], message: 'timeCandyMax and timeCandySpawn must have equal values' })
+  }
+  if (level.evilSpawnerInterval !== undefined && (level.evilSpawnerAmount === undefined || level.evilSpawnerElements === undefined)) {
+    context.addIssue({ code: 'custom', path: ['evilSpawnerInterval'], message: 'evilSpawnerInterval requires evilSpawnerAmount and evilSpawnerElements' })
+  }
+  const hasExtraMovesMin = level.extraMovesMin !== undefined
+  const hasExtraMovesSpawn = level.extraMovesSpawn !== undefined
+  const hasExtraMovesSpawnRate = level.extraMovesSpawnRate !== undefined
+  if (hasExtraMovesSpawn && hasExtraMovesSpawnRate) {
+    context.addIssue({ code: 'custom', path: ['extraMovesSpawn'], message: 'extraMovesSpawn and extraMovesSpawnRate are mutually exclusive' })
+  }
+  if (hasExtraMovesMin !== (hasExtraMovesSpawn || hasExtraMovesSpawnRate)) {
+    context.addIssue({ code: 'custom', path: ['extraMovesMin'], message: 'extraMovesMin must appear exactly with extraMovesSpawn or extraMovesSpawnRate' })
   }
 
   const rows = level.tileMap.length
