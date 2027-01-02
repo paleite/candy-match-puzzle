@@ -64,7 +64,7 @@ const objectiveSchema = z.discriminatedUnion('type', Object.values(objectiveSche
 const objectivesSchema = z.array(objectiveSchema).min(1).max(3)
 
 const tileGroupTilesSchema = z.array(z.tuple([int(0, 8), int(0, 10)])).min(3).max(9)
-const tileGroupSchema = z.discriminatedUnion('type', [
+const baseTileGroupVariants = [
   z.strictObject({ type: z.literal('gummyRope'), tiles: tileGroupTilesSchema, params: z.strictObject({}) }),
   z.strictObject({ type: z.literal('heavyLayered'), tiles: tileGroupTilesSchema, params: z.strictObject({}) }),
   z.strictObject({
@@ -72,12 +72,16 @@ const tileGroupSchema = z.discriminatedUnion('type', [
     tiles: tileGroupTilesSchema,
     params: z.strictObject({ colors: z.enum(['0000', '1111', '2222', '3102', '3333']) }),
   }),
+]
+const baseTileGroupsSchema = z.array(z.discriminatedUnion('type', baseTileGroupVariants)).max(12)
+const dropDownTileGroupsSchema = z.array(z.discriminatedUnion('type', [
+  ...baseTileGroupVariants,
   z.strictObject({
     type: z.literal('nest'),
     tiles: tileGroupTilesSchema,
     params: z.strictObject({ strength: int(1, 5) }),
   }),
-])
+])).max(12)
 
 const cannonEntrySchema = z.array(int(26, 219))
   .min(1)
@@ -187,6 +191,12 @@ const DROP_DOWN_ONLY_FIELDS = new Set([
   'maxNumIngredientsOnScreen',
   'numIngredientsOnScreen',
 ])
+// legacy 0.3 level profiles: these modes always emitted qa/levelType; other modes
+// kept them optional until the 0.5/0.6 protocols required them globally.
+const LEGACY_MODE_REQUIRED_FIELDS = {
+  qa: new Set(['Jelly Order', 'Order Drop Down', 'Rainbow Rapids', 'Rainbow Rapids Order', 'Rainbow Rapids Jelly', 'Rainbow Rapids Drop Down']),
+  levelType: new Set(['Order Drop Down', 'Rainbow Rapids', 'Rainbow Rapids Order', 'Rainbow Rapids Jelly', 'Rainbow Rapids Drop Down']),
+}
 
 function objectivesSchemaForMode(mode) {
   const types = []
@@ -194,7 +204,16 @@ function objectivesSchemaForMode(mode) {
   if (DROP_DOWN_MODES.has(mode)) types.push('INGREDIENTS')
   if (JELLY_OBJECTIVE_MODES.has(mode)) types.push('JELLY')
   if (RAINBOW_MODES.has(mode)) types.push('RAINBOW_RAPIDS')
-  return z.array(z.discriminatedUnion('type', types.map(type => objectiveSchemaByType[type]))).min(1).max(3)
+  return z.array(z.discriminatedUnion('type', types.map(type => objectiveSchemaByType[type])))
+    .min(1)
+    .max(3)
+    .superRefine((objectives, context) => {
+      for (const type of types) {
+        if (!objectives.some(objective => objective.type === type)) {
+          context.addIssue({ code: 'custom', path: [], message: `${mode} objectives must include a ${type} objective` })
+        }
+      }
+    })
 }
 
 const LEVEL_FIELD_SCHEMAS = {
@@ -211,6 +230,7 @@ const LEVEL_FIELD_SCHEMAS = {
   gameModeName: z.enum(GAME_MODES),
   levelType: levelTypeSchema,
   tileMap: tileMapSchema,
+  tileGroups: baseTileGroupsSchema,
   _itemsToOrder: itemsToOrderSchema,
   levelDefinitionId_meta: int(100_101_615, 111_191_444),
   version_meta: int(3, 475),
@@ -226,7 +246,6 @@ const LEVEL_FIELD_SCHEMAS = {
   fishSpawn: int(0, 10),
   episodeId: z.union([z.literal(0), z.literal(6)]),
   levelId: levelIdSchema,
-  tileGroups: z.array(tileGroupSchema).max(12),
   luckyCandyMax: int(0, 1000),
   luckyCandySpawn: int(0, 6),
   portals: portalsSchema,
@@ -388,6 +407,10 @@ function buildModeVariant(protocol, mode) {
       shape[key] = objectivesSchemaForMode(mode).optional()
       continue
     }
+    if (key === 'tileGroups') {
+      shape[key] = (DROP_DOWN_MODES.has(mode) ? dropDownTileGroupsSchema : baseTileGroupsSchema).optional()
+      continue
+    }
     const schema = overrides[key] ?? defaultSchema
     if (key === 'protocolVersion') {
       shape[key] = z.literal(protocol)
@@ -395,6 +418,8 @@ function buildModeVariant(protocol, mode) {
       shape[key] = z.literal(mode)
     } else if (key in MODE_REQUIRED_FIELDS) {
       if (MODE_REQUIRED_FIELDS[key].has(mode)) shape[key] = schema
+    } else if (LEGACY_MODE_REQUIRED_FIELDS[key]?.has(mode)) {
+      shape[key] = schema
     } else {
       shape[key] = required.has(key) ? schema : schema.optional()
     }
