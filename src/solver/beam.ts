@@ -87,8 +87,8 @@ export type GreedyResult = Readonly<{
   shortfall: number
 }>
 
-export function greedyReference(level: Level, seed: number): GreedyResult {
-  let game = createGame(seed, level)
+export function greedyFromOpening(opening: Game): GreedyResult {
+  let game = opening
   while (game.status === 'playing' && game.moves > 0) {
     const command = chooseMove(game)
     if (!command) break
@@ -102,4 +102,8 @@ export function greedyReference(level: Level, seed: number): GreedyResult {
     movesLeft: game.result?.movesRemaining ?? game.moves,
     shortfall: objectiveShortfall(objectiveState(game)),
   }
+}
+
+export function greedyReference(level: Level, seed: number): GreedyResult {
+  return greedyFromOpening(createGame(seed, level))
 }
