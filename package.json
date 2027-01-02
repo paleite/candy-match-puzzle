@@ -15,6 +15,7 @@
     "assess:rollout": "node tools/rollout.mjs",
     "assess:budget": "node tools/assess-budget.mjs",
     "assess:human": "node tools/assess-human.mjs",
+    "assess:policies": "node tools/assess-policies.mjs",
     "difficulty": "node tools/difficulty-report.mjs",
     "assess:new": "node tools/difficulty-report.mjs --new --runs 100",
     "assess:old": "node tools/difficulty-report.mjs --old --runs 100",
