@@ -17,6 +17,7 @@
     "assess:human": "node tools/assess-human.mjs",
     "assess:policies": "node tools/assess-policies.mjs",
     "assess:level": "node tools/assess-level.mjs",
+    "validate:reference-levels": "node tools/validate-reference-levels.mjs",
     "difficulty": "node tools/difficulty-report.mjs",
     "assess:new": "node tools/difficulty-report.mjs --new --runs 100",
     "assess:old": "node tools/difficulty-report.mjs --old --runs 100",
