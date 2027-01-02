@@ -25,6 +25,32 @@ It also surfaces structural checks that explain why a level is hard. Reports nev
 
 The CLI and editor use the same domain engine and visible-state greedy agent. Calibration seeds start at `level.seed`; evaluation seeds start at `level.seed + 1_000_000`, so the two ranges are disjoint.
 
+## Single-level all-assessor report
+
+Use `pnpm assess:level -- --level 57` to run every available assessor for one level in a single Vite process instead of invoking the individual CLIs or writing a level-specific temporary script. It never edits level definitions or the difficulty baseline.
+
+```sh
+pnpm assess:level -- --level 57
+pnpm assess:level -- --level 57 --replays /tmp/human-replays-23.json --budgets 16,18,20,22,24,27 --out /tmp/level57.json
+# Full all-assessor sample matching the Level 57 reassessment:
+pnpm assess:level -- --level 57 --runs 100 --rollout-runs 20 --policy-runs 10 --decision-seeds 3 --replays /tmp/human-replays-23.json --budgets 16,18,20,22,24,27 --out /tmp/level57.json
+```
+
+**Defaults and options**
+
+- `--level N` is required and accepts `57` or `level-57`. The report includes structure, greedy calibration/evaluation difficulty with acceptance checks, beam summary, rollout summary, policy report, and optional `human` and `budget` sections (`null` when not requested).
+- `--runs N` defaults to 20. It sets calibration and evaluation greedy runs, beam seeds, human seeded greedy checks and budget-sweep seeds per budget. `--start N` defaults to 0 and shifts beam, rollout, policies and budget sweeps; difficulty and human seeded checks always use indices `0..runs-1`.
+- `--split evaluation|calibration` defaults to `evaluation` and applies to beam, rollout, policies, human seeded checks and budget sweeps. Difficulty always evaluates both splits.
+- Rollout defaults: `--rollout-runs 1 --rollout-samples 4 --rollout-depth 2`; `--rollout-runs 0` skips rollout.
+- Policy defaults: `--policy-runs 3 --decision-seeds 2 --policies random,special,combination --policy-samples 2 --setup-depth 2 --beam-width 4`; `--policy-runs 0` skips policies.
+- Beam defaults: `--beam-width 4 --beam-budget 2000`; width also configures the combination policy. Width is limited to 8 when policies run.
+- `--replays FILE` is repeatable and enables the human replay assessor and budget human checks. Replay exports are validated with `ReplayExportSchema`; invalid files or exports with no records for the selected level exit nonzero. Findings such as excluded replays, structural warnings, win-rate bounds or engine failures are reported in JSON without aborting.
+- `--budgets A,B,C` adds a greedy budget sweep; the current budget is always included. This sweep is greedy-only and optionally checks supplied human replays for each budget; use `pnpm assess:budget` when a paired rollout sweep is needed.
+- `--out FILE` writes the report atomically; otherwise JSON goes to stdout and progress goes to stderr. `--full` includes per-seed beam/rollout/budget attempts and full policy attempts; the default omits them.
+- The report carries `engineRevision`, the level fingerprint, policy version and all selected options. The baseline manifest is untouched; refresh it separately with `pnpm difficulty -- --new --runs 100 --update-baseline` after reviewing a full campaign assessment.
+
+**Computational budget and failure behavior.** There is no fixed wall-clock timeout: cost is bounded by `2 × runs` greedy difficulty attempts, `runs` beam searches of at most `beam-budget` expansions, `rollout-runs × rollout-samples × rollout-depth` rollout work, and `policy-runs × decision-seeds` policy attempts across the selected policies with combination setup search bounded by its parameters. The defaults are a quick screen; use the full example above for acceptance-strength samples. Invalid arguments, unknown levels, malformed replay exports, missing replay records for the level, or thrown assessor errors exit nonzero without writing a partial report. Structural warnings, engine failures, win-rate bound failures and replay exclusions are recorded in the report and do not abort the remaining assessors.
+
 ## Campaign assessment procedure
 
 For acceptance, run **100 calibration and 100 evaluation attempts per level**. Up to six worker threads run independent batches with the same seeded simulator as the editor. Progress appears on stderr. The report keeps campaign order. A failed structural or win-rate check sets exit code 1, including during shorter screening runs. The CLI still writes any requested JSON report.
