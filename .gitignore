@@ -162,3 +162,6 @@ vite.config.ts.timestamp-*
 # Python bytecode caches
 __pycache__/
 *.pyc
+
+# Local reference-level data (never committed)
+reference-levels/
