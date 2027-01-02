@@ -9,6 +9,9 @@ import { GameScreen } from '../GameScreen'
 import { levels } from '../levels/campaign'
 import { createDebugGame, DEBUG_LEVELS, type DebugLevel } from '../levels/debug'
 import type { Level } from '../levels/schema'
+import { getReferenceDebugLevel, REFERENCE_DEBUG_LEVELS } from '../reference/levels'
+import { ReferenceDebugScreen } from '../reference/ReferenceDebugScreen'
+import type { ReferenceDebugLevel } from '../reference/types'
 import { JellyButton } from '../ui/JellyButton'
 import { StarRating } from '../ui/StarRating'
 import {
@@ -72,6 +75,12 @@ export function Overworld() {
   const [resumeGame, setResumeGame] = useState<Game | null>(initial.attempt?.game ?? null)
   const [resumeReplay, setResumeReplay] = useState<AttemptReplay | null>(initial.attempt?.replay ?? null)
   const [debug, setDebug] = useState<DebugLevel | null>(null)
+  const [referenceDebug, setReferenceDebug] = useState<ReferenceDebugLevel | null>(() => {
+    if (typeof window === 'undefined') return null
+    const params = new URLSearchParams(window.location.search)
+    const id = params.get('reference-debug') ?? params.get('debug')
+    return id ? getReferenceDebugLevel(id) ?? null : null
+  })
   const mapFrameRef = useRef<HTMLDivElement>(null)
   const mapScrollRef = useRef(0)
   const playedLevelRef = useRef<string | null>(initial.attempt?.level.id ?? null)
@@ -121,6 +130,7 @@ export function Overworld() {
     setResumeGame(null)
     setResumeReplay(null)
     setDebug(null)
+    setReferenceDebug(null)
     setSelected(level)
     setReplayExportNotice('')
     setReplayFallback(null)
@@ -134,6 +144,18 @@ export function Overworld() {
     setResumeReplay(null)
     setSelected(null)
     setDebug(debugLevel)
+    setReferenceDebug(null)
+  }
+  const openReferenceDebug = (referenceLevel: ReferenceDebugLevel) => {
+    mapScrollRef.current = mapFrameRef.current?.scrollTop ?? mapScrollRef.current
+    playedLevelRef.current = null
+    wonLevelRef.current = null
+    clearAttempt()
+    setResumeGame(null)
+    setResumeReplay(null)
+    setSelected(null)
+    setDebug(null)
+    setReferenceDebug(referenceLevel)
   }
   const exitLevel = () => {
     const index = playedLevelRef.current ? levels.findIndex(level => level.id === playedLevelRef.current) : -1
@@ -147,6 +169,7 @@ export function Overworld() {
     setResumeReplay(null)
     setSelected(null)
     setDebug(null)
+    setReferenceDebug(null)
     wonLevelRef.current = null
     returnTokenRef.current += 1
     setMapReturn({ token: returnTokenRef.current, targetId, scrollTop: mapScrollRef.current })
@@ -178,7 +201,7 @@ export function Overworld() {
   }
 
   useLayoutEffect(() => {
-    if (selected || debug || !mapReturn) return
+    if (selected || debug || referenceDebug || !mapReturn) return
     const frame = mapFrameRef.current
     if (!frame) return
     frame.scrollTop = mapReturn.scrollTop
@@ -198,7 +221,7 @@ export function Overworld() {
       }
     }
     setMapReturn(null)
-  }, [debug, mapReturn, selected])
+  }, [debug, mapReturn, referenceDebug, selected])
 
   const replayStatus = replayExportNotice || (replays.length > 0
     ? `${replays.length} winning replay${replays.length === 1 ? '' : 's'} recorded.`
@@ -216,6 +239,9 @@ export function Overworld() {
   const progressTrail = trailPath(MAP_POINTS.slice(0, unlockedIndex + 1))
 
   const nextLevel = selected ? levels[levels.findIndex(level => level.id === selected.id) + 1] : undefined
+  if (referenceDebug) {
+    return <ReferenceDebugScreen key={referenceDebug.id} level={referenceDebug} onExit={exitLevel} />
+  }
   if (debug) {
     return <GameScreen
       key={debug.id}
@@ -318,6 +344,20 @@ export function Overworld() {
         >
           <span className="debug-level-label">{debugLevel.label}</span>
           <span className="debug-level-description">{debugLevel.description}</span>
+        </JellyButton>)}
+      </div>
+    </details>
+    <details className="debug-levels">
+      <summary>Reference feature debug levels</summary>
+      <div className="debug-level-grid">
+        {REFERENCE_DEBUG_LEVELS.map(referenceLevel => <JellyButton
+          key={referenceLevel.id}
+          className="debug-level-button"
+          onClick={() => openReferenceDebug(referenceLevel)}
+          aria-label={`${referenceLevel.title}. ${referenceLevel.description}`}
+        >
+          <span className="debug-level-label">{referenceLevel.title}</span>
+          <span className="debug-level-description">{referenceLevel.description}</span>
         </JellyButton>)}
       </div>
     </details>
