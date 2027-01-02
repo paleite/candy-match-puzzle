@@ -63,13 +63,15 @@ const objectiveSchemaByType = {
 const objectiveSchema = z.discriminatedUnion('type', Object.values(objectiveSchemaByType))
 const objectivesSchema = z.array(objectiveSchema).min(1).max(3)
 
-const tileGroupTilesSchema = z.array(z.tuple([int(0, 8), int(0, 10)])).min(3).max(9)
+const tileGroupPointSchema = z.tuple([int(0, 8), int(0, 10)])
+const tileGroupTilesSchema = z.array(tileGroupPointSchema).min(3).max(9)
+const fourTileGroupTilesSchema = z.array(tileGroupPointSchema).length(4)
 const baseTileGroupVariants = [
   z.strictObject({ type: z.literal('gummyRope'), tiles: tileGroupTilesSchema, params: z.strictObject({}) }),
-  z.strictObject({ type: z.literal('heavyLayered'), tiles: tileGroupTilesSchema, params: z.strictObject({}) }),
+  z.strictObject({ type: z.literal('heavyLayered'), tiles: fourTileGroupTilesSchema, params: z.strictObject({}) }),
   z.strictObject({
     type: z.literal('colorCluster'),
-    tiles: tileGroupTilesSchema,
+    tiles: fourTileGroupTilesSchema,
     params: z.strictObject({ colors: z.enum(['0000', '1111', '2222', '3102', '3333']) }),
   }),
 ]
@@ -78,7 +80,7 @@ const dropDownTileGroupsSchema = z.array(z.discriminatedUnion('type', [
   ...baseTileGroupVariants,
   z.strictObject({
     type: z.literal('nest'),
-    tiles: tileGroupTilesSchema,
+    tiles: fourTileGroupTilesSchema,
     params: z.strictObject({ strength: int(1, 5) }),
   }),
 ])).max(12)
@@ -450,6 +452,42 @@ const TOGETHER_FIELD_GROUPS = [
   ],
 ]
 
+function countTileCellsWithToken(tileMap, token) {
+  let count = 0
+  for (const row of tileMap) {
+    for (const cell of row) {
+      for (let offset = 0; offset < cell.length; offset += 3) {
+        if (cell.slice(offset, offset + 3) === token) {
+          count++
+          break
+        }
+      }
+    }
+  }
+  return count
+}
+
+function sameNumberArrays(left, right) {
+  return left.length === right.length && left.every((value, index) => value === right[index])
+}
+
+function tileCellsConnected(tiles) {
+  const remaining = new Set(tiles.map(([x, y]) => `${x},${y}`))
+  const pending = [tiles[0]]
+  const visited = new Set([`${tiles[0][0]},${tiles[0][1]}`])
+  while (pending.length > 0) {
+    const [x, y] = pending.pop()
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const key = `${x + dx},${y + dy}`
+      if (remaining.has(key) && !visited.has(key)) {
+        visited.add(key)
+        pending.push([x + dx, y + dy])
+      }
+    }
+  }
+  return visited.size === remaining.size
+}
+
 export const ReferenceLevelSchema = z.discriminatedUnion('protocolVersion', protocolLevelSchemas).superRefine((level, context) => {
   if ((level.boardRows === undefined) !== (level.boardColumns === undefined)) {
     context.addIssue({ code: 'custom', path: ['boardColumns'], message: 'boardRows and boardColumns must appear together' })
@@ -475,6 +513,28 @@ export const ReferenceLevelSchema = z.discriminatedUnion('protocolVersion', prot
   if (level.ammoCannons !== undefined && level.cannons !== undefined && level.ammoCannons.length > level.cannons.length) {
     context.addIssue({ code: 'custom', path: ['ammoCannons'], message: 'ammoCannons cannot outnumber cannons' })
   }
+  if (level.cannons !== undefined) {
+    const cannonCells = countTileCellsWithToken(level.tileMap, '005')
+    if (level.cannons.length !== cannonCells) {
+      context.addIssue({
+        code: 'custom',
+        path: ['cannons'],
+        message: `cannons length must equal the number of tile cells containing token 005 (${cannonCells})`,
+      })
+    }
+  }
+  if (level.ammoCannons !== undefined && level.cannons !== undefined) {
+    const expectedAmmoCannons = level.cannons.filter(entry => entry.length <= 7)
+    const matches = expectedAmmoCannons.length === level.ammoCannons.length
+      && expectedAmmoCannons.every((entry, index) => sameNumberArrays(entry, level.ammoCannons[index]))
+    if (!matches) {
+      context.addIssue({
+        code: 'custom',
+        path: ['ammoCannons'],
+        message: 'ammoCannons must equal the cannons entries of length at most 7, in order',
+      })
+    }
+  }
   for (const group of TOGETHER_FIELD_GROUPS) {
     const present = group.filter(field => level[field] !== undefined)
     if (present.length > 0 && present.length < group.length) {
@@ -487,6 +547,61 @@ export const ReferenceLevelSchema = z.discriminatedUnion('protocolVersion', prot
   }
   if (level.timeCandyMax !== undefined && level.timeCandyMax !== level.timeCandySpawn) {
     context.addIssue({ code: 'custom', path: ['timeCandySpawn'], message: 'timeCandyMax and timeCandySpawn must have equal values' })
+  }
+  if (level.leftWeightToTriggerMoonStruck !== undefined) {
+    const left = level.leftWeightToTriggerMoonStruck
+    const right = level.rightWeightToTriggerMoonStruck
+    const during = level.initialMovesDuringMoonStruck
+    const total = level.totalWeightToTriggerMoonStruck
+    const until = level.initialMovesUntilMoonStruck
+    const maxDiff = level.maxAllowedScaleDiff
+    if (left !== right) {
+      context.addIssue({ code: 'custom', path: ['rightWeightToTriggerMoonStruck'], message: 'left and right Moon Struck weights must match' })
+    }
+    if (total !== left + right) {
+      context.addIssue({ code: 'custom', path: ['totalWeightToTriggerMoonStruck'], message: 'total Moon Struck weight must equal left + right weight' })
+    }
+    if (until !== total) {
+      context.addIssue({ code: 'custom', path: ['initialMovesUntilMoonStruck'], message: 'initialMovesUntilMoonStruck must equal totalWeightToTriggerMoonStruck' })
+    }
+    const active = total > 0
+    if ((during > 0) !== active) {
+      context.addIssue({ code: 'custom', path: ['initialMovesDuringMoonStruck'], message: 'Moon Struck duration must be positive exactly when the trigger is active' })
+    }
+    if ((maxDiff > 0) !== active) {
+      context.addIssue({ code: 'custom', path: ['maxAllowedScaleDiff'], message: 'Moon Struck maxAllowedScaleDiff must be positive exactly when the trigger is active' })
+    }
+  }
+  if (level.objectives !== undefined) {
+    const orderObjectives = level.objectives.filter(objective => objective.type === 'ORDER')
+    if (orderObjectives.length > 0) {
+      const orderedItems = level._itemsToOrder ?? []
+      const matches = orderedItems.length === orderObjectives.length
+        && orderObjectives.every((objective, index) => objective.item === orderedItems[index].item && objective.amount === orderedItems[index].quantity)
+      if (!matches) {
+        context.addIssue({
+          code: 'custom',
+          path: ['objectives'],
+          message: 'ORDER objectives must match _itemsToOrder item/quantity pairs in order',
+        })
+      }
+    }
+    level.objectives.forEach((objective, index) => {
+      if (objective.type === 'INGREDIENTS' && objective.amount !== level.ingredients?.[1]) {
+        context.addIssue({
+          code: 'custom',
+          path: ['objectives', index, 'amount'],
+          message: 'INGREDIENTS objective amount must equal ingredients[1]',
+        })
+      }
+      if (objective.type === 'RAINBOW_RAPIDS' && objective.amount !== level.rainbowRapidsTargets) {
+        context.addIssue({
+          code: 'custom',
+          path: ['objectives', index, 'amount'],
+          message: 'RAINBOW_RAPIDS objective amount must equal rainbowRapidsTargets',
+        })
+      }
+    })
   }
   if (level.evilSpawnerInterval !== undefined && (level.evilSpawnerAmount === undefined || level.evilSpawnerElements === undefined)) {
     context.addIssue({ code: 'custom', path: ['evilSpawnerInterval'], message: 'evilSpawnerInterval requires evilSpawnerAmount and evilSpawnerElements' })
@@ -508,12 +623,26 @@ export const ReferenceLevelSchema = z.discriminatedUnion('protocolVersion', prot
     }
   }
   level.tileGroups?.forEach((group, groupIndex) => {
-    group.tiles.forEach(([x, y], tileIndex) => checkCoordinate(['tileGroups', groupIndex, 'tiles', tileIndex], x, y))
+    const seen = new Set()
+    group.tiles.forEach(([x, y], tileIndex) => {
+      checkCoordinate(['tileGroups', groupIndex, 'tiles', tileIndex], x, y)
+      const key = `${x},${y}`
+      if (seen.has(key)) {
+        context.addIssue({ code: 'custom', path: ['tileGroups', groupIndex, 'tiles', tileIndex], message: 'tileGroup coordinates must be unique' })
+      }
+      seen.add(key)
+    })
+    if (seen.size === group.tiles.length && !tileCellsConnected(group.tiles)) {
+      context.addIssue({ code: 'custom', path: ['tileGroups', groupIndex, 'tiles'], message: 'tileGroup tiles must be orthogonally connected' })
+    }
   })
   level.skulls?.forEach((skull, index) => checkCoordinate(['skulls', index], skull[0], skull[1]))
   level.orlocks?.forEach((orlock, index) => {
     const data = Array.isArray(orlock) ? orlock : orlock.data
     checkCoordinate(['orlocks', index], data[0], data[1])
+    if (data[0] + data[2] > 9 || data[1] + data[3] > rows) {
+      context.addIssue({ code: 'custom', path: ['orlocks', index], message: 'orlock extent must stay inside the board' })
+    }
   })
   level.portals?.forEach((portal, portalIndex) => {
     portal.forEach((endpoint, endpointIndex) => checkCoordinate(['portals', portalIndex, endpointIndex], endpoint[0], endpoint[1]))
@@ -523,7 +652,14 @@ export const ReferenceLevelSchema = z.discriminatedUnion('protocolVersion', prot
       checkCoordinate(['gates', gateIndex, endpointIndex], gate[endpointIndex][0], gate[endpointIndex][1])
     }
   })
-  level.candyCobras?.forEach((cobra, index) => checkCoordinate(['candyCobras', index], cobra[0], cobra[1]))
+  level.candyCobras?.forEach((cobra, index) => {
+    checkCoordinate(['candyCobras', index], cobra[0], cobra[1])
+    const sameRow = cobra[1] === cobra[4] && cobra[0] !== cobra[3]
+    const sameColumn = cobra[0] === cobra[3] && cobra[1] !== cobra[4]
+    if (!sameRow && !sameColumn) {
+      context.addIssue({ code: 'custom', path: ['candyCobras', index], message: 'candyCobra endpoints must share a row or column and differ' })
+    }
+  })
   level.wonderfulWrappers?.forEach((wrapper, index) => checkCoordinate(['wonderfulWrappers', index], wrapper[0], wrapper[1]))
   level.candyBars?.forEach((bar, index) => checkCoordinate(['candyBars', index], bar[0], bar[1]))
 })
