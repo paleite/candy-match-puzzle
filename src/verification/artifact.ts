@@ -9,7 +9,7 @@ import { INVARIANT_IDS } from './types'
 const uint32 = z.number().int().min(0).max(4294967295)
 const nonnegativeInt = z.number().int().nonnegative()
 const positiveInt = z.number().int().positive()
-const cellIndex = z.number().int().min(0).max(63)
+const cellIndex = nonnegativeInt
 
 const StatusSchema = z.enum(['playing', 'won', 'lost', 'failed'])
 const MatchEligibilityConfigSchema = z.object({
@@ -137,6 +137,31 @@ const LimitsSchema = z.object({
   maxPendingEvents: positiveInt,
 }).strict()
 
+type PendingSummary = z.infer<typeof PendingEventSummarySchema>
+type PresentationSummary = z.infer<typeof PresentationEventSummarySchema>
+type CellReference = Readonly<{ path: (string | number)[]; value: number }>
+
+function pendingCellReferences(pending: PendingSummary, basePath: readonly (string | number)[]): CellReference[] {
+  const references: CellReference[] = []
+  if (pending.destination !== undefined) references.push({ path: [...basePath, 'destination'], value: pending.destination })
+  if (pending.swapCells) {
+    for (const [offset, value] of pending.swapCells.entries()) {
+      references.push({ path: [...basePath, 'swapCells', offset], value })
+    }
+  }
+  return references
+}
+
+function presentationCellReferences(event: PresentationSummary, basePath: readonly (string | number)[]): CellReference[] {
+  const fields = ['cell', 'anchor', 'from', 'to', 'target'] as const
+  const references: CellReference[] = []
+  for (const field of fields) {
+    const value = event[field]
+    if (value !== undefined) references.push({ path: [...basePath, field], value })
+  }
+  return references
+}
+
 export const FailureArtifactSchema = z.object({
   version: z.literal(1),
   gitRevision: z.string(),
@@ -162,7 +187,30 @@ export const FailureArtifactSchema = z.object({
   failedMessage: z.string().min(1),
   boardState: FailureBoardStateSchema,
   eventHistory: z.array(HistoryEntrySchema),
-}).strict()
+}).strict().superRefine((artifact, context) => {
+  const cells = artifact.boardState.snapshot.board.length
+  const references: CellReference[] = []
+  artifact.boardState.resolution.pending.forEach((pending, index) => {
+    references.push(...pendingCellReferences(pending, ['boardState', 'resolution', 'pending', index]))
+  })
+  artifact.eventHistory.forEach((entry, entryIndex) => {
+    if (entry.type !== 'tick') return
+    entry.due.forEach((pending, index) => {
+      references.push(...pendingCellReferences(pending, ['eventHistory', entryIndex, 'due', index]))
+    })
+    entry.presentation.forEach((event, index) => {
+      references.push(...presentationCellReferences(event, ['eventHistory', entryIndex, 'presentation', index]))
+    })
+  })
+  for (const reference of references) {
+    if (reference.value < cells) continue
+    context.addIssue({
+      code: 'custom',
+      path: reference.path,
+      message: `Cell index ${reference.value} is outside board of ${cells} cells`,
+    })
+  }
+})
 
 export type FailureArtifact = z.infer<typeof FailureArtifactSchema>
 

@@ -259,8 +259,8 @@ export function summarizePolicyEvents(events: readonly PresentationEvent[]): Pol
   }
 }
 
-function axisOf(command: SwapCommand): 'horizontal' | 'vertical' {
-  return Math.floor(command.first.index / 8) === Math.floor(command.second.index / 8) ? 'horizontal' : 'vertical'
+function axisOf(command: SwapCommand, columns: number): 'horizontal' | 'vertical' {
+  return Math.floor(command.first.index / columns) === Math.floor(command.second.index / columns) ? 'horizontal' : 'vertical'
 }
 
 function attemptRecord(
@@ -373,7 +373,7 @@ function runAttempt(
       commands.push({
         kind: 'swap',
         command: choice.command,
-        axis: axisOf(choice.command),
+        axis: axisOf(choice.command, level.topology.columns),
         firstIndex: choice.command.first.index,
         secondIndex: choice.command.second.index,
         activationOrigin: choice.command.second.index,

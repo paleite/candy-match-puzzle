@@ -1,11 +1,12 @@
-import type { ReferenceColor, ReferencePiece, ReferenceSpecial } from './types'
+import type { Color } from './core'
 
 /**
- * Order item ids 1-21 follow the reference client's OrderCollectItemTypes constants.
- * Ids above 21 appear in newer bundled levels but have no confirmed public mapping;
- * they remain label-only and do not match legacy items.
+ * Order item ids follow the bundled client's OrderCollectItemTypes constants.
+ * Ids 1-21 are observable constants in the extracted client. Newer reference
+ * levels use ids above 21; those have no confirmed public mapping and remain
+ * unsupported until evidence is available.
  */
-const ORDER_ITEM_LABELS: Readonly<Record<number, string>> = {
+export const ORDER_ITEM_LABELS: Readonly<Record<number, string>> = {
   1: 'Red candies',
   2: 'Blue candies',
   3: 'Yellow candies',
@@ -23,13 +24,13 @@ const ORDER_ITEM_LABELS: Readonly<Record<number, string>> = {
   15: 'Wrapped + wrapped combos',
   16: 'Chocolate',
   17: 'Frosting layers',
-  18: 'Cake bombs',
+  18: 'Popcorn',
   19: 'Licorice squares',
   20: 'Candy bombs',
   21: 'Fish',
 }
 
-const ITEM_COLORS: Readonly<Record<number, ReferenceColor>> = {
+const ITEM_COLORS: Readonly<Record<number, Color>> = {
   1: 'red',
   2: 'blue',
   3: 'yellow',
@@ -38,37 +39,37 @@ const ITEM_COLORS: Readonly<Record<number, ReferenceColor>> = {
   6: 'green',
 }
 
-const ITEM_SPECIALS: Readonly<Record<number, ReferenceSpecial>> = {
+const ITEM_SPECIALS: Readonly<Record<number, 'wrapped' | 'striped' | 'bomb' | 'fish'>> = {
   7: 'wrapped',
-  8: 'horizontal',
+  8: 'striped',
   9: 'bomb',
   21: 'fish',
 }
 
-export type OrderBlockerKind = 'chocolate' | 'frosting' | 'cakeBomb' | 'licoriceSquare' | 'fallingIcing' | 'candyBomb'
+export type OrderBlockerKind = 'chocolate' | 'frosting' | 'popcorn' | 'licoriceSquare' | 'candyBomb'
 
 export function orderItemLabel(item: number): string {
   return ORDER_ITEM_LABELS[item] ?? `Order item ${item}`
 }
 
-export function orderItemColor(item: number): ReferenceColor | undefined {
-  return ITEM_COLORS[item]
+export function isSupportedOrderItem(item: number): boolean {
+  return item in ORDER_ITEM_LABELS
 }
 
-export function orderItemMatchesCandy(item: number, piece: ReferencePiece): boolean {
-  if (piece.kind !== 'candy') return false
+export function orderItemMatchesCandy(item: number, candy: Readonly<{ color: Color; special?: string; temp?: boolean }>): boolean {
+  if (candy.temp) return false
   const color = ITEM_COLORS[item]
-  if (color) return piece.color === color
+  if (color) return candy.color === color
   const special = ITEM_SPECIALS[item]
-  if (special === 'horizontal') return piece.special === 'horizontal' || piece.special === 'vertical'
-  if (special) return piece.special === special
+  if (special === 'striped') return candy.special === 'horizontal' || candy.special === 'vertical'
+  if (special) return candy.special === special
   return false
 }
 
 export function orderItemMatchesBlocker(item: number, kind: OrderBlockerKind): boolean {
   if (item === 16) return kind === 'chocolate'
   if (item === 17) return kind === 'frosting'
-  if (item === 18) return kind === 'cakeBomb'
+  if (item === 18) return kind === 'popcorn'
   if (item === 19) return kind === 'licoriceSquare'
   if (item === 20) return kind === 'candyBomb'
   return false

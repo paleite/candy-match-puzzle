@@ -1,7 +1,7 @@
 import { type Causes, mergeCauses, recordDamage } from './causality'
 import type { Board, Color, TemporaryWrappedRequest } from './core'
 import { chooseCreationAnchor } from './creation-anchor'
-import { inFlightIds } from './eligibility'
+import { inFlightIds, matchableBoard } from './eligibility'
 import { schedule } from './event-queue'
 import { type CreationPresentationEvent, executeEffects } from './execute-effects'
 import { idleDeadlineTick, idleSamples } from './lifecycle'
@@ -97,7 +97,7 @@ function pendingArrivals(state: Resolution): Readonly<{ occupantId: number; tick
     : [])
 }
 
-function patternChangedByProjection(projected: Board, pattern: MatchGroup, memberIds: readonly number[]): boolean {
+function patternChangedByProjection(projected: Board, pattern: MatchGroup, memberIds: readonly number[], columns: number, rows: number): boolean {
   const positionsById = new Map<number, number>()
   for (const [index, occupant] of projected.entries()) if (occupant) positionsById.set(occupant.id, index)
   const positions: number[] = []
@@ -109,7 +109,7 @@ function patternChangedByProjection(projected: Board, pattern: MatchGroup, membe
   positions.sort((first, second) => first - second)
   if (positions.length !== pattern.cells.length) return true
   for (const [offset, cell] of pattern.cells.entries()) if (positions[offset] !== cell) return true
-  const projectedGroups = groups(projected, 8)
+  const projectedGroups = groups(projected, columns, rows)
   // Native records can share member cells across the claimed bitmap. Only the
   // group covering this formation's exact member positions can confirm it.
   const matching = projectedGroups.filter(group =>
@@ -136,10 +136,12 @@ function matchGateDecision(
   formationCauses: Causes,
   board: Board,
   claimed: ReadonlySet<number>,
+  columns: number,
+  rows: number,
 ): GateDecision {
   const boardAllIdle = state.boardAllIdle
   const gateActive = !boardAllIdle
-  const gateCells = matchGateCells(pattern, 8, { board, claimed, expanded: true })
+  const gateCells = matchGateCells(pattern, columns, { board, claimed, expanded: true }, rows)
   if (!gateCells.length) {
     // Native gate bypasses records whose +0x40 span is empty.
     return { eligible: true, swapExempt: false, boardAllIdle, gateActive, gateCells, gateMemberIds: [], missingGateCells: [] }
@@ -372,8 +374,10 @@ export function resolveMatches(
   // includes landed state-0 items regardless of their idle age. Mask only
   // in-flight occupants here; age-gate handles young settled members at the
   // whole-record level after grouping.
-  const executionBoard = state.game.board.map(occupant => occupant && !excludedIds.has(occupant.id) ? occupant : null)
-  const patterns = groups(executionBoard, 8)
+  const columns = state.game.level.topology.columns
+  const rows = state.game.level.topology.rows
+  const executionBoard = matchableBoard(state.game).map(occupant => occupant && !excludedIds.has(occupant.id) ? occupant : null)
+  const patterns = groups(executionBoard, columns, rows)
   if (!patterns.length) return reconcileNoPatterns(state, excludedIds)
 
   const projected = state.moving.size > 0
@@ -402,10 +406,10 @@ export function resolveMatches(
       relevantOwners(state.matchContext.pendingOwners, cellCauses),
     )
     const causes = mergeCauses(cellCauses, ...owners.map(owner => owner.causes))
-    const projectionChanged = patternChangedByProjection(projected, pattern, memberIds)
+    const projectionChanged = patternChangedByProjection(projected, pattern, memberIds, columns, rows)
     const age: GateDecision = mode === 'baseline'
       ? { eligible: true, swapExempt: false, boardAllIdle: state.boardAllIdle, gateActive: false, gateCells: [], gateMemberIds: [], missingGateCells: [] }
-      : matchGateDecision(state, pattern, request, causes, executionBoard, claimed)
+      : matchGateDecision(state, pattern, request, causes, executionBoard, claimed, columns, rows)
     if (mode !== 'baseline') observations.push(observeMatch(state, pattern, memberIds, projectionChanged, age))
     const deferred = mode === 'age-gate' ? projectionChanged || !age.eligible : projectionChanged
     for (const cell of pattern.cells) claimed.add(cell)

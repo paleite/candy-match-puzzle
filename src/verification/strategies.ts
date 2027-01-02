@@ -1,5 +1,6 @@
-import { type Game, size } from '../domain/core'
+import { type Game, isCandy } from '../domain/core'
 import { isTemporaryWrapped } from '../domain/eligibility'
+import { type BoardGeometry,geometryOfTopology } from '../domain/geometry'
 import type { SwapCommand } from '../domain/interaction'
 import { objectiveState } from '../domain/scoring'
 import { groups, type Special } from '../domain/specials'
@@ -22,13 +23,13 @@ const SPECIAL_CREATION_SCORES: Readonly<Record<Special, number>> = {
   fish: 18,
 }
 
-function neighborCells(index: number): number[] {
-  const column = index % size
+function neighborCells(index: number, geometry: BoardGeometry): number[] {
+  const column = index % geometry.columns
   const neighbors: number[] = []
   if (column > 0) neighbors.push(index - 1)
-  if (column + 1 < size) neighbors.push(index + 1)
-  if (index >= size) neighbors.push(index - size)
-  if (index + size < size * size) neighbors.push(index + size)
+  if (column + 1 < geometry.columns) neighbors.push(index + 1)
+  if (index >= geometry.columns) neighbors.push(index - geometry.columns)
+  if (index + geometry.columns < geometry.rows * geometry.columns) neighbors.push(index + geometry.columns)
   return neighbors
 }
 
@@ -46,21 +47,22 @@ function comboPairScore(left: Special, right: Special): number {
 }
 
 function directionalAnchorScore(game: Game, anchor: number): number {
-  const row = Math.floor(anchor / size)
-  const column = anchor % size
+  const columns = geometryOfTopology(game.level.topology).columns
+  const row = Math.floor(anchor / columns)
+  const column = anchor % columns
   let score = 0
   for (let index = 0; index < game.board.length; index++) {
-    const indexRow = Math.floor(index / size)
-    const indexColumn = index % size
+    const indexRow = Math.floor(index / columns)
+    const indexColumn = index % columns
     if (indexRow !== row && indexColumn !== column) continue
     const occupant = game.board[index]
     if (game.level.topology.playable[index] === false) continue
-    if (occupant && occupant.color === game.level.targetColor && !occupant.licorice && occupant.special !== 'bomb') score += 2
+    if (isCandy(occupant) && occupant.color === game.level.targetColor && !occupant.licorice && occupant.special !== 'bomb') score += 2
     if ((game.jelly[index] ?? 0) > 0) score += 1
     if ((game.frosting[index] ?? 0) > 0) score += 1
     if (game.chocolate[index]) score += 1
     if (game.overlay[index]) score += 1
-    if (occupant?.special) score += 1
+    if (isCandy(occupant) && occupant.special) score += 1
   }
   return score
 }
@@ -75,12 +77,13 @@ function scoreCommand(game: Game, command: SwapCommand, mode: 'greedy' | 'specia
   const second = command.second.index
   const left = game.board[first]
   const right = game.board[second]
-  if (!left || !right) return Number.NEGATIVE_INFINITY
+  if (!isCandy(left) || !isCandy(right)) return Number.NEGATIVE_INFINITY
   const board = [...game.board]
   board[first] = right
   board[second] = left
+  const geometry = geometryOfTopology(game.level.topology)
   let score = 0
-  const matched = groups(board, size)
+  const matched = groups(board, geometry.columns, geometry.rows)
   const affected = new Set<number>()
   for (const group of matched) {
     score += group.cells.length * (mode === 'special' ? 6 : 5)
@@ -89,14 +92,15 @@ function scoreCommand(game: Game, command: SwapCommand, mode: 'greedy' | 'specia
     for (const cell of group.cells) {
       affected.add(cell)
       const occupant = board[cell]
-      if (occupant?.special) score += SPECIAL_ACTIVATION_SCORES[occupant.special] * (mode === 'special' ? 2 : 1)
-      if (game.remaining > 0 && occupant && occupant.color === game.level.targetColor && !occupant.licorice && occupant.special !== 'bomb') {
+      if (isCandy(occupant) && occupant.special) score += SPECIAL_ACTIVATION_SCORES[occupant.special] * (mode === 'special' ? 2 : 1)
+      if (game.remaining > 0 && isCandy(occupant) && occupant.color === game.level.targetColor && !occupant.licorice && occupant.special !== 'bomb') {
         score += mode === 'special' ? 9 : 7
       }
-      for (const neighbor of neighborCells(cell)) {
+      for (const neighbor of neighborCells(cell, geometry)) {
         if (game.frosting[neighbor] ?? 0) affected.add(neighbor)
         if (game.chocolate[neighbor]) affected.add(neighbor)
-        if (board[neighbor]?.licorice) affected.add(neighbor)
+        const neighborOccupant = board[neighbor]
+        if (isCandy(neighborOccupant) && neighborOccupant.licorice) affected.add(neighbor)
       }
     }
   }
@@ -117,7 +121,7 @@ function scoreCommand(game: Game, command: SwapCommand, mode: 'greedy' | 'specia
     const ordinaryPartner = !partner.special && !partner.licorice && !isTemporaryWrapped(partner)
     if (special === 'bomb' && ordinaryPartner) {
       const count = game.board.filter(occupant =>
-        !!occupant && !occupant.licorice && occupant.special !== 'bomb' && !isTemporaryWrapped(occupant) && occupant.color === partner.color,
+        isCandy(occupant) && !occupant.licorice && occupant.special !== 'bomb' && !isTemporaryWrapped(occupant) && occupant.color === partner.color,
       ).length
       score += (mode === 'special' ? 180 : 60) + count * 6
     } else if (special === 'fish' && ordinaryPartner) {
@@ -129,9 +133,10 @@ function scoreCommand(game: Game, command: SwapCommand, mode: 'greedy' | 'specia
   if (mode === 'special') {
     for (const cell of [first, second]) {
       const occupant = board[cell]
-      if (occupant?.special) score += 8
-      for (const neighbor of neighborCells(cell)) {
-        if (board[neighbor]?.special) score += 4
+      if (isCandy(occupant) && occupant.special) score += 8
+      for (const neighbor of neighborCells(cell, geometry)) {
+        const neighborOccupant = board[neighbor]
+        if (isCandy(neighborOccupant) && neighborOccupant.special) score += 4
       }
     }
   }

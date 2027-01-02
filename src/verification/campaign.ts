@@ -3,8 +3,9 @@ import {
   type BoosterInventory,
   EXTRA_MOVES,
 } from '../domain/boosters'
-import { type Game,size } from '../domain/core'
+import { type Game } from '../domain/core'
 import { isTemporaryWrapped } from '../domain/eligibility'
+import { geometryOfTopology } from '../domain/geometry'
 import type { MatchEligibilityConfig } from '../domain/match-eligibility'
 import { nextRandom } from '../domain/random'
 import type { ReplayMove } from '../domain/replay'
@@ -121,13 +122,14 @@ function policySeedFor(seed: number, strategy: PolicyName, mode: string): number
 }
 
 function rejectedSwapProbe(game: Game): ReplayMove | undefined {
+  const columns = geometryOfTopology(game.level.topology).columns
   const occupied = game.board.flatMap((occupant, index) => occupant ? [{ index, id: occupant.id }] : [])
   for (let first = 0; first < occupied.length; first++) {
     for (let second = first + 1; second < occupied.length; second++) {
       const left = occupied[first]!
       const right = occupied[second]!
-      const distance = Math.abs(left.index % size - right.index % size)
-        + Math.abs(Math.floor(left.index / size) - Math.floor(right.index / size))
+      const distance = Math.abs(left.index % columns - right.index % columns)
+        + Math.abs(Math.floor(left.index / columns) - Math.floor(right.index / columns))
       if (distance === 1) continue
       return {
         kind: 'swap',

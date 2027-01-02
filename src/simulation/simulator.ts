@@ -1,8 +1,9 @@
 import { planColorBombActivation } from '../domain/color-bomb'
 import { planCombination } from '../domain/combinations'
-import { type Board, type Candy, createGame, type Game, move, size } from '../domain/core'
+import { type Board, type BoardOccupant, createGame, type Game, isCandy, move } from '../domain/core'
 import { areaCells, stripeCells } from '../domain/effects'
 import { canBeRemovedByEffect } from '../domain/eligibility'
+import { geometryOfTopology } from '../domain/geometry'
 import { type SwapCommand } from '../domain/interaction'
 import { compareCommands, legalCommands } from '../domain/legal-commands'
 import { attemptResult, objectiveShortfall, objectiveState, objectiveTotal } from '../domain/scoring'
@@ -55,13 +56,13 @@ const TARGET_COLOR_SCORE = 5
 const SPECIAL_CREATION_SCORE = 10
 const LAYER_SCORES = { jelly: 2, frosting: 2, overlay: 1, chocolate: 4 } as const
 
-type DamageCell = { occupant: Candy | null; jelly: number; frosting: number; overlay: number; chocolate: boolean }
+type DamageCell = { occupant: BoardOccupant | null; jelly: number; frosting: number; overlay: number; chocolate: boolean }
 
 type DamageTracker = {
   direct: (index: number, suppressedActivation?: ReadonlySet<number>) => number
   adjacent: (index: number) => number
   convert: (index: number, special: Special) => void
-  occupantAt: (index: number) => Candy | null
+  occupantAt: (index: number) => BoardOccupant | null
 }
 
 /** Immediate visible damage accounting: layers removed, occupants lost and specials activated. */
@@ -85,7 +86,7 @@ function createDamageTracker(game: VisibleGame, board: Board): DamageTracker {
   // Mirrors executeEffects activation eligibility: unlocked, unactivated, unsuppressed specials.
   const activate = (cell: DamageCell, suppressed?: ReadonlySet<number>): number => {
     const occupant = cell.occupant
-    if (!occupant?.special || cell.overlay > 0 || activated.has(occupant.id) || (suppressed?.has(occupant.id) ?? false)) return 0
+    if (!isCandy(occupant) || !occupant.special || cell.overlay > 0 || activated.has(occupant.id) || (suppressed?.has(occupant.id) ?? false)) return 0
     activated.add(occupant.id)
     return SPECIAL_SCORES[occupant.special]
   }
@@ -99,7 +100,7 @@ function createDamageTracker(game: VisibleGame, board: Board): DamageTracker {
       } else if (cell.occupant && canBeRemovedByEffect(cell.occupant)) {
         const occupant = cell.occupant
         cell.occupant = null
-        if (!occupant.licorice && occupant.special !== 'bomb' && occupant.color === game.level.targetColor && remaining > 0) {
+        if (isCandy(occupant) && !occupant.licorice && occupant.special !== 'bomb' && occupant.color === game.level.targetColor && remaining > 0) {
           remaining -= 1
           score += TARGET_COLOR_SCORE
         }
@@ -121,7 +122,8 @@ function createDamageTracker(game: VisibleGame, board: Board): DamageTracker {
     adjacent(index) {
       const cell = cellAt(index)
       let score = 0
-      if (cell.occupant?.licorice) {
+      const occupant = cell.occupant
+      if (isCandy(occupant) && occupant.licorice) {
         cell.occupant = null
         if (cell.jelly > 0) {
           cell.jelly -= 1
@@ -140,8 +142,9 @@ function createDamageTracker(game: VisibleGame, board: Board): DamageTracker {
     },
     convert(index, special) {
       const cell = cellAt(index)
-      if (!cell.occupant) return
-      cell.occupant = { id: cell.occupant.id, color: cell.occupant.color, special }
+      const occupant = cell.occupant
+      if (!isCandy(occupant)) return
+      cell.occupant = { id: occupant.id, color: occupant.color, special }
     },
     occupantAt(index) {
       return cellAt(index).occupant
@@ -155,7 +158,7 @@ function cellPotential(view: Game, board: Board, index: number): number {
   const overlay = view.overlay[index] ?? 0
   let value = 1
   if (overlay > 0) value += LAYER_SCORES.overlay
-  else if (occupant && canBeRemovedByEffect(occupant)) {
+  else if (occupant && isCandy(occupant) && canBeRemovedByEffect(occupant)) {
     if (occupant.special) value += SPECIAL_SCORES[occupant.special]
     if (!occupant.licorice && occupant.special !== 'bomb' && occupant.color === view.level.targetColor && view.remaining > 0) value += TARGET_COLOR_SCORE
   }
@@ -166,10 +169,11 @@ function cellPotential(view: Game, board: Board, index: number): number {
 }
 
 function fishImpactCells(view: Game, board: Board, target: number, impact: Special | undefined): readonly number[] {
+  const geometry = geometryOfTopology(view.level.topology)
   if (impact === 'horizontal' || impact === 'vertical') {
-    return stripeCells(board, size, target, impact).filter(index => view.level.topology.playable[index])
+    return stripeCells(board, geometry.columns, target, impact, geometry.rows).filter(index => view.level.topology.playable[index])
   }
-  if (impact === 'wrapped') return areaCells(8, target, 2).filter(index => view.level.topology.playable[index])
+  if (impact === 'wrapped') return areaCells(geometry.rows, geometry.columns, target, 2).filter(index => view.level.topology.playable[index])
   return [target]
 }
 
@@ -212,7 +216,7 @@ function scoreCombination(view: Game, command: SwapCommand, tracker: DamageTrack
   const board = view.board
   const left = board[command.first.index]
   const right = board[command.second.index]
-  if (!left?.special || !right?.special) return Number.NEGATIVE_INFINITY
+  if (!isCandy(left) || !isCandy(right) || !left.special || !right.special) return Number.NEGATIVE_INFINITY
   let score = SPECIAL_SCORES[left.special] + SPECIAL_SCORES[right.special]
   const plan = planCombination(view, command.first.index, command.second.index)
   const suppressed = new Set([left.id, right.id])
@@ -248,14 +252,15 @@ function scoreCommand(game: VisibleGame, command: SwapCommand, view: Game): numb
   const { first, second } = command
   const left = game.board[first.index]
   const right = game.board[second.index]
-  if (!left || !right) return Number.NEGATIVE_INFINITY
+  if (!isCandy(left) || !isCandy(right)) return Number.NEGATIVE_INFINITY
   const board = [...game.board]
   board[first.index] = right
   board[second.index] = left
   view.board = board
   const tracker = createDamageTracker(view, board)
   if (left.special && right.special) return scoreCombination(view, command, tracker)
-  const matchGroups = groups(board, size)
+  const geometry = geometryOfTopology(game.level.topology)
+  const matchGroups = groups(board, geometry.columns, geometry.rows)
   const special = left.special ?? right.special
   const specialIndex = left.special ? second.index : first.index
   const bomb = special === 'bomb' ? (left.special === 'bomb' ? left : right) : undefined
@@ -300,6 +305,7 @@ export function chooseMove(game: VisibleGame): SwapCommand | undefined {
     frosting: game.frosting,
     chocolate: game.chocolate,
     overlay: game.overlay,
+    features: game.features,
     lastSwap: game.lastSwap,
     moves: game.moves,
     remaining: game.remaining,
@@ -315,7 +321,7 @@ export function chooseMove(game: VisibleGame): SwapCommand | undefined {
     // Every non-combination swap's visible outcome is direction-symmetric;
     // legalCommands emits each pair's reverse immediately after its canonical
     // command, so reuse the score for that reverse instead of recomputing it.
-    const directional = !!(left?.special && right?.special)
+    const directional = isCandy(left) && isCandy(right) && !!(left.special && right.special)
     const reverseOfPrevious = previous !== undefined
       && previous.first.index === command.second.index && previous.first.id === command.second.id
       && previous.second.index === command.first.index && previous.second.id === command.first.id

@@ -1,16 +1,32 @@
 import { z } from 'zod'
+
+import { type BoardGeometry,cellCount } from './geometry'
+
 const EdgeSchema = z.object({ source: z.number().int().nonnegative(), destination: z.number().int().nonnegative(), kind: z.enum(['vertical', 'diagonal', 'portal']) }).strict()
 export const TopologySchema = z.object({
-  playable: z.array(z.boolean()).length(64),
-  dispensers: z.array(z.number().int().min(0).max(63)),
+  rows: z.number().int().min(1).max(24).default(8),
+  columns: z.number().int().min(1).max(24).default(8),
+  playable: z.array(z.boolean()),
+  dispensers: z.array(z.number().int().nonnegative()),
   edges: z.array(EdgeSchema),
 }).strict().superRefine((topology, context) => {
-  const reachable = new Set(topology.dispensers)
-  const incoming = Array<number>(64).fill(0)
-  const outgoing = Array.from({ length: 64 }, () => [] as number[])
-  for (const dispenser of topology.dispensers) if (!topology.playable[dispenser]) context.addIssue({ code: 'custom', message: 'Dispenser must be playable' })
+  const cells = topology.rows * topology.columns
+  if (topology.playable.length !== cells) context.addIssue({ code: 'custom', path: ['playable'], message: `Playable mask must have ${cells} cells` })
+  const incoming = Array<number>(cells).fill(0)
+  const outgoing = Array.from({ length: cells }, () => [] as number[])
+  const reachable = new Set<number>()
+  for (const dispenser of topology.dispensers) {
+    if (dispenser >= cells || topology.playable[dispenser] !== true) {
+      context.addIssue({ code: 'custom', path: ['dispensers'], message: 'Dispenser must be a playable cell' })
+      continue
+    }
+    reachable.add(dispenser)
+  }
   for (const edge of topology.edges) {
-    if (!topology.playable[edge.source] || !topology.playable[edge.destination]) { context.addIssue({ code: 'custom', message: 'Transport endpoints must be playable' }); continue }
+    if (edge.source >= cells || edge.destination >= cells || topology.playable[edge.source] !== true || topology.playable[edge.destination] !== true) {
+      context.addIssue({ code: 'custom', path: ['edges'], message: 'Transport endpoints must be playable' })
+      continue
+    }
     outgoing[edge.source]!.push(edge.destination)
     incoming[edge.destination] = incoming[edge.destination]! + 1
   }
@@ -27,8 +43,26 @@ export const TopologySchema = z.object({
   if (topology.playable.some((playable, index) => playable && !reachable.has(index))) context.addIssue({ code: 'custom', message: 'Every playable cell must be reachable from a dispenser' })
 })
 export type Topology = z.infer<typeof TopologySchema>
-export const rectangularTopology: Topology = TopologySchema.parse({
-  playable: Array<boolean>(64).fill(true),
-  dispensers: Array.from({ length: 8 }, (_, index) => index),
-  edges: Array.from({ length: 56 }, (_, source) => ({ source, destination: source + 8, kind: 'vertical' })),
-})
+
+export function rectangularTopologyFor(rows: number, columns: number): Topology {
+  const playable = Array<boolean>(rows * columns).fill(true)
+  const dispensers = Array.from({ length: columns }, (_, column) => column)
+  const edges: Topology['edges'] = []
+  for (let row = 0; row < rows - 1; row++) {
+    for (let column = 0; column < columns; column++) {
+      const source = row * columns + column
+      edges.push({ source, destination: source + columns, kind: 'vertical' })
+    }
+  }
+  return TopologySchema.parse({ rows, columns, playable, dispensers, edges })
+}
+
+export const rectangularTopology: Topology = rectangularTopologyFor(8, 8)
+
+export function topologyGeometry(topology: Pick<Topology, 'rows' | 'columns'>): BoardGeometry {
+  return { rows: topology.rows, columns: topology.columns }
+}
+
+export function topologyCells(topology: Pick<Topology, 'rows' | 'columns'>): number {
+  return cellCount(topologyGeometry(topology))
+}

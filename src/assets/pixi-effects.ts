@@ -8,7 +8,17 @@ import { getArtState } from './art-loader'
 import type { ImageId } from './manifest'
 
 export type EffectPoint = Readonly<{ x: number; y: number }>
-export type EffectGeometry = Readonly<{ extent: number; gridSize: number; center: (index: number) => EffectPoint; colorAt?: (cell: number) => number | undefined }>
+export type EffectGeometry = Readonly<{
+  width?: number
+  height?: number
+  columns?: number
+  rows?: number
+  /** Legacy square-board geometry; normalized into pixel size and cell counts. */
+  extent?: number
+  gridSize?: number
+  center: (index: number) => EffectPoint
+  colorAt?: (cell: number) => number | undefined
+}>
 export type BoardEffectPlayback = Readonly<{ container: Container; pause: () => void; resume: () => void; cancel: () => void }>
 
 export const FISH_TRAVEL_DURATION = PRESENTATION_TIMING.fishTravelSeconds
@@ -48,10 +58,15 @@ export function createBoardEffect(
   const timeline = gsap.timeline({ delay: effectDelay, onUpdate, onComplete: () => { onUpdate(); onComplete() } })
   timeline.call(() => { container.visible = true }, undefined, 0)
   const center = geometry.center
-  const extent = geometry.extent
-  const gridSize = geometry.gridSize
   const colorAt = geometry.colorAt
-  const cellExtent = extent / gridSize
+  const columns = Math.max(1, geometry.columns ?? geometry.gridSize ?? 8)
+  const rows = Math.max(1, geometry.rows ?? geometry.gridSize ?? columns)
+  const boardWidth = geometry.width ?? geometry.extent ?? columns * 64
+  const boardHeight = geometry.height ?? geometry.extent ?? rows * 64
+  const boardSpan = Math.min(boardWidth, boardHeight)
+  const cellExtentX = boardWidth / columns
+  const cellExtentY = boardHeight / rows
+  const cellExtent = Math.min(cellExtentX, cellExtentY)
   const timing = PRESENTATION_TIMING
   const compact = typeof window !== 'undefined' && (window.matchMedia('(max-width: 600px)').matches || navigator.hardwareConcurrency <= 4)
 
@@ -238,11 +253,11 @@ export function createBoardEffect(
         timeline.to({}, { duration: settle }, 0)
       }
     } else if (event.booster === 'shuffle') {
-      const cx = extent / 2, cy = extent / 2
+      const cx = boardWidth / 2, cy = boardHeight / 2
       if (event.phase === 'activate') {
         const pulse = new Graphics()
-        pulse.circle(0, 0, extent * 0.44).stroke({ color: 0xfff0c0, width: 4, alpha: 0.85 })
-        pulse.circle(0, 0, extent * 0.34).stroke({ color: 0xffffff, width: 1.8, alpha: 0.5 })
+        pulse.circle(0, 0, boardSpan * 0.44).stroke({ color: 0xfff0c0, width: 4, alpha: 0.85 })
+        pulse.circle(0, 0, boardSpan * 0.34).stroke({ color: 0xffffff, width: 1.8, alpha: 0.5 })
         pulse.position.set(cx, cy)
         pulse.scale.set(1.45, 1.45)
         pulse.alpha = 0
@@ -254,12 +269,12 @@ export function createBoardEffect(
         for (let index = 0; index < gather; index++) {
           const angle = index * Math.PI * 2 / gather
           const life = 0.2
-          addStar(cx + Math.cos(angle) * extent * 0.31, cy + Math.sin(angle) * extent * 0.31, 30, 0.02, angle, life, 0xfff4d0, 1.05)
+          addStar(cx + Math.cos(angle) * boardSpan * 0.31, cy + Math.sin(angle) * boardSpan * 0.31, 30, 0.02, angle, life, 0xfff4d0, 1.05)
         }
         timeline.to({}, { duration: 0.22 }, 0)
       } else if (event.phase === 'move') {
         const duration = timing.reshuffleSeconds
-        const wave = addSprite('effect-shockwave', cx, cy, extent * 0.96, extent * 0.96, 0.42)
+        const wave = addSprite('effect-shockwave', cx, cy, boardWidth * 0.96, boardHeight * 0.96, 0.42)
         if (wave) {
           wave.sprite.scale.set(wave.baseScaleX * 0.22, wave.baseScaleY * 0.22)
           wave.sprite.rotation = Math.PI / 4
@@ -286,8 +301,8 @@ export function createBoardEffect(
         // Completion settle pulse.
         const settle = 0.24
         const pulse = new Graphics()
-        pulse.circle(0, 0, extent * 0.42).stroke({ color: 0xfff4d8, width: 3.4, alpha: 0.9 })
-        pulse.circle(0, 0, extent * 0.3).stroke({ color: 0xffffff, width: 1.6, alpha: 0.55 })
+        pulse.circle(0, 0, boardSpan * 0.42).stroke({ color: 0xfff4d8, width: 3.4, alpha: 0.9 })
+        pulse.circle(0, 0, boardSpan * 0.3).stroke({ color: 0xffffff, width: 1.6, alpha: 0.55 })
         pulse.position.set(cx, cy)
         pulse.scale.set(0.72, 0.72)
         pulse.alpha = 0
@@ -300,7 +315,7 @@ export function createBoardEffect(
         timeline.to({}, { duration: settle }, 0)
       }
     } else {
-      const cx = extent / 2, cy = extent * 0.34
+      const cx = boardWidth / 2, cy = boardHeight * 0.34
       addStar(cx, cy, 180, 0, 0, 0.34, 0xb7ff8a, 1.25)
       addStar(cx, cy, 110, 0.015, Math.PI / 4, 0.3, 0xffffff, 1.15)
       let burstEnd = 0
@@ -431,18 +446,19 @@ export function createBoardEffect(
     for (const phase of phases) {
       const horizontal = phase.orientation === 'horizontal'
       // Phase travel uses the same stripe propagation rate as impact scheduling.
-      const travel = Math.max(0.14, stripePropagationSeconds(0, gridSize - 1, phase.orientation, gridSize, timing))
+      const travel = Math.max(0.14, stripePropagationSeconds(0, (horizontal ? columns : rows) - 1, phase.orientation, columns, timing, rows))
       maxTravel = Math.max(maxTravel, travel)
       const band = new Graphics()
+      const bandCellExtent = horizontal ? cellExtentY : cellExtentX
       for (const line of phase.lines) {
-        const lineCenter = (line + 0.5) * cellExtent
-        const width = cellExtent * 0.86
+        const lineCenter = (line + 0.5) * bandCellExtent
+        const bandWidth = bandCellExtent * 0.86
         if (horizontal) {
-          band.rect(0, lineCenter - width / 2, extent, width).fill({ color: beamTint, alpha: 0.36 })
-          band.rect(0, lineCenter - 12, extent, 24).fill({ color: 0xffffff, alpha: 0.68 })
+          band.rect(0, lineCenter - bandWidth / 2, boardWidth, bandWidth).fill({ color: beamTint, alpha: 0.36 })
+          band.rect(0, lineCenter - 12, boardWidth, 24).fill({ color: 0xffffff, alpha: 0.68 })
         } else {
-          band.rect(lineCenter - width / 2, 0, width, extent).fill({ color: beamTint, alpha: 0.36 })
-          band.rect(lineCenter - 12, 0, 24, extent).fill({ color: 0xffffff, alpha: 0.68 })
+          band.rect(lineCenter - bandWidth / 2, 0, bandWidth, boardHeight).fill({ color: beamTint, alpha: 0.36 })
+          band.rect(lineCenter - 12, 0, 24, boardHeight).fill({ color: 0xffffff, alpha: 0.68 })
         }
       }
       container.addChild(band)
@@ -450,9 +466,10 @@ export function createBoardEffect(
       timeline.to(band, { alpha: 1, duration: 0.1, ease: 'power1.out' }, phase.start)
       timeline.to(band, { alpha: 0, duration: travel * 0.65, ease: 'power1.in' }, phase.start + travel * 0.35)
       for (const line of phase.lines) {
-        const beamX = horizontal ? extent / 2 : (line + 0.5) * cellExtent
-        const beamY = horizontal ? (line + 0.5) * cellExtent : extent / 2
-        const beam = addSprite('effect-beam', beamX, beamY, extent, 86, 1)
+        const beamX = horizontal ? boardWidth / 2 : (line + 0.5) * cellExtentX
+        const beamY = horizontal ? (line + 0.5) * cellExtentY : boardHeight / 2
+        const beamLength = horizontal ? boardWidth : boardHeight
+        const beam = addSprite('effect-beam', beamX, beamY, beamLength, 86, 1)
         if (!beam) continue
         beam.sprite.tint = beamTint
         if (!horizontal) beam.sprite.rotation = Math.PI / 2
@@ -460,7 +477,7 @@ export function createBoardEffect(
         showSprite(beam, phase.start, 1)
         timeline.to(beam.sprite.scale, { x: beam.baseScaleX, y: beam.baseScaleY, duration: 0.14, ease: 'power2.out' }, phase.start)
         timeline.to(beam.sprite, { alpha: 0, duration: travel * 0.75, ease: 'power1.in' }, phase.start + travel * 0.25)
-        const core = addSprite('effect-beam', beamX, beamY, extent, 42, 0.95)
+        const core = addSprite('effect-beam', beamX, beamY, beamLength, 42, 0.95)
         if (!core) continue
         if (!horizontal) core.sprite.rotation = Math.PI / 2
         core.sprite.scale.set(core.baseScaleX * 0.06, core.baseScaleY * 0.62)
@@ -513,26 +530,26 @@ export function createBoardEffect(
   } else if (event.special === 'horizontal' || event.special === 'vertical') {
     const { x: anchorX, y: anchorY } = center(event.anchor)
     const horizontal = event.special === 'horizontal'
-    const row = Math.floor(event.anchor / gridSize)
-    const column = event.anchor % gridSize
+    const row = Math.floor(event.anchor / columns)
+    const column = event.anchor % columns
     const cells = event.targetCells?.length
       ? event.targetCells
-      : Array.from({ length: gridSize }, (_, offset) => horizontal ? row * gridSize + offset : offset * gridSize + column)
+      : Array.from({ length: horizontal ? columns : rows }, (_, offset) => horizontal ? row * columns + offset : offset * columns + column)
     const anchorLine = horizontal ? column : row
     const beamTint = event.color ? COLOR_HEX[event.color] : 0xfff8e8
     const anticipation = timing.stripeAnticipationSeconds
     let beamDrawn = false
     for (const direction of [-1, 1] as const) {
       const far = cells.reduce((current, cell) => {
-        const line = horizontal ? cell % gridSize : Math.floor(cell / gridSize)
+        const line = horizontal ? cell % columns : Math.floor(cell / columns)
         if ((line - anchorLine) * direction <= 0) return current
         return direction > 0 ? Math.max(current, line) : Math.min(current, line)
       }, anchorLine)
       if (far === anchorLine) continue
       const distance = Math.abs(far - anchorLine)
-      const farCell = horizontal ? row * gridSize + (anchorLine + direction * distance) : (anchorLine + direction * distance) * gridSize + column
-      const propagation = Math.max(0, stripePropagationSeconds(event.anchor, farCell, event.special, gridSize, timing))
-      const length = (distance + 0.5) * cellExtent
+      const farCell = horizontal ? row * columns + (anchorLine + direction * distance) : (anchorLine + direction * distance) * columns + column
+      const propagation = Math.max(0, stripePropagationSeconds(event.anchor, farCell, event.special, columns, timing, rows))
+      const length = (distance + 0.5) * (horizontal ? cellExtentX : cellExtentY)
       const beam = addSprite('effect-beam', anchorX, anchorY, length, 88, 0.95, direction > 0 ? 0 : 1, 0.5)
       if (!beam) continue
       beamDrawn = true
@@ -551,13 +568,13 @@ export function createBoardEffect(
       timeline.to(core.sprite, { alpha: 0, duration: 0.12, ease: 'power1.in' }, anticipation + propagation - 0.04)
     }
     if (!beamDrawn) {
-      if (horizontal) fallback.rect(Math.min(...cells.map(cell => (cell % gridSize) * cellExtent)), anchorY - 10, (Math.max(...cells.map(cell => cell % gridSize)) - Math.min(...cells.map(cell => cell % gridSize)) + 1) * cellExtent, 20).fill({ color: 0xffffff, alpha: 0.82 })
-      else fallback.rect(anchorX - 10, Math.min(...cells.map(cell => Math.floor(cell / gridSize) * cellExtent)), 20, (Math.max(...cells.map(cell => Math.floor(cell / gridSize))) - Math.min(...cells.map(cell => Math.floor(cell / gridSize))) + 1) * cellExtent).fill({ color: 0xffffff, alpha: 0.82 })
+      if (horizontal) fallback.rect(Math.min(...cells.map(cell => (cell % columns) * cellExtentX)), anchorY - 10, (Math.max(...cells.map(cell => cell % columns)) - Math.min(...cells.map(cell => cell % columns)) + 1) * cellExtentX, 20).fill({ color: 0xffffff, alpha: 0.82 })
+      else fallback.rect(anchorX - 10, Math.min(...cells.map(cell => Math.floor(cell / columns) * cellExtentY)), 20, (Math.max(...cells.map(cell => Math.floor(cell / columns))) - Math.min(...cells.map(cell => Math.floor(cell / columns))) + 1) * cellExtentY).fill({ color: 0xffffff, alpha: 0.82 })
       showFallback(anticipation, 1, 0.24)
     }
     for (const [index, cell] of cells.entries()) {
       const point = center(cell)
-      const delay = anticipation + Math.max(0, stripePropagationSeconds(event.anchor, cell, event.special, gridSize, timing))
+      const delay = anticipation + Math.max(0, stripePropagationSeconds(event.anchor, cell, event.special, columns, timing, rows))
       addCellFlash(point.x, point.y, 40, delay, 0xffffff, 0.24)
       if (!compact || index % 2 === 0) addFragmentBurst(point.x, point.y, [beamTint, 0xffffff], compact ? 1 : 2, delay + 0.025, 30, 16, 0.36, event.sequence + cell)
       if (cell !== event.anchor && (!compact || index % 2 === 0)) addSparkle(point.x, point.y, 34, delay + 0.02, (randomAt(event.sequence, cell, 3) - 0.5) * 0.8)
@@ -701,8 +718,8 @@ export function createBoardEffect(
     addStar(x, y, 250, 0, 0, 0.5, 0xffffff, 1.35)
     addStar(x, y, 185, 0.01, Math.PI / 4, 0.46, centerTint, 1.25)
     addStar(x, y, 112, 0.03, -Math.PI / 4, 0.38, 0xffffff, 1.15)
-    addBeamFlash(x, y, extent * 0.9, 88, 0, 0, 0.42, 0.95, 0xfff4d0)
-    addBeamFlash(x, y, extent * 0.82, 70, Math.PI / 2, 0.01, 0.42, 0.85, 0xfff4d0)
+    addBeamFlash(x, y, boardWidth * 0.9, 88, 0, 0, 0.42, 0.95, 0xfff4d0)
+    addBeamFlash(x, y, boardHeight * 0.82, 70, Math.PI / 2, 0.01, 0.42, 0.85, 0xfff4d0)
     addFragmentBurst(x, y, [0xffffff, 0xffd13b, 0xff922f, 0xe83c53, 0x45b953, 0x3297ee, 0xa450d7], compact ? 10 : 18, 0.02, 105, 25, 0.55, event.sequence + event.anchor)
     for (let index = 0; index < 4; index++) {
       const angle = index * Math.PI / 2 + (randomAt(event.sequence, event.anchor, index) - 0.5) * 0.6
@@ -816,14 +833,14 @@ export function createBoardEffect(
       } else {
         const axis = event.impact
         const target = event.target ?? event.anchor
-        const coordinate = (cell: number) => axis === 'horizontal' ? cell % gridSize : Math.floor(cell / gridSize)
+        const coordinate = (cell: number) => axis === 'horizontal' ? cell % columns : Math.floor(cell / columns)
         // Each ray grows from the landing point, stopping at its own last affected cell.
         for (const sign of [-1, 1]) {
           const reach = Math.max(0, ...cells.map(cell => sign * (coordinate(cell) - coordinate(target))))
           if (!reach) continue
-          const end = target + sign * reach * (axis === 'horizontal' ? 1 : gridSize)
-          const rayDuration = stripePropagationSeconds(target, end, axis, gridSize, timing)
-          const length = reach * cellExtent
+          const end = target + sign * reach * (axis === 'horizontal' ? 1 : columns)
+          const rayDuration = stripePropagationSeconds(target, end, axis, columns, timing, rows)
+          const length = reach * (axis === 'horizontal' ? cellExtentX : cellExtentY)
           const ray = new Graphics()
           ray.position.set(to.x, to.y)
           ray.rotation = axis === 'vertical' ? Math.PI / 2 : 0
@@ -838,7 +855,7 @@ export function createBoardEffect(
         }
         for (const [index, cell] of cells.entries()) {
           const point = center(cell)
-          const arrival = impactStart + stripePropagationSeconds(target, cell, axis, gridSize, timing)
+          const arrival = impactStart + stripePropagationSeconds(target, cell, axis, columns, timing, rows)
           addCellFlash(point.x, point.y, 38, arrival, 0xffffff, 0.24)
           if (!compact || index % 2 === 0) addFragmentBurst(point.x, point.y, [0xfff2cf, 0xffffff], 1, arrival + 0.02, 28, 16, 0.34, event.sequence + cell)
           if (!compact || index % 2 === 0) addSparkle(point.x, point.y, 28, arrival + 0.02, (randomAt(event.sequence, cell, 3) - 0.5) * 0.8)

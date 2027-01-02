@@ -2,8 +2,6 @@ import type { Color } from '../domain/core'
 import type { Topology } from '../domain/topology'
 import { type Level, LevelSchema } from '../levels/schema'
 
-export const BOARD_SIZE = 8
-export const BOARD_CELLS = BOARD_SIZE * BOARD_SIZE
 export const HISTORY_LIMIT = 100
 
 const MAX_JELLY = 2
@@ -36,7 +34,7 @@ export type EditorAction =
   | Readonly<{ type: 'SET_MODE'; value: Level['mode'] }>
   | Readonly<{ type: 'SET_TARGET_COLOR'; value: Color }>
   | Readonly<{ type: 'SET_WEIGHT'; index: number; value: number }>
-  | Readonly<{ type: 'SET_STAR_THRESHOLD'; index: 0 | 1; value: number }>
+  | Readonly<{ type: 'SET_STAR_THRESHOLD'; index: 0 | 1 | 2; value: number }>
   | Readonly<{ type: 'ADD_EDGE'; edge: Edge }>
   | Readonly<{ type: 'REMOVE_EDGE'; index: number }>
   | Readonly<{ type: 'UNDO' }>
@@ -136,9 +134,10 @@ function disableCell(level: Level, index: number): Level {
 }
 
 function enableCell(level: Level, index: number): Level {
+  const columns = level.topology.columns
   const playable = level.topology.playable.map((value, position) => position === index ? true : value)
-  const above = index - BOARD_SIZE
-  if (index >= BOARD_SIZE && level.topology.playable[above] === true) {
+  const above = index - columns
+  if (index >= columns && level.topology.playable[above] === true) {
     return {
       ...level,
       topology: {
@@ -212,8 +211,9 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'SELECT_TOOL':
       return { ...state, tool: action.tool, error: '' }
     case 'PAINT_CELL': {
-      if (!Number.isInteger(action.index) || action.index < 0 || action.index >= BOARD_CELLS) {
-        return { ...state, error: `Cell index must be an integer from 0 to ${BOARD_CELLS - 1}` }
+      const cells = state.level.topology.rows * state.level.topology.columns
+      if (!Number.isInteger(action.index) || action.index < 0 || action.index >= cells) {
+        return { ...state, error: `Cell index must be an integer from 0 to ${cells - 1}` }
       }
       return commit(state, paintCell(state.level, action.index, state.tool))
     }
@@ -242,10 +242,23 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return commit(state, { ...state.level, weights: replaceWeight(state.level.weights, action.index, action.value) })
     }
     case 'SET_STAR_THRESHOLD': {
-      const [oneStar, twoStar] = state.level.starThresholds
+      const thresholds = state.level.starThresholds
+      if (action.index >= thresholds.length) {
+        return { ...state, error: 'Star threshold index is out of range' }
+      }
+      if (thresholds.length === 3) {
+        const [oneStar, twoStar, threeStar] = thresholds as readonly [number, number, number]
+        const next: Level['starThresholds'] = action.index === 0
+          ? [action.value, twoStar, threeStar]
+          : action.index === 1
+            ? [oneStar, action.value, threeStar]
+            : [oneStar, twoStar, action.value]
+        return commit(state, { ...state.level, starThresholds: next })
+      }
+      const [twoStar, threeStar] = thresholds as readonly [number, number]
       const next: Level['starThresholds'] = action.index === 0
-        ? [action.value, twoStar]
-        : [oneStar, action.value]
+        ? [action.value, threeStar]
+        : [twoStar, action.value]
       return commit(state, { ...state.level, starThresholds: next })
     }
     case 'ADD_EDGE': {

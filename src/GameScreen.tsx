@@ -1,7 +1,7 @@
 import './game.css'
 
 import { useMachine } from '@xstate/react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type { ImageId } from './assets/manifest'
 import { SpriteIcon } from './assets/SpriteIcon'
@@ -15,7 +15,7 @@ import {
   type BoosterRejection,
   emptyBoosterInventory,
 } from './domain/boosters'
-import type { Game } from './domain/core'
+import { type Game, isCandy } from './domain/core'
 import { isTemporaryWrapped } from './domain/eligibility'
 import { findHint } from './domain/hint'
 import type { OccupantReference } from './domain/interaction'
@@ -113,7 +113,7 @@ function dialogCopy(action: PendingAction, boosters: BoosterInventory, status: G
   }
 }
 
-export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoosterInventory, onBoosterUsed, initialGame = null, initialReplay = null, persistAttempt = false, restartGame, onRestart }: {
+export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoosterInventory, onBoosterUsed, initialGame = null, initialReplay = null, persistAttempt = false, restartGame, onRestart, onGameChange }: {
   level: Level
   onWin: (result: AttemptResult, replay?: WinningReplay) => void
   onExit: () => void
@@ -125,6 +125,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   persistAttempt?: boolean
   restartGame?: (seed: number) => Game
   onRestart?: () => void
+  onGameChange?: (game: Game) => void
 }) {
   const restoredGame = initialGame && initialGame.level.id === level.id && initialGame.status === 'playing' ? initialGame : undefined
   const restoredReplay = restoredGame && initialReplay ? initialReplay : undefined
@@ -132,6 +133,9 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
     input: { level, boosters, ...(restoredGame ? { game: restoredGame } : {}), ...(restoredReplay ? { replay: restoredReplay } : {}) },
   })
   const { game, attemptStart, replayMoves, recording, presenting, turn, selected, generation, boosterReceipts, boosterError } = snapshot.context
+  useEffect(() => {
+    onGameChange?.(game)
+  }, [game, onGameChange])
   const [splash, setSplash] = useState<{ attempt: number; turn: number; text: string } | null>(null)
   const busy = presenting
   const timing = useMemo(() => presentationTiming(), [])
@@ -141,6 +145,8 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
   const displayedState = shownState?.key === presentationKey ? shownState.state : plan?.initial ?? null
   const hudGame = displayedState ? {
     ...game,
+    ...(displayedState.features ? { features: displayedState.features } : {}),
+    ...(displayedState.timeRemaining !== undefined ? { timeRemaining: displayedState.timeRemaining } : {}),
     jelly: displayedState.layers.jelly,
     frosting: displayedState.layers.frosting,
     chocolate: displayedState.layers.chocolate,
@@ -266,7 +272,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
         if (game.status !== 'playing' || busy || snapshot.context.boosters[action.booster] <= 0) return
         if (action.booster === 'hammer') {
           const occupant = game.board[action.target.index]
-          if (!occupant || isTemporaryWrapped(occupant) || occupant.id !== action.target.id) return
+          if (!isCandy(occupant) || isTemporaryWrapped(occupant) || occupant.id !== action.target.id) return
           send({ type: 'USE_BOOSTER', command: { booster: 'hammer', target: action.target } })
         } else {
           send({ type: 'USE_BOOSTER', command: { booster: action.booster } })
@@ -333,7 +339,16 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
           ? { text: 'Select a settled candy to remove. Press Hammer again to cancel.', tone: 'status' as const }
           : null
 
-  return <main className="game game-screen">
+  return <main
+    className="game game-screen"
+    data-level-id={level.id}
+    data-level-mode={level.mode}
+    data-board-rows={level.topology.rows}
+    data-board-columns={level.topology.columns}
+    data-status={game.status}
+    data-moves={game.moves}
+    data-score={game.score}
+  >
     <header className="game-topbar">
       <JellyButton className="icon-button campaign-button" aria-label="Back to campaign" title="Campaign" onClick={() => requestAction({ kind: 'exit' })}>
         <span className="button-glyph" aria-hidden="true">‹</span>
@@ -372,7 +387,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
       {notice && <p className={`game-alert${notice.tone === 'status' ? ' game-prompt' : ''}`} role={notice.tone === 'alert' ? 'alert' : 'status'}>{notice.text}</p>}
     </div>
     <div className="board-area">
-      <div className="board-shell">
+      <div className="board-shell" style={{ '--board-ratio': `${level.topology.columns / level.topology.rows}` } as CSSProperties}>
         <PixiBoard
           plan={plan}
           attempt={generation}
@@ -389,7 +404,7 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
             if (targeting === 'hammer') {
               if (!canUseBooster || snapshot.context.boosters.hammer <= 0) return
               const occupant = game.board[reference.index]
-              if (!occupant || isTemporaryWrapped(occupant) || occupant.id !== reference.id) return
+              if (!isCandy(occupant) || isTemporaryWrapped(occupant) || occupant.id !== reference.id) return
               setTargeting(null)
               requestAction({ kind: 'booster', booster: 'hammer', target: reference })
             } else if (!targeting) {
@@ -445,7 +460,9 @@ export function GameScreen({ level, onWin, onExit, onNext, boosters = emptyBoost
             </header>
             <VictoryAward key={`${generation}:${result.score}:${result.stars}`} score={result.score} stars={result.stars} thresholds={level.starThresholds} />
             {result.stars < 3 && <p className="result-thresholds">
-              {level.starThresholds[result.stars === 1 ? 0 : 1].toLocaleString('en-US')} points for {result.stars + 1} stars
+              {(level.starThresholds.length === 3
+                ? level.starThresholds[result.stars === 1 ? 1 : 2]
+                : level.starThresholds[result.stars === 1 ? 0 : 1]).toLocaleString('en-US')} points for {result.stars + 1} stars
             </p>}
             <div className="victory-actions">
               {onNext && <JellyButton className="next-level" onClick={advanceLevel}>Next level</JellyButton>}

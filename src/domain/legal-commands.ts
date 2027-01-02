@@ -1,4 +1,4 @@
-import { type Game,size } from './core'
+import type { Game } from './core'
 import { type SwapCommand, validateCommand } from './interaction'
 
 /**
@@ -6,7 +6,7 @@ import { type SwapCommand, validateCommand } from './interaction'
  * as seed, itemRng, nextId, result and shuffle count are structurally absent.
  */
 export type LegalCommandState = Pick<Game,
-  'board' | 'level' | 'jelly' | 'frosting' | 'overlay' | 'moves' | 'remaining' | 'status'>
+  'board' | 'level' | 'jelly' | 'frosting' | 'overlay' | 'features' | 'moves' | 'remaining' | 'status'>
 
 const NO_IN_FLIGHT: ReadonlySet<number> = new Set()
 
@@ -20,19 +20,23 @@ type LegalPair = Readonly<{ canonical: SwapCommand; reverse: SwapCommand }>
 /**
  * Enumerate every legal adjacent pair once, in row-major order (right then
  * down), yielding canonical (lower-index-first) and reverse directional
- * commands. Legality itself is direction-symmetric, but combination origins
- * are not: the second command cell is the combination destination anchor.
+ * commands.
  */
 function* legalPairs(state: LegalCommandState, inFlightIds: ReadonlySet<number>): Generator<LegalPair> {
   const board = state.board
+  const columns = state.level.topology.columns
+  const rows = state.level.topology.rows
   // validateCommand reads only the visible fields above; it never touches RNG,
   // attempt, or identity-allocation state. Keep that cast confined here.
   const game = state as Game
   for (let index = 0; index < board.length; index++) {
     const first = board[index]
     if (!first) continue
-    const column = index % size
-    const neighbors = [column + 1 < size ? index + 1 : -1, index + size < board.length ? index + size : -1]
+    const column = index % columns
+    const neighbors = [
+      column + 1 < columns ? index + 1 : -1,
+      index + columns < rows * columns ? index + columns : -1,
+    ]
     for (const neighbor of neighbors) {
       if (neighbor < 0) continue
       const second = board[neighbor]
@@ -41,7 +45,7 @@ function* legalPairs(state: LegalCommandState, inFlightIds: ReadonlySet<number>)
         first: { index, id: first.id },
         second: { index: neighbor, id: second.id },
       }
-      if (!validateCommand(game, inFlightIds, canonical, size)) continue
+      if (!validateCommand(game, inFlightIds, canonical, columns, rows)) continue
       yield {
         canonical,
         reverse: {

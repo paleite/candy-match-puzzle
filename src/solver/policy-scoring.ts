@@ -1,8 +1,9 @@
 import { planColorBombActivation } from '../domain/color-bomb'
 import { planCombination } from '../domain/combinations'
-import { type Board, type Candy, type Game, size } from '../domain/core'
+import { type Board, type Candy, type Game, isCandy } from '../domain/core'
 import { areaCells } from '../domain/effects'
 import { canBeRemovedByEffect, isTemporaryWrapped } from '../domain/eligibility'
+import { geometryOfTopology } from '../domain/geometry'
 import { createSwapDescriptor, type SwapCommand } from '../domain/interaction'
 import { deriveItemRng } from '../domain/random'
 import { objectiveState } from '../domain/scoring'
@@ -103,6 +104,7 @@ export function visiblePolicyState(game: Game): VisiblePolicyGame {
     frosting: game.frosting,
     chocolate: game.chocolate,
     overlay: game.overlay,
+    features: game.features,
     lastSwap: game.lastSwap,
     moves: game.moves,
     remaining: game.remaining,
@@ -232,14 +234,14 @@ function createProgressTracker(state: VisiblePolicyGame, board: Board): Tracker 
     direct(index, suppress = NO_SUPPRESS) {
       const occupant = cells[index]
       const blocked = (overlay[index] ?? 0) > 0
-      if (occupant?.special && !blocked && !activated.has(occupant.id) && !suppress.has(occupant.id)) {
+      if (isCandy(occupant) && occupant.special && !blocked && !activated.has(occupant.id) && !suppress.has(occupant.id)) {
         activated.add(occupant.id)
         activationCounts[occupant.special]++
       }
       if (blocked) {
         overlay[index]! -= 1
         progress.overlay += 1
-      } else if (occupant && canBeRemovedByEffect(occupant)) {
+      } else if (occupant && isCandy(occupant) && canBeRemovedByEffect(occupant)) {
         cells[index] = null
         removed.add(index)
         if (occupant.licorice) progress.licorice += 1
@@ -263,7 +265,7 @@ function createProgressTracker(state: VisiblePolicyGame, board: Board): Tracker 
     },
     adjacent(index) {
       const occupant = cells[index]
-      if (occupant?.licorice) {
+      if (isCandy(occupant) && occupant.licorice) {
         cells[index] = null
         removed.add(index)
         progress.licorice += 1
@@ -279,8 +281,8 @@ function createProgressTracker(state: VisiblePolicyGame, board: Board): Tracker 
     },
     convert(index, special) {
       const occupant = cells[index]
-      if (!occupant) return
-      cells[index] = { ...occupant, special } as Candy
+      if (!isCandy(occupant)) return
+      cells[index] = { ...occupant, special }
     },
     progress() {
       return { ...progress }
@@ -357,11 +359,12 @@ function evaluateCombinationCommand(
   state: VisiblePolicyGame,
   command: SwapCommand,
   board: Board,
+  left: Candy,
+  right: Candy,
 ): VisibleEvaluation {
+  const geometry = geometryOfTopology(state.level.topology)
   const swapped: VisiblePolicyGame = { ...state, board }
   const swappedGame = swapped as unknown as Game
-  const left = board[command.first.index]!
-  const right = board[command.second.index]!
   const plan = planCombination(swappedGame, command.first.index, command.second.index)
   const kind = classifyCombination(left.special!, right.special!)
   const suppressed = new Set([left.id, right.id])
@@ -395,7 +398,7 @@ function evaluateCombinationCommand(
     progress = addProgress(progress, fishExpectedProgress(state, board, excluded, entry))
   }
   for (const request of plan.temporaryWrapped) {
-    const cells = areaCells(size, request.index, request.radius)
+    const cells = areaCells(geometry.rows, geometry.columns, request.index, request.radius)
       .filter(index => state.level.topology.playable[index])
     progress = addProgress(progress, estimateCellsProgress(state, board, cells))
   }
@@ -412,7 +415,7 @@ function evaluateCombinationCommand(
   const activations = { ...ZERO_COUNTS }
   activations[left.special!]++
   activations[right.special!]++
-  const preservedSpecials = Math.max(0, state.board.filter(occupant => occupant?.special).length - 2)
+  const preservedSpecials = Math.max(0, state.board.filter(occupant => isCandy(occupant) && occupant.special).length - 2)
   return {
     progress,
     creations: {},
@@ -438,14 +441,15 @@ export function evaluateVisibleCommand(state: VisiblePolicyGame, command: SwapCo
   }
   const left = state.board[command.first.index]!
   const right = state.board[command.second.index]!
-  if (left.special && right.special) return evaluateCombinationCommand(state, command, board)
+  if (isCandy(left) && isCandy(right) && left.special && right.special) return evaluateCombinationCommand(state, command, board, left, right)
 
+  const geometry = geometryOfTopology(state.level.topology)
   const swapped: VisiblePolicyGame = { ...state, board }
   const view = swapped as unknown as Game
   const tracker = createProgressTracker(state, board)
-  const matchGroups = groups(board, size)
+  const matchGroups = groups(board, geometry.columns, geometry.rows)
   const creations = { ...ZERO_COUNTS }
-  const descriptor = createSwapDescriptor(command)
+  const descriptor = createSwapDescriptor(command, false, geometry.columns)
   let matchCells = 0
   for (const group of matchGroups) {
     matchCells += group.cells.length
@@ -456,20 +460,23 @@ export function evaluateVisibleCommand(state: VisiblePolicyGame, command: SwapCo
     for (const index of effect.adjacent ?? []) tracker.adjacent(index)
   }
 
-  const specialOccupant = left.special ?? right.special
-  const partner = left.special ? right : left
-  const anchor = left.special ? command.second.index : command.first.index
+  const leftCandy = isCandy(left) ? left : undefined
+  const rightCandy = isCandy(right) ? right : undefined
+  const specialOccupant = leftCandy?.special ?? rightCandy?.special
+  const partner = leftCandy?.special ? right : left
+  const anchor = leftCandy?.special ? command.second.index : command.first.index
   let extraProgress: ObjectiveProgress = { target: 0, jelly: 0, frosting: 0, chocolate: 0, overlay: 0, licorice: 0 }
   const activations = { ...invertedCounts(tracker.activations()) }
   const extraActivatedIds = new Set<number>()
   if (specialOccupant === 'bomb' || specialOccupant === 'fish') {
-    const ordinaryPartner = !partner.special && !partner.licorice && !isTemporaryWrapped(partner)
+    const partnerCandy = isCandy(partner) ? partner : undefined
+    const ordinaryPartner = partnerCandy !== undefined && !partnerCandy.special && !partnerCandy.licorice && !isTemporaryWrapped(partnerCandy)
     const matchedAnchor = matchGroups.some(group => group.cells.includes(anchor))
-    if (ordinaryPartner && (specialOccupant === 'bomb' || !matchedAnchor)) {
+    if (partnerCandy && ordinaryPartner && (specialOccupant === 'bomb' || !matchedAnchor)) {
       const occupant = board[anchor]
       if (occupant) extraActivatedIds.add(occupant.id)
       if (specialOccupant === 'bomb') {
-        const plan = planColorBombActivation(view, anchor, partner.color)
+        const plan = planColorBombActivation(view, anchor, partnerCandy.color)
         const suppress = new Set([plan.occupantId])
         tracker.direct(anchor, suppress)
         const targets = new Set(plan.targetIds)
@@ -490,7 +497,7 @@ export function evaluateVisibleCommand(state: VisiblePolicyGame, command: SwapCo
   const creationCounts = countsFromRecord(creations)
   const activatedIds = new Set([...tracker.activatedIds(), ...extraActivatedIds])
   let preservedSpecials = 0
-  for (const occupant of state.board) if (occupant?.special && !activatedIds.has(occupant.id)) preservedSpecials++
+  for (const occupant of state.board) if (isCandy(occupant) && occupant.special && !activatedIds.has(occupant.id)) preservedSpecials++
   const progressScore = objectiveUnits(progress) * 25
     + progress.chocolate * 15
     + progress.overlay * 10
@@ -519,18 +526,19 @@ export function evaluateVisibleCommand(state: VisiblePolicyGame, command: SwapCo
 
 /** Potential of a visible board to hold or expose a strong special pair. */
 export function specialPairPotential(state: VisiblePolicyGame): number {
+  const columns = geometryOfTopology(state.level.topology).columns
   const specials: { index: number; special: Special }[] = []
   for (let index = 0; index < state.board.length; index++) {
     const occupant = state.board[index]
-    if (occupant?.special && (state.overlay[index] ?? 0) === 0) specials.push({ index, special: occupant.special })
+    if (isCandy(occupant) && occupant.special && (state.overlay[index] ?? 0) === 0) specials.push({ index, special: occupant.special })
   }
   let best = 0
   for (let left = 0; left < specials.length; left++) {
     for (let right = left + 1; right < specials.length; right++) {
       const leftEntry = specials[left]!
       const rightEntry = specials[right]!
-      const distance = Math.abs(Math.floor(leftEntry.index / size) - Math.floor(rightEntry.index / size))
-        + Math.abs((leftEntry.index % size) - (rightEntry.index % size))
+      const distance = Math.abs(Math.floor(leftEntry.index / columns) - Math.floor(rightEntry.index / columns))
+        + Math.abs((leftEntry.index % columns) - (rightEntry.index % columns))
       if (distance > 2) continue
       const base = COMBO_BASE[classifyCombination(leftEntry.special, rightEntry.special)]
       const factor = distance === 1 ? 0.75 : 0.2
@@ -544,7 +552,7 @@ export function specialPairPotential(state: VisiblePolicyGame): number {
 export function comboKindOfMove(state: VisiblePolicyGame, command: SwapCommand): ComboKind | undefined {
   const left = state.board[command.first.index]
   const right = state.board[command.second.index]
-  if (!left?.special || !right?.special) return undefined
+  if (!isCandy(left) || !isCandy(right) || !left.special || !right.special) return undefined
   return classifyCombination(left.special, right.special)
 }
 
@@ -555,7 +563,7 @@ export function progressionUnitsFromStates(before: VisiblePolicyGame, after: Vis
   const afterChocolate = after.chocolate.filter(Boolean).length
   const beforeOverlay = before.overlay.reduce((total, layers) => total + layers, 0)
   const afterOverlay = after.overlay.reduce((total, layers) => total + layers, 0)
-  const licorice = (board: Board) => board.filter(occupant => occupant?.licorice).length
+  const licorice = (board: Board) => board.filter(occupant => isCandy(occupant) && occupant.licorice).length
   return {
     target: Math.max(0, beforeState.targetRemaining - afterState.targetRemaining),
     jelly: Math.max(0, beforeState.jellyRemaining - afterState.jellyRemaining),

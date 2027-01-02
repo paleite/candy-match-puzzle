@@ -1,5 +1,6 @@
-import type { Board, Candy, Color, Game, SwapDescriptor, TemporaryWrapped } from '../../src/domain/core'
+import { type Board, type Candy, type Color, type Game, isCandy, type SwapDescriptor, type TemporaryWrapped } from '../../src/domain/core'
 import { type EventQueue, type Phase, schedule, type ScheduledEvent } from '../../src/domain/event-queue'
+import { createFeatureState } from '../../src/domain/feature-state'
 import { createSwapDescriptor, type SwapCommand } from '../../src/domain/interaction'
 import { deriveItemRng } from '../../src/domain/random'
 import { createResolution, type Resolution, type ResolutionEvent } from '../../src/domain/resolution'
@@ -104,7 +105,7 @@ export function parseLayout(rows: readonly string[], idStart = 1): ParsedLayout 
           throw new Error(`Unknown layout modifier: ${token}`)
         }
       }
-      board[index] = candy as Candy
+      board[index] = candy
     }
   }
   return { board, overlay, jelly, frosting, chocolate, licorice, nextId, tokens }
@@ -154,7 +155,7 @@ export function verticalTopology(playable: readonly boolean[]): Topology {
       previous = index
     }
   }
-  return { playable: [...playable], dispensers, edges }
+  return { rows: BOARD_SIZE, columns: BOARD_SIZE, playable: [...playable], dispensers, edges }
 }
 
 export const BASE_COLOR_TOKENS = ['R', 'G', 'Y', 'P', 'B', 'O'] as const
@@ -186,6 +187,7 @@ export function makeGame(level: Level, board: Board, nextId: number, seed = leve
     frosting: [...level.frosting],
     chocolate: [...level.chocolate],
     overlay: [...level.overlay],
+    features: createFeatureState(level),
     seed: normalizedSeed,
     itemRng: deriveItemRng(normalizedSeed),
     lastSwap,
@@ -223,7 +225,10 @@ export function createFixture(options: FixtureOptions = {}): Fixture {
     game,
     resolution: createResolution(game),
     index: (row, column) => row * BOARD_SIZE + column,
-    occupantAt: (row, column) => game.board[row * BOARD_SIZE + column] ?? null,
+    occupantAt: (row, column) => {
+      const occupant = game.board[row * BOARD_SIZE + column]
+      return isCandy(occupant) ? occupant : null
+    },
     idAt: (row, column) => {
       const occupant = game.board[row * BOARD_SIZE + column]
       if (!occupant) throw new Error(`No occupant at ${row},${column}`)
@@ -237,7 +242,7 @@ export function withLastSwap(game: Game, firstIndex: number, secondIndex: number
   const second = game.board[secondIndex]
   if (!first || !second) throw new Error('Swap requires two occupants')
   const command: SwapCommand = { first: { index: firstIndex, id: first.id }, second: { index: secondIndex, id: second.id } }
-  return { ...game, lastSwap: createSwapDescriptor(command, failed) }
+  return { ...game, lastSwap: createSwapDescriptor(command, failed, game.level.topology.columns) }
 }
 
 export function withBoard(game: Game, layout: readonly string[], seed?: number): Game {

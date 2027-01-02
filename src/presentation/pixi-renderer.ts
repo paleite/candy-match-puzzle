@@ -3,18 +3,31 @@ import { Application, Container, Graphics, Rectangle, Text } from 'pixi.js'
 
 import { preloadArt, subscribeArt } from '../assets/art-loader'
 import type { EffectId } from '../assets/manifest'
-import { BoardBackdrop, type BoardMarker, type CandyAppearance, CellLayerArt, type CellLayerState, EMPTY_CELL_LAYERS, OccupantArt } from '../assets/pixi-art'
+import {
+  BoardBackdrop,
+  type BoardMarker,
+  type CandyAppearance,
+  type CellFeatureOverlay,
+  CellLayerArt,
+  type CellLayerState,
+  EMPTY_CELL_FEATURE,
+  EMPTY_CELL_LAYERS,
+  featureOverlayKey,
+  OccupantArt,
+} from '../assets/pixi-art'
 import { createBoardEffect } from '../assets/pixi-effects'
-import { type Color, type Game, size } from '../domain/core'
+import type { Color, Game } from '../domain/core'
+import type { FeatureState } from '../domain/feature-state'
 import type { OccupantReference } from '../domain/interaction'
-import type { RecordedAppearance, RecordedOccupant, RecordingHud, RecordingState } from '../domain/recording'
+import { projectRecordingState, type RecordedAppearance, type RecordedOccupant, type RecordingHud, type RecordingState } from '../domain/recording'
 import { bombTargetColor } from '../domain/special-effects'
 import type { PlanOperation, PresentationPlan } from './plan'
 import type { PresentationRenderer, RendererHandle } from './player'
 import { PRESENTATION_TIMING } from './timing'
 
 const cellSize = 64
-const extent = size * cellSize
+/** Legacy 8x8 extent export; runtime board geometry is derived from level topology. */
+const extent = 8 * cellSize
 const crushColors: Readonly<Record<Color, number>> = {
   red: 0xe83c53,
   blue: 0x3297ee,
@@ -34,17 +47,223 @@ type MutableState = {
   occupants: Map<number, MutableOccupant>
   layers: { jelly: number[]; frosting: number[]; chocolate: boolean[]; overlay: number[] }
   hud: RecordingHud
+  rows?: number
+  columns?: number
+  features?: FeatureState
+  timeRemaining?: number
 }
+
+type MutableCellFeature = { -readonly [Key in keyof CellFeatureOverlay]: CellFeatureOverlay[Key] }
 
 function toArtAppearance(appearance: RecordedAppearance): CandyAppearance {
   return {
-    color: appearance.color,
+    ...(appearance.color !== undefined ? { color: appearance.color } : {}),
+    ...(appearance.ingredient !== undefined ? { ingredient: appearance.ingredient } : {}),
     ...(appearance.special ? { special: appearance.special } : {}),
     ...(appearance.licorice ? { licorice: true } : {}),
     ...(appearance.temporary === 'wrapped'
       ? { temporary: { kind: 'wrapped' as const, countdown: 0, radius: 1, sourceId: 0, createdTick: 0, causes: [] } }
       : {}),
+    ...(appearance.modifier !== undefined ? { modifier: appearance.modifier } : {}),
+    ...(appearance.bombCountdown !== undefined ? { bombCountdown: appearance.bombCountdown } : {}),
   }
+}
+
+function cloneFeatureState(features: FeatureState): FeatureState {
+  return {
+    orderLocks: features.orderLocks.map(lock => ({ ...lock, cells: [...lock.cells] })),
+    sugarChests: features.sugarChests.map(chest => ({ ...chest })),
+    magicMixers: features.magicMixers.map(mixer => ({ ...mixer, elements: [...mixer.elements] })),
+    cannons: features.cannons.map(cannon => ({ ...cannon, ammo: [...cannon.ammo] })),
+    gates: features.gates.map(gate => ({ ...gate })),
+    portals: features.portals.map(portal => ({ ...portal })),
+    skulls: features.skulls.map(skull => ({ ...skull, pedestals: [...skull.pedestals] })),
+    cobras: features.cobras.map(cobra => ({ ...cobra, path: [...cobra.path] })),
+    wrappers: features.wrappers.map(wrapper => ({ ...wrapper, cells: [...wrapper.cells], ribbons: [...wrapper.ribbons] })),
+    tileGroups: features.tileGroups.map(group => group.type === 'colorCluster'
+      ? { ...group, cells: [...group.cells], pieces: group.pieces.map(piece => ({ ...piece })) }
+      : { ...group, cells: [...group.cells] }),
+    cakeBombs: features.cakeBombs.map(bomb => ({ ...bomb, cells: [...bomb.cells] })),
+    fallingIcing: features.fallingIcing.map(ice => ({ ...ice })),
+    licoriceSquares: [...features.licoriceSquares],
+    licoriceLocks: [...features.licoriceLocks],
+    marmalade: [...features.marmalade],
+    ...(features.frog ? { frog: { ...features.frog } } : {}),
+    ...(features.moonstruck ? { moonstruck: { ...features.moonstruck } } : {}),
+    owlMode: features.owlMode,
+    ...(features.rainbowRapids
+      ? { rainbowRapids: { ...features.rainbowRapids, path: [...features.rainbowRapids.path], cleared: [...features.rainbowRapids.cleared] } }
+      : {}),
+    orders: features.orders.map(order => ({ ...order })),
+    ingredientCollectors: [...features.ingredientCollectors],
+    ingredientsCollected: features.ingredientsCollected,
+    ingredientsTarget: features.ingredientsTarget,
+    ingredientsSpawned: features.ingredientsSpawned,
+    metrics: { ...features.metrics },
+  }
+}
+
+function buildFeatureOverlays(features: FeatureState, columns: number, rows: number): ReadonlyMap<number, CellFeatureOverlay> {
+  const cells = columns * rows
+  const overlays = new Map<number, MutableCellFeature>()
+  const at = (cell: number): MutableCellFeature | null => {
+    if (!Number.isInteger(cell) || cell < 0 || cell >= cells) return null
+    let overlay = overlays.get(cell)
+    if (!overlay) {
+      overlay = { ...EMPTY_CELL_FEATURE }
+      overlays.set(cell, overlay)
+    }
+    return overlay
+  }
+  for (const lock of features.orderLocks) {
+    if (lock.unlocked) continue
+    for (const cell of lock.cells) {
+      const overlay = at(cell)
+      if (overlay) overlay.orderLockItem = lock.item
+    }
+  }
+  for (const chest of features.sugarChests) {
+    if (chest.removed || chest.layers <= 0) continue
+    const overlay = at(chest.cell)
+    if (overlay) overlay.sugarChestLayers = chest.layers
+  }
+  for (const mixer of features.magicMixers) {
+    if (mixer.removed) continue
+    const overlay = at(mixer.cell)
+    if (!overlay) continue
+    overlay.mixer = true
+    overlay.mixerElements = mixer.elements
+  }
+  for (const cannon of features.cannons) {
+    const overlay = at(cannon.cell)
+    if (!overlay) continue
+    overlay.cannon = true
+    overlay.cannonAmmo = cannon.ammo[cannon.cursor] ?? null
+  }
+  for (const gate of features.gates) {
+    const overlay = at(gate.from)
+    if (overlay) overlay.gateDirection = gate.direction
+  }
+  for (const [index, portal] of features.portals.entries()) {
+    for (const cell of [portal.a, portal.b]) {
+      const overlay = at(cell)
+      if (overlay) overlay.portalIndex = index
+    }
+  }
+  for (const skull of features.skulls) {
+    if (skull.destroyed) continue
+    const overlay = at(skull.cell)
+    if (overlay) overlay.skull = true
+  }
+  for (const cobra of features.cobras) {
+    if (cobra.done) continue
+    for (const cell of cobra.path) {
+      const overlay = at(cell)
+      if (overlay) overlay.cobraPath = true
+    }
+    const head = at(cobra.cell)
+    if (head) head.cobraSnake = true
+    const basket = at(cobra.basket)
+    if (basket) basket.cobraBasket = true
+  }
+  for (const wrapper of features.wrappers) {
+    if (wrapper.removed) continue
+    const color = wrapper.ribbons[0]
+    if (!color) continue
+    for (const cell of wrapper.cells) {
+      const overlay = at(cell)
+      if (overlay) overlay.wrapperColor = color
+    }
+  }
+  for (const group of features.tileGroups) {
+    if (group.removed) continue
+    if (group.type === 'gummyRope') {
+      if (group.layers <= 0) continue
+      for (const cell of group.cells) {
+        const overlay = at(cell)
+        if (overlay) overlay.gummyRopeLayers = group.layers
+      }
+    } else if (group.type === 'heavyLayered') {
+      if (group.layers <= 0) continue
+      for (const cell of group.cells) {
+        const overlay = at(cell)
+        if (overlay) overlay.heavyLayeredLayers = group.layers
+      }
+    } else if (group.type === 'colorCluster') {
+      for (const piece of group.pieces) {
+        if (piece.removed) continue
+        const overlay = at(piece.cell)
+        if (overlay) overlay.colorClusterColor = piece.color
+      }
+    } else if (group.strength > 0) {
+      for (const cell of group.cells) {
+        const overlay = at(cell)
+        if (overlay) overlay.nestStrength = group.strength
+      }
+    }
+  }
+  for (const bomb of features.cakeBombs) {
+    if (bomb.removed || bomb.layers <= 0) continue
+    for (const cell of bomb.cells) {
+      const overlay = at(cell)
+      if (overlay) overlay.cakeBombLayers = bomb.layers
+    }
+  }
+  for (const ice of features.fallingIcing) {
+    if (ice.removed || ice.layers <= 0) continue
+    const overlay = at(ice.cell)
+    if (overlay) overlay.fallingIcingLayers = ice.layers
+  }
+  for (let cell = 0; cell < Math.min(cells, features.licoriceSquares.length); cell++) {
+    if (!features.licoriceSquares[cell]) continue
+    const overlay = at(cell)
+    if (overlay) overlay.licoriceSquare = true
+  }
+  for (let cell = 0; cell < Math.min(cells, features.licoriceLocks.length); cell++) {
+    if (!features.licoriceLocks[cell]) continue
+    const overlay = at(cell)
+    if (overlay) overlay.licoriceLock = true
+  }
+  for (let cell = 0; cell < Math.min(cells, features.marmalade.length); cell++) {
+    const layers = features.marmalade[cell] ?? 0
+    if (layers <= 0) continue
+    const overlay = at(cell)
+    if (overlay) overlay.marmaladeLayers = layers
+  }
+  if (features.frog && !features.frog.done) {
+    const overlay = at(features.frog.cell)
+    if (overlay) {
+      overlay.frog = true
+      overlay.frogFed = features.frog.fed
+      overlay.frogStomach = features.frog.stomachSize
+    }
+  }
+  if (features.moonstruck?.active) {
+    for (let cell = 0; cell < cells; cell++) {
+      const overlay = at(cell)
+      if (overlay) overlay.moonstruck = true
+    }
+  }
+  if (features.owlMode) {
+    for (let cell = 0; cell < cells; cell++) {
+      const overlay = at(cell)
+      if (overlay) overlay.owlMode = true
+    }
+  }
+  if (features.rainbowRapids) {
+    const cleared = new Set(features.rainbowRapids.cleared)
+    for (const [position, cell] of features.rainbowRapids.path.entries()) {
+      const overlay = at(cell)
+      if (!overlay) continue
+      overlay.rainbowRapids = cleared.has(cell) ? 2 : 1
+      overlay.rainbowColorIndex = position
+    }
+  }
+  for (const cell of features.ingredientCollectors) {
+    const overlay = at(cell)
+    if (overlay) overlay.ingredientCollector = true
+  }
+  return overlays
 }
 
 type SpriteEntry = {
@@ -102,7 +321,9 @@ export type PixiStage = Readonly<{
 }>
 
 export function appearanceKey(appearance: RecordedAppearance): string {
-  return `${appearance.color}:${appearance.special ?? ''}:${appearance.licorice ?? false}:${appearance.temporary ?? ''}`
+  const base = `${appearance.color ?? ''}:${appearance.special ?? ''}:${appearance.licorice ?? false}:${appearance.temporary ?? ''}`
+  const extras = [appearance.ingredient ?? '', appearance.modifier ?? '', appearance.bombCountdown ?? '']
+  return extras.some(value => value !== '') ? `${base}:${extras.join(':')}` : base
 }
 
 export function cloneRecordingState(state: RecordingState): RecordingState {
@@ -115,6 +336,10 @@ export function cloneRecordingState(state: RecordingState): RecordingState {
       overlay: [...state.layers.overlay],
     },
     hud: { ...state.hud },
+    ...(state.rows !== undefined ? { rows: state.rows } : {}),
+    ...(state.columns !== undefined ? { columns: state.columns } : {}),
+    ...(state.features ? { features: cloneFeatureState(state.features) } : {}),
+    ...(state.timeRemaining !== undefined ? { timeRemaining: state.timeRemaining } : {}),
   }
 }
 
@@ -128,6 +353,10 @@ function mutableFrom(state: RecordingState): MutableState {
       overlay: [...state.layers.overlay],
     },
     hud: { ...state.hud },
+    ...(state.rows !== undefined ? { rows: state.rows } : {}),
+    ...(state.columns !== undefined ? { columns: state.columns } : {}),
+    ...(state.features ? { features: state.features } : {}),
+    ...(state.timeRemaining !== undefined ? { timeRemaining: state.timeRemaining } : {}),
   }
 }
 
@@ -141,11 +370,11 @@ function recordingFrom(state: MutableState): RecordingState {
       overlay: [...state.layers.overlay],
     },
     hud: { ...state.hud },
+    ...(state.rows !== undefined ? { rows: state.rows } : {}),
+    ...(state.columns !== undefined ? { columns: state.columns } : {}),
+    ...(state.features ? { features: cloneFeatureState(state.features) } : {}),
+    ...(state.timeRemaining !== undefined ? { timeRemaining: state.timeRemaining } : {}),
   }
-}
-
-function center(index: number): Readonly<{ x: number; y: number }> {
-  return { x: index % size * cellSize + 32, y: Math.floor(index / size) * cellSize + 32 }
 }
 
 class PixiSceneRenderer implements PresentationRenderer {
@@ -156,36 +385,117 @@ class PixiSceneRenderer implements PresentationRenderer {
   private readonly effectLayer = new Container()
   private readonly underLayer = new Container()
   private readonly overLayer = new Container()
-  private readonly backdrop = new BoardBackdrop(extent)
-  private readonly cellArts: CellLayerArt[]
-  private readonly currentCellLayers: CellLayerState[]
+  private backdrop: BoardBackdrop
+  private cellArts: CellLayerArt[] = []
+  private currentCellLayers: CellLayerState[] = []
   private readonly sprites = new Map<number, SpriteEntry>()
   private readonly busy = new Set<number>()
   private readonly handles = new Set<RendererHandle>()
   private stateData: MutableState
+  private rows: number
+  private columns: number
+  private featureCache: Readonly<{
+    features: FeatureState
+    columns: number
+    rows: number
+    overlays: ReadonlyMap<number, CellFeatureOverlay>
+  }> | null = null
   private disposed = false
   private renderQueued = false
 
   constructor(app: Application, host: PixiStageHost, initial: RecordingState) {
     this.app = app
     this.host = host
+    const topology = host.getGame().level.topology
+    this.rows = Number.isInteger(topology.rows) && topology.rows > 0 ? topology.rows : 8
+    this.columns = Number.isInteger(topology.columns) && topology.columns > 0 ? topology.columns : 8
     this.stateData = mutableFrom(initial)
-    this.cellArts = Array.from({ length: size * size }, (_, index) => new CellLayerArt(index % size * cellSize, Math.floor(index / size) * cellSize, cellSize))
-    this.currentCellLayers = Array.from({ length: size * size }, () => EMPTY_CELL_LAYERS)
+    this.backdrop = new BoardBackdrop(this.width, this.height)
     this.app.stage.addChild(this.backdrop.container, this.underLayer, this.boardLayer, this.overLayer, this.crushLayer, this.effectLayer)
-    for (const art of this.cellArts) {
-      this.underLayer.addChild(art.under)
-      this.overLayer.addChild(art.over)
-    }
+    this.buildCellArts()
+    this.applyViewGeometry()
     this.syncSprites()
+    this.backdrop.sync()
     this.syncCells()
     this.scheduleRender()
   }
 
-  setState(state: RecordingState): void {
-    if (this.disposed) return
+  private get width(): number {
+    return this.columns * cellSize
+  }
+
+  private get height(): number {
+    return this.rows * cellSize
+  }
+
+  private center(index: number): Readonly<{ x: number; y: number }> {
+    return { x: index % this.columns * cellSize + cellSize / 2, y: Math.floor(index / this.columns) * cellSize + cellSize / 2 }
+  }
+
+  private geometryFor(state: Pick<RecordingState, 'rows' | 'columns'>): Readonly<{ rows: number; columns: number }> {
+    const topology = this.host.getGame().level.topology
+    const rows = state.rows ?? topology.rows
+    const columns = state.columns ?? topology.columns
+    return {
+      rows: Number.isInteger(rows) && rows > 0 ? rows : 8,
+      columns: Number.isInteger(columns) && columns > 0 ? columns : 8,
+    }
+  }
+
+  private buildCellArts(): void {
+    for (let index = 0; index < this.columns * this.rows; index++) {
+      const art = new CellLayerArt(index % this.columns * cellSize, Math.floor(index / this.columns) * cellSize, cellSize)
+      this.cellArts.push(art)
+      this.currentCellLayers.push(EMPTY_CELL_LAYERS)
+      this.underLayer.addChild(art.under)
+      this.overLayer.addChild(art.over)
+    }
+  }
+
+  private disposeCellArts(): void {
+    this.underLayer.removeChildren()
+    this.overLayer.removeChildren()
+    for (const art of this.cellArts) art.destroy()
+    this.cellArts = []
+    this.currentCellLayers = []
+  }
+
+  private applyViewGeometry(): void {
+    const width = this.width
+    const height = this.height
+    this.app.renderer.resize(width, height)
+    this.app.stage.hitArea = new Rectangle(0, 0, width, height)
+    const canvas = this.app.canvas
+    canvas.style.width = '100%'
+    canvas.style.height = 'auto'
+    canvas.style.touchAction = 'none'
+    canvas.style.display = 'block'
+  }
+
+  private ensureGeometry(rows: number, columns: number): boolean {
+    const nextRows = Number.isInteger(rows) && rows > 0 ? rows : 8
+    const nextColumns = Number.isInteger(columns) && columns > 0 ? columns : 8
+    if (nextRows === this.rows && nextColumns === this.columns) return false
     this.cancelActive()
     this.clearSprites()
+    this.disposeCellArts()
+    this.rows = nextRows
+    this.columns = nextColumns
+    this.backdrop.container.parent?.removeChild(this.backdrop.container)
+    this.backdrop.destroy()
+    this.backdrop = new BoardBackdrop(this.width, this.height)
+    this.app.stage.addChildAt(this.backdrop.container, 0)
+    this.buildCellArts()
+    this.applyViewGeometry()
+    return true
+  }
+
+  setState(state: RecordingState): void {
+    if (this.disposed) return
+    const geometry = this.geometryFor(state)
+    this.cancelActive()
+    this.clearSprites()
+    this.ensureGeometry(geometry.rows, geometry.columns)
     this.stateData = mutableFrom(state)
     this.syncSprites()
     this.backdrop.sync()
@@ -195,8 +505,10 @@ class PixiSceneRenderer implements PresentationRenderer {
 
   applyState(state: RecordingState): void {
     if (this.disposed) return
+    const geometry = this.geometryFor(state)
     this.cancelActive()
     this.clearSprites()
+    this.ensureGeometry(geometry.rows, geometry.columns)
     this.stateData = mutableFrom(state)
     this.syncSprites()
     this.backdrop.sync()
@@ -246,6 +558,8 @@ class PixiSceneRenderer implements PresentationRenderer {
 
   refresh(): void {
     if (this.disposed) return
+    const geometry = this.geometryFor(this.stateData)
+    if (this.ensureGeometry(geometry.rows, geometry.columns)) this.syncSprites()
     this.backdrop.sync()
     for (const sprite of this.sprites.values()) {
       sprite.art.sync(toArtAppearance(sprite.appearance))
@@ -268,12 +582,12 @@ class PixiSceneRenderer implements PresentationRenderer {
   }
 
   canSelect(index: number, id: number): boolean {
-    if (this.disposed || index < 0 || index >= size * size) return false
+    if (this.disposed || index < 0 || index >= this.columns * this.rows) return false
     const sprite = this.sprites.get(id)
     if (!sprite || sprite.removing || this.busy.has(id) || sprite.cell !== index) return false
     const container = sprite.art.container
     if (!container.parent || !container.visible) return false
-    const point = center(index)
+    const point = this.center(index)
     return Math.hypot(container.x - point.x, container.y - point.y) <= cellSize / 2
   }
 
@@ -381,7 +695,7 @@ class PixiSceneRenderer implements PresentationRenderer {
       this.sprites.delete(occupant.id)
     }
     const art = new OccupantArt()
-    const point = center(occupant.cell)
+    const point = this.center(occupant.cell)
     art.container.position.set(point.x, point.y)
     art.sync(toArtAppearance(occupant.appearance))
     art.container.visible = visible
@@ -415,7 +729,21 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
     const occupantsByCell = new Map<number, RecordedOccupant>()
     for (const occupant of this.stateData.occupants.values()) occupantsByCell.set(occupant.cell, occupant)
-    for (let index = 0; index < size * size; index++) {
+    let featureOverlays: ReadonlyMap<number, CellFeatureOverlay> | null = null
+    if (this.stateData.features) {
+      if (this.featureCache
+        && this.featureCache.features === this.stateData.features
+        && this.featureCache.columns === this.columns
+        && this.featureCache.rows === this.rows) {
+        featureOverlays = this.featureCache.overlays
+      } else {
+        const overlays = buildFeatureOverlays(this.stateData.features, this.columns, this.rows)
+        this.featureCache = { features: this.stateData.features, columns: this.columns, rows: this.rows, overlays }
+        featureOverlays = overlays
+      }
+    }
+    const cells = this.columns * this.rows
+    for (let index = 0; index < cells; index++) {
       const art = this.cellArts[index]
       if (!art) continue
       const playable = topology.playable[index] === true
@@ -428,6 +756,8 @@ class PixiSceneRenderer implements PresentationRenderer {
       let marker: BoardMarker = 'none'
       if (entrances.has(index)) marker = 'portal-entrance'
       else if (exits.has(index)) marker = 'portal-exit'
+      const feature = featureOverlays?.get(index) ?? EMPTY_CELL_FEATURE
+      const featureKey = feature === EMPTY_CELL_FEATURE ? '' : featureOverlayKey(feature)
       const state: CellLayerState = {
         playable: true,
         marker,
@@ -439,6 +769,8 @@ class PixiSceneRenderer implements PresentationRenderer {
         selected: selected?.index === index && occupant?.id === selected.id,
         targeted: selectedBombColor !== null && !!occupant && !occupant.appearance.licorice && occupant.appearance.special !== 'bomb' && occupant.appearance.color === selectedBombColor,
         targetColor: selectedBombColor,
+        feature,
+        featureKey,
       }
       art.sync(state)
       this.currentCellLayers[index] = state
@@ -533,10 +865,10 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
     if (!first || !second) return null
     this.syncCells()
-    const firstHome = center(event.command.first.index)
-    const secondHome = center(event.command.second.index)
-    const firstOther = center(event.command.second.index)
-    const secondOther = center(event.command.first.index)
+    const firstHome = this.center(event.command.first.index)
+    const secondHome = this.center(event.command.second.index)
+    const firstOther = this.center(event.command.second.index)
+    const secondOther = this.center(event.command.first.index)
     const firstContainer = first.art.container
     const secondContainer = second.art.container
     if (operation.duration <= 0) {
@@ -603,7 +935,7 @@ class PixiSceneRenderer implements PresentationRenderer {
   }
 
   private animateMove(sprite: SpriteEntry, cell: number, duration: number, shuffle: boolean): RendererHandle | null {
-    const destination = center(cell)
+    const destination = this.center(cell)
     const container = sprite.art.container
     if (duration <= 0) {
       container.position.set(destination.x, destination.y)
@@ -654,7 +986,7 @@ class PixiSceneRenderer implements PresentationRenderer {
     const sprite = this.createSprite(occupant, true)
     this.syncCells()
     this.scheduleRender()
-    if (event.source === 'dispenser' && event.cell < size) {
+    if (event.source === 'dispenser' && event.cell < this.columns) {
       // The board-sized Pixi canvas clips the incoming full-size candy.
       sprite.art.container.y -= cellSize
       return this.animateMove(sprite, event.cell, operation.duration, false)
@@ -672,7 +1004,7 @@ class PixiSceneRenderer implements PresentationRenderer {
     this.stateData.occupants.set(occupant.id, occupant)
     const revealAt = operation.milestones.reveal ?? operation.duration
     const existing = this.sprites.get(occupant.id)
-    const point = center(event.anchor)
+    const point = this.center(event.anchor)
     let sprite: SpriteEntry
     if (existing) {
       // In-place creation reconfigures the anchor occupant. Keep its existing
@@ -892,7 +1224,7 @@ class PixiSceneRenderer implements PresentationRenderer {
       },
     })
     label.anchor.set(0.5)
-    const point = event.phase === 'move' && event.cell !== undefined ? center(event.cell) : { x: extent / 2, y: extent / 2 }
+    const point = event.phase === 'move' && event.cell !== undefined ? this.center(event.cell) : { x: this.width / 2, y: this.height / 2 }
     label.position.set(point.x, point.y)
     this.effectLayer.addChild(label)
     const tracker: { current?: TrackedHandle } = {}
@@ -924,7 +1256,7 @@ class PixiSceneRenderer implements PresentationRenderer {
   ): RendererHandle {
     const colorAt = (cell: number): number | undefined => {
       for (const sprite of this.sprites.values()) {
-        if (sprite.cell === cell) return crushColors[sprite.appearance.color]
+        if (sprite.cell === cell && sprite.appearance.color !== undefined) return crushColors[sprite.appearance.color]
       }
       return undefined
     }
@@ -941,7 +1273,14 @@ class PixiSceneRenderer implements PresentationRenderer {
     }
     const playback = createBoardEffect(
       event,
-      { extent, gridSize: size, center, colorAt },
+      {
+        width: this.width,
+        height: this.height,
+        columns: this.columns,
+        rows: this.rows,
+        center: index => this.center(index),
+        colorAt,
+      },
       this.scheduleRender,
       () => { settle() },
       delay,
@@ -966,41 +1305,18 @@ class PixiSceneRenderer implements PresentationRenderer {
 
 export async function mountPixiStage(container: HTMLElement, host: PixiStageHost): Promise<PixiStage> {
   const app = new Application()
-  await app.init({ width: extent, height: extent, background: 0x4b3e66, antialias: true, autoStart: false, sharedTicker: false })
   const initialGame = host.getGame()
-  const initialState: RecordingState = {
-    occupants: initialGame.board.flatMap((candy, cell) => candy
-      ? [{
-          id: candy.id,
-          cell,
-          appearance: {
-            color: candy.color,
-            ...(candy.special ? { special: candy.special } : {}),
-            ...(candy.licorice ? { licorice: true as const } : {}),
-            ...(candy.temporary?.kind === 'wrapped' ? { temporary: 'wrapped' as const } : {}),
-          },
-        }]
-      : []),
-    layers: {
-      jelly: [...initialGame.jelly],
-      frosting: [...initialGame.frosting],
-      chocolate: [...initialGame.chocolate],
-      overlay: [...initialGame.overlay],
-    },
-    hud: {
-      score: initialGame.score,
-      moves: initialGame.moves,
-      remaining: initialGame.remaining,
-      status: initialGame.status,
-    },
-  }
+  const topology = initialGame.level.topology
+  const columns = Number.isInteger(topology.columns) && topology.columns > 0 ? topology.columns : 8
+  const rows = Number.isInteger(topology.rows) && topology.rows > 0 ? topology.rows : 8
+  const width = columns * cellSize
+  const height = rows * cellSize
+  await app.init({ width, height, background: 0x4b3e66, antialias: true, autoStart: false, sharedTicker: false })
+  const initialState = projectRecordingState(initialGame)
   const renderer = new PixiSceneRenderer(app, host, initialState)
-  app.canvas.style.width = '100%'
-  app.canvas.style.touchAction = 'none'
-  app.canvas.style.display = 'block'
   container.appendChild(app.canvas)
   app.stage.eventMode = 'static'
-  app.stage.hitArea = new Rectangle(0, 0, extent, extent)
+  app.stage.hitArea = new Rectangle(0, 0, width, height)
   const unsubscribe = subscribeArt(() => renderer.refresh())
   void preloadArt()
   return {
@@ -1020,5 +1336,5 @@ export async function mountPixiStage(container: HTMLElement, host: PixiStageHost
   }
 }
 
-export { cellSize,extent, PixiSceneRenderer }
+export { cellSize, extent, PixiSceneRenderer }
 export type { PresentationPlan }

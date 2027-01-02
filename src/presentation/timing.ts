@@ -110,24 +110,32 @@ export const PRESENTATION_TIMING: PresentationTiming = Object.freeze({
   extraMovesPerMoveSeconds: 0.055,
 })
 
+/**
+ * Distance along a stripe line for any board shape. `columns` is the row stride
+ * (both horizontal wrap and vertical row grouping); `rows` is accepted so
+ * callers can pass full geometry and defaults to `columns` for legacy scalar calls.
+ */
 export function stripePropagationSeconds(
   anchor: number,
   target: number,
   special: 'horizontal' | 'vertical',
-  gridSize: number,
+  columns: number,
   timing: PresentationTiming = PRESENTATION_TIMING,
+  rows: number = columns,
 ): number {
+  if (!Number.isFinite(columns) || columns <= 0 || !Number.isFinite(rows) || rows <= 0) return 0
   return special === 'horizontal'
-    ? Math.abs(anchor % gridSize - target % gridSize) * timing.stripeRowCellSeconds
-    : Math.abs(Math.floor(anchor / gridSize) - Math.floor(target / gridSize)) * timing.stripeColumnCellSeconds
+    ? Math.abs(anchor % columns - target % columns) * timing.stripeRowCellSeconds
+    : Math.abs(Math.floor(anchor / columns) - Math.floor(target / columns)) * timing.stripeColumnCellSeconds
 }
 
 export function stripeImpactSeconds(
   anchor: number,
   target: number,
   special: 'horizontal' | 'vertical',
-  gridSize: number,
+  columns: number,
   timing: PresentationTiming = PRESENTATION_TIMING,
+  rows: number = columns,
 ): number {
-  return timing.stripeAnticipationSeconds + stripePropagationSeconds(anchor, target, special, gridSize, timing)
+  return timing.stripeAnticipationSeconds + stripePropagationSeconds(anchor, target, special, columns, timing, rows)
 }

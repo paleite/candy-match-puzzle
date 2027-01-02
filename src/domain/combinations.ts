@@ -1,6 +1,7 @@
-import type { Color, Game, TemporaryWrappedRequest } from './core'
+import { type Color, type Game, isCandy, type TemporaryWrappedRequest } from './core'
 import { areaCells, type Axis, stripeCells } from './effects'
 import { isTemporaryWrapped } from './eligibility'
+import { geometryOfTopology } from './geometry'
 import type { Special } from './specials'
 
 export type WrappedStripeCause = Readonly<{ orientation: Axis; anchor: number; occupantId: number }>
@@ -29,7 +30,8 @@ export type CombinationPlan = Readonly<{
 /** Plan the immediate effects; the resolver owns damage, RNG and delayed execution. */
 export function planCombination(game: Game, source: number, destination: number): CombinationPlan {
   const left = game.board[source], right = game.board[destination]
-  if (!left?.special || !right?.special) throw new Error('Combination requires two specials')
+  if (!isCandy(left) || !isCandy(right) || !left.special || !right.special) throw new Error('Combination requires two specials')
+  const geometry = geometryOfTopology(game.level.topology)
   const footprints: number[][] = []
   const causes: (WrappedStripeCause | undefined)[] = []
   const conversions: { occupantId: number; special: Special }[] = []
@@ -47,7 +49,7 @@ export function planCombination(game: Game, source: number, destination: number)
     const special = partner.special!
     let stripeConversions = 0
     for (const occupant of game.board) {
-      if (!occupant || isTemporaryWrapped(occupant) || occupant.licorice || occupant.special === 'bomb' || occupant.color !== partner.color || occupant.id === left.id || occupant.id === right.id) continue
+      if (!isCandy(occupant) || isTemporaryWrapped(occupant) || occupant.licorice || occupant.special === 'bomb' || occupant.color !== partner.color || occupant.id === left.id || occupant.id === right.id) continue
       // Flash Color Bomb + Striped keeps existing line/column specials at their
       // original orientation and only alternates newly created temporary stripes.
       if (isStripe(special) && (occupant.special === 'horizontal' || occupant.special === 'vertical')) {
@@ -60,7 +62,7 @@ export function planCombination(game: Game, source: number, destination: number)
     const partner = left.special === 'fish' ? right.special : left.special
     fish.push(...Array<Special | undefined>(partner === 'fish' ? 3 : 1).fill(partner === 'fish' ? undefined : partner))
   } else if (left.special === 'wrapped' && right.special === 'wrapped') {
-    footprints.push(areaCells(8, destination, 2))
+    footprints.push(areaCells(geometry.rows, geometry.columns, destination, 2))
     causes.push(undefined)
     wrappedWrapped = { special: 'wrapped', anchor: destination, occupantId: right.id }
     temporaryWrapped.push({ index: destination, color: right.color, radius: 2, sourceId: right.id })
@@ -68,17 +70,17 @@ export function planCombination(game: Game, source: number, destination: number)
     const wrapped = left.special === 'wrapped' ? left : right
     const stripe = left.special === 'wrapped' ? right : left
     const stripeAxis = stripe.special as Axis
-    const centerRow = Math.floor(destination / 8)
-    const centerColumn = destination % 8
-    const rows = [centerRow - 1, centerRow, centerRow + 1].filter(row => row >= 0 && row < 8)
-    const columns = [centerColumn - 1, centerColumn, centerColumn + 1].filter(column => column >= 0 && column < 8)
+    const centerRow = Math.floor(destination / geometry.columns)
+    const centerColumn = destination % geometry.columns
+    const rows = [centerRow - 1, centerRow, centerRow + 1].filter(row => row >= 0 && row < geometry.rows)
+    const columns = [centerColumn - 1, centerColumn, centerColumn + 1].filter(column => column >= 0 && column < geometry.columns)
     const rowLines = rows.map(row => {
-      const anchor = row * 8 + centerColumn
-      return { cells: stripeCells(game.board, 8, anchor, 'horizontal'), cause: { orientation: 'horizontal' as const, anchor, occupantId: wrapped.id } }
+      const anchor = row * geometry.columns + centerColumn
+      return { cells: stripeCells(game.board, geometry.columns, anchor, 'horizontal', geometry.rows), cause: { orientation: 'horizontal' as const, anchor, occupantId: wrapped.id } }
     })
     const columnLines = columns.map(column => {
-      const anchor = centerRow * 8 + column
-      return { cells: stripeCells(game.board, 8, anchor, 'vertical'), cause: { orientation: 'vertical' as const, anchor, occupantId: wrapped.id } }
+      const anchor = centerRow * geometry.columns + column
+      return { cells: stripeCells(game.board, geometry.columns, anchor, 'vertical', geometry.rows), cause: { orientation: 'vertical' as const, anchor, occupantId: wrapped.id } }
     })
     const ordered = stripeAxis === 'horizontal' ? [...rowLines, ...columnLines] : [...columnLines, ...rowLines]
     for (const line of ordered) {
@@ -89,7 +91,7 @@ export function planCombination(game: Game, source: number, destination: number)
   } else {
     stripeCross = true
     for (const orientation of ['horizontal', 'vertical'] as const) {
-      footprints.push(stripeCells(game.board, 8, destination, orientation))
+      footprints.push(stripeCells(game.board, geometry.columns, destination, orientation, geometry.rows))
       causes.push({ orientation, anchor: destination, occupantId: right.id })
     }
   }

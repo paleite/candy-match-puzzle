@@ -7,9 +7,10 @@ import {
   spendBooster,
   submitBooster,
 } from '../domain/boosters'
-import { createGame, type Game,size } from '../domain/core'
+import { createGame, type Game, isCandy, isIngredient } from '../domain/core'
 import { isTemporaryWrapped } from '../domain/eligibility'
 import { gameplayRules } from '../domain/gameplay-rules'
+import { geometryOfTopology } from '../domain/geometry'
 import {
   createSwapDescriptor,
   isFailedSwapAttempt,
@@ -513,7 +514,7 @@ export class VerifiedSession {
       if (canonicalJson(before[field]) !== canonicalJson(after[field])) return `gameplay resource ${field} changed`
     }
     if (expectedFailedSwap) {
-      if (canonicalJson(after.lastSwap) !== canonicalJson(createSwapDescriptor(expectedFailedSwap, true))) {
+      if (canonicalJson(after.lastSwap) !== canonicalJson(createSwapDescriptor(expectedFailedSwap, true, before.level.topology.columns))) {
         return 'rejected adjacent swap did not record the expected failed lastSwap descriptor'
       }
     } else if (canonicalJson(before.lastSwap) !== canonicalJson(after.lastSwap)) {
@@ -523,9 +524,10 @@ export class VerifiedSession {
   }
 
   private applySwapCommand(command: SwapCommand, commandIndex: number, beforeGame: Game): boolean {
+    const geometry = geometryOfTopology(beforeGame.level.topology)
     const base = createResolution(beforeGame, this.resolutionOptions())
     const initial = enqueueCommand(base, command)
-    const expectedAccepted = validateCommand(beforeGame, NO_IN_FLIGHT, command, size)
+    const expectedAccepted = validateCommand(beforeGame, NO_IN_FLIGHT, command, geometry.columns, geometry.rows)
     const turn: TurnContext = {
       kind: 'swap',
       beforeGame,
@@ -571,7 +573,7 @@ export class VerifiedSession {
         return false
       }
     } else {
-      const failedAttempt = isFailedSwapAttempt(beforeGame, NO_IN_FLIGHT, command, size)
+      const failedAttempt = isFailedSwapAttempt(beforeGame, NO_IN_FLIGHT, command, geometry.columns, geometry.rows)
       const difference = this.compareGameplayResources(beforeGame, final.game, failedAttempt ? command : undefined)
       if (difference) {
         this.recordViolations(
@@ -720,7 +722,7 @@ export class VerifiedSession {
       }
       for (let cell = 0; cell < beforeGame.board.length; cell++) {
         const occupant = beforeGame.board[cell]
-        const eligible = !!occupant && !isTemporaryWrapped(occupant) && !occupant.special && !occupant.licorice && (beforeGame.overlay[cell] ?? 0) === 0
+        const eligible = !!occupant && isCandy(occupant) && !isTemporaryWrapped(occupant) && !occupant.special && !occupant.licorice && (beforeGame.overlay[cell] ?? 0) === 0
         if (!eligible && canonicalJson(beforeGame.board[cell]) !== canonicalJson(after.board[cell])) {
           return { invariant: 'booster-effect', message: `accepted shuffle moved locked or special occupant at cell ${cell}` }
         }
@@ -737,6 +739,7 @@ export class VerifiedSession {
         const afterOccupant = after.board[cell]
         const signature = (occupant: typeof beforeOccupant): string => {
           if (!occupant) return 'empty'
+          if (isIngredient(occupant)) return `ingredient:${occupant.ingredient}`
           if (occupant.special) return `special:${occupant.special}:${occupant.color}`
           if (occupant.licorice) return `licorice:${occupant.color}`
           if (occupant.temporary) return `temporary:${occupant.color}`
@@ -748,7 +751,8 @@ export class VerifiedSession {
         }
       }
       if (!visibleChange) return { invariant: 'booster-effect', message: 'accepted shuffle produced no visible board change' }
-      if (groups(after.board, 8).length > 0) return { invariant: 'booster-effect', message: 'accepted shuffle left an initial match' }
+      const shuffleGeometry = geometryOfTopology(after.level.topology)
+      if (groups(after.board, shuffleGeometry.columns, shuffleGeometry.rows).length > 0) return { invariant: 'booster-effect', message: 'accepted shuffle left an initial match' }
       if (!hasLegalSwap(after)) return { invariant: 'booster-effect', message: 'accepted shuffle left no legal command' }
       return null
     }

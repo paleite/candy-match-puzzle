@@ -9,6 +9,10 @@ User decision (2026-12-25): published descriptions and existing repository imple
 
 Target, not implemented. Original candy art and handcrafted levels. Modern local interaction, logical-time resolution, unlimited retries, earned boosters, no ads or purchases. Strict fidelity applies to observable gameplay rules. Unverified mechanics remain gated.
 
+## Implementation status note (2027-01-02)
+
+The canonical engine and presentation pipeline now implement the reference-level schema surface that is explicitly reported as supported: dynamic 8×8/9×9/11×9 shaped geometry, all ten reference game modes, explicit ORDER/JELLY/INGREDIENTS/RAINBOW_RAPIDS objectives, three-element star thresholds, and the feature/blocker/modifier/order-item mechanics listed in [level feature parity research](../research/level-feature-parity.md#canonical-engine-and-adapter-2027-01-02). `src/levels/reference-adapter.ts` validates reference-shaped input and reports supported, approximate, unsupported and excluded fields/tokens; excluded legacy fields are ignored without claiming semantics. `src/levels/debug.ts` exposes one canonical debug level per mode/feature plus the existing power-up levels, and `acceptance/debug-levels` smoke-tests them through the real `GameScreen`/`PixiBoard` browser surface. The local reference audit has no all-levels coverage target: current support is 289 directly supported and 40 approximate supported rows out of 23,765, with 0 adaptation errors; remaining gaps are reported explicitly rather than hidden behind silent conversion.
+
 ## File map (all proposed)
 
 | Path | Responsibility |

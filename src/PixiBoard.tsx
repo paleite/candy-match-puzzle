@@ -2,7 +2,8 @@ import { gsap } from 'gsap'
 import { useEffect, useRef } from 'react'
 
 import type { EffectId } from './assets/manifest'
-import { type Game, size } from './domain/core'
+import { type Game, isIngredient } from './domain/core'
+import { isSelectableOccupant } from './domain/eligibility'
 import type { OccupantReference, SwapCommand } from './domain/interaction'
 import type { RecordingState } from './domain/recording'
 import { isPageSuspended, setActivePlayback } from './lifecycle/page-lifecycle'
@@ -12,9 +13,9 @@ import { PresentationPlayer } from './presentation/player'
 import { PRESENTATION_TIMING } from './presentation/timing'
 
 const cellSize = 64
-const extent = size * cellSize
 const dragThreshold = cellSize / 3
 const hintIdleDelay = PRESENTATION_TIMING.hintIdleSeconds * 1000
+const EMPTY_SET: ReadonlySet<number> = new Set()
 
 type Props = Readonly<{
   plan: PresentationPlan | null
@@ -181,10 +182,12 @@ export function PixiBoard(props: Props) {
         const referenceAt = (index: number): OccupantReference | null => {
           const { game, interactive } = latestRef.current
           if (!stage || !interactive || game.status !== 'playing') return null
-          const candy = game.board[index]
-          if (!candy || ('temporary' in candy && candy.temporary !== undefined) || game.overlay[index]) return null
-          if (!stage.canSelect(index, candy.id)) return null
-          return { index, id: candy.id }
+          const occupant = game.board[index]
+          if (!occupant || isIngredient(occupant)) return null
+          if (('temporary' in occupant && occupant.temporary !== undefined) || game.overlay[index]) return null
+          if (!isSelectableOccupant(game, index, occupant.id, EMPTY_SET)) return null
+          if (!stage.canSelect(index, occupant.id)) return null
+          return { index, id: occupant.id }
         }
 
         type DragOrigin = { x: number; y: number; reference: OccupantReference; pointerId: number }
@@ -193,9 +196,10 @@ export function PixiBoard(props: Props) {
           const dx = x - start.x
           const dy = y - start.y
           if (Math.max(Math.abs(dx), Math.abs(dy)) < dragThreshold) return null
+          const { rows, columns } = latestRef.current.game.level.topology
           const horizontal = Math.abs(dx) >= Math.abs(dy)
-          const index = start.reference.index + (horizontal ? Math.sign(dx) : Math.sign(dy) * size)
-          if (index < 0 || index >= size * size || (horizontal && Math.floor(index / size) !== Math.floor(start.reference.index / size))) return null
+          const index = start.reference.index + (horizontal ? Math.sign(dx) : Math.sign(dy) * columns)
+          if (index < 0 || index >= rows * columns || (horizontal && Math.floor(index / columns) !== Math.floor(start.reference.index / columns))) return null
           return referenceAt(index)
         }
         const releasePointer = (pointerId: number): void => {
@@ -220,9 +224,15 @@ export function PixiBoard(props: Props) {
         mounted.app.stage.on('pointerdown', event => {
           const current = latestRef.current
           if (!current.interactive || origin) return
+          const { rows, columns } = current.game.level.topology
+          const width = columns * cellSize
+          const height = rows * cellSize
           const { x, y } = event.global
-          if (x < 0 || y < 0 || x >= extent || y >= extent) return
-          const reference = referenceAt(Math.floor(y / cellSize) * size + Math.floor(x / cellSize))
+          if (x < 0 || y < 0 || x >= width || y >= height) return
+          const column = Math.floor(x / cellSize)
+          const row = Math.floor(y / cellSize)
+          if (column < 0 || column >= columns || row < 0 || row >= rows) return
+          const reference = referenceAt(row * columns + column)
           if (!reference) return
           origin = { x, y, reference, pointerId: event.pointerId }
           try {

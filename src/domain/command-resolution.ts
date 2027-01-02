@@ -1,11 +1,13 @@
 import { recordDamage } from './causality'
 import { type ColorBombActivationPlan, planColorBombActivation, resolveColorBombActivation } from './color-bomb'
 import { planCombination } from './combinations'
-import type { Game, TemporaryWrappedRequest } from './core'
+import { type Game, isCandy, type TemporaryWrappedRequest } from './core'
 import { areaCells } from './effects'
-import { inFlightIds } from './eligibility'
+import { inFlightIds, matchableBoard } from './eligibility'
 import { schedule } from './event-queue'
 import { type DamagePresentationEvent, type Effect, executeEffects } from './execute-effects'
+import { collectOrderProgress } from './feature-effects'
+import { bumpMetric, hasFeatureTurnEnd } from './feature-state'
 import { createSwapDescriptor, type SwapCommand } from './interaction'
 import { pruneDeferredByOccupantIds } from './match-context'
 import { type MatchResolutionMetadata, resolveMatches } from './match-resolution'
@@ -19,6 +21,7 @@ import { ensureStabilityTick, insertTemporaryWrapped } from './temporary-wrapped
 /** Called only after identity and eligibility validation. */
 export function acceptCommand(state: Resolution, command: SwapCommand): Resolution {
   const first = command.first.index, second = command.second.index
+  const geometry = state.game.level.topology
   const swapWakeup: MatchRequest | undefined = state.matchEligibility.mode === 'baseline'
     ? undefined
     : state.activeCauses.length
@@ -26,11 +29,15 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
       : { swapCells: [first, second] }
   const board = [...state.game.board]
   const left = board[first]!, right = board[second]!
+  if (!isCandy(left) || !isCandy(right)) return state
   board[first] = right
   board[second] = left
-  const lastSwap = createSwapDescriptor(command, false)
-  let game: Game = { ...state.game, board, moves: state.game.moves - 1, lastSwap }
-  const matchGroups = eligibleGroups(game.board, inFlightIds(state.moving, state.settling), 8)
+  const lastSwap = createSwapDescriptor(command, false, geometry.columns)
+  const features = hasFeatureTurnEnd(state.game.level)
+    ? { ...state.game.features, metrics: bumpMetric(state.game.features.metrics, 'turnsStarted') }
+    : state.game.features
+  let game: Game = { ...state.game, board, moves: state.game.moves - 1, lastSwap, features }
+  const matchGroups = eligibleGroups(matchableBoard(game), inFlightIds(state.moving, state.settling), geometry.columns, geometry.rows)
   const effects: Effect[] = []
   const crossEvents: DamagePresentationEvent[] = []
   const firstWrappedEvents: DamagePresentationEvent[] = []
@@ -51,11 +58,22 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     // (1.339.0.2) also executes special-special handlers before ordinary
     // pattern matching; see docs/research/modern-apk-special-special-precedence.md.
     const plan = planCombination(game, first, second)
+    const stripeLike = (special: string | undefined): boolean => special === 'horizontal' || special === 'vertical'
+    const comboOrderItem = stripeLike(left.special) && stripeLike(right.special) ? 10
+      : (stripeLike(left.special) && right.special === 'wrapped') || (stripeLike(right.special) && left.special === 'wrapped') ? 11
+        : (stripeLike(left.special) && right.special === 'bomb') || (stripeLike(right.special) && left.special === 'bomb') ? 12
+          : left.special === 'bomb' && right.special === 'bomb' ? 13
+            : (left.special === 'bomb' && right.special === 'wrapped') || (right.special === 'bomb' && left.special === 'wrapped') ? 14
+              : left.special === 'wrapped' && right.special === 'wrapped' ? 15
+                : undefined
+    if (comboOrderItem !== undefined && hasFeatureTurnEnd(state.game.level)) {
+      game = { ...game, features: collectOrderProgress(game.features, comboOrderItem) }
+    }
     const suppressed = new Set([left.id, right.id])
-    const previousSpecials = new Map(board.flatMap(occupant => occupant ? [[occupant.id, occupant.special] as const] : []))
+    const previousSpecials = new Map(board.flatMap(occupant => isCandy(occupant) ? [[occupant.id, occupant.special] as const] : []))
     const conversions = new Map(plan.conversions.map(conversion => [conversion.occupantId, conversion.special]))
     convertedIds = plan.conversions.map(conversion => conversion.occupantId)
-    const converted = { ...game, board: board.map(occupant => occupant && conversions.has(occupant.id) ? { id: occupant.id, color: occupant.color, special: conversions.get(occupant.id) } : occupant) }
+    const converted = { ...game, board: board.map(occupant => isCandy(occupant) && conversions.has(occupant.id) ? { ...occupant, special: conversions.get(occupant.id) } : occupant) }
     const conversionPoints = plan.conversions.reduce((total, conversion) => total + scorePoints.specialCreation[conversion.special], 0)
     game = awardScore(converted, conversionPoints + scorePoints.specialActivation[left.special] + scorePoints.specialActivation[right.special])
     const bombIndex = left.special === 'bomb' ? second : right.special === 'bomb' ? first : undefined
@@ -136,7 +154,7 @@ export function acceptCommand(state: Resolution, command: SwapCommand): Resoluti
     for (const special of plan.fish) effects.push({ fish: true, special, excluded: new Set([first, second]), reservations, ...(fishOrigin !== undefined ? { origin: fishOrigin } : {}), ...(fishColor ? { color: fishColor } : {}) })
     combinationTemporary = [...plan.temporaryWrapped]
     for (const request of combinationTemporary) {
-      const targetCells = areaCells(8, request.index, request.radius).filter(index => game.level.topology.playable[index] && index !== request.index)
+      const targetCells = areaCells(geometry.rows, geometry.columns, request.index, request.radius).filter(index => game.level.topology.playable[index] && index !== request.index)
       firstWrappedEvents.push({ kind: 'special', special: 'wrapped', anchor: request.index, occupantId: request.sourceId, color: request.color, phase: 'first', targetCells })
     }
   } else if (left.special || right.special) {

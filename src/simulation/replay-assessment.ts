@@ -1,6 +1,7 @@
 import { gameFromState } from '../campaign/game-state'
 import { REPLAY_ENGINE_REVISION, type WinningReplay } from '../campaign/replays'
 import type { Game } from '../domain/core'
+import { geometryOfTopology } from '../domain/geometry'
 import { isFailedSwapAttempt, type SwapCommand } from '../domain/interaction'
 import { resolveSwapTurn } from '../domain/recording'
 import type { AttemptResult } from '../domain/scoring'
@@ -55,6 +56,7 @@ export function sameGameplayDefinition(original: Level, candidate: Level): boole
 }
 
 function replayRun(replay: WinningReplay, level: Level, initialMoves: number): ReplayRun {
+  const geometry = geometryOfTopology(level.topology)
   let game = gameFromState({ ...replay.initialGame, moves: initialMoves }, level)
   let acceptedMoves = 0
   let rejectedAttempts = 0
@@ -70,7 +72,7 @@ function replayRun(replay: WinningReplay, level: Level, initialMoves: number): R
       continue
     }
     const command: SwapCommand = turn.command
-    const failedAttempt = isFailedSwapAttempt(game, NO_IN_FLIGHT, command, 8)
+    const failedAttempt = isFailedSwapAttempt(game, NO_IN_FLIGHT, command, geometry.columns, geometry.rows)
     const resolved = resolveSwapTurn(game, command)
     const swapEvent = resolved.recording.events.find(event => event.kind === 'swap')
     const accepted = swapEvent?.kind === 'swap' && swapEvent.accepted

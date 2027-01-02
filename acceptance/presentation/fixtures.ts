@@ -42,7 +42,7 @@ function swapRecording(fixture: Fixture, from: Cell, to: Cell): TurnRecording {
   const first = { index: fixture.index(from[1], from[0]), id: fixture.idAt(from[1], from[0]) }
   const second = { index: fixture.index(to[1], to[0]), id: fixture.idAt(to[1], to[0]) }
   const command = { first, second }
-  if (!validateCommand(fixture.game, new Set(), command, 8)) throw new Error(`Fixture swap ${from.join(',')} -> ${to.join(',')} is not legal`)
+  if (!validateCommand(fixture.game, new Set(), command, fixture.level.topology.columns, fixture.level.topology.rows)) throw new Error(`Fixture swap ${from.join(',')} -> ${to.join(',')} is not legal`)
   return resolveSwapTurn(fixture.game, command).recording
 }
 

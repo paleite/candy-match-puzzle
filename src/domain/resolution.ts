@@ -2,6 +2,7 @@ import { type Causes, mergeCauses } from './causality'
 import type { Game } from './core'
 import { inFlightIds } from './eligibility'
 import { advance, emptyQueue, type EventQueue, schedule } from './event-queue'
+import { bumpMetric } from './feature-state'
 import { createSwapDescriptor, isFailedSwapAttempt, type SwapCommand, validateCommand } from './interaction'
 import {
   decodeIdleSamples,
@@ -331,12 +332,13 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
     switch (payload.kind) {
       case 'input': {
         const inFlight = inFlightIds(state.moving, state.settling)
-        const accepted = validateCommand(state.game, inFlight, payload.command, 8)
+        const { columns, rows } = state.game.level.topology
+        const accepted = validateCommand(state.game, inFlight, payload.command, columns, rows)
         if (state.game.status === 'playing' && payload.command.first.index !== payload.command.second.index && state.game.board[payload.command.first.index]?.id === payload.command.first.id && state.game.board[payload.command.second.index]?.id === payload.command.second.id) state = emitPresentation(state, { kind: 'swap', command: payload.command, accepted })
         if (accepted) {
           state = rules.accept({ ...state, chocolateCommands: [...state.chocolateCommands, false], activeCauses: [state.chocolateCommands.length] }, payload.command)
           state = emitPresentation(state, hudPresentation(state.game))
-        } else if (isFailedSwapAttempt(state.game, inFlight, payload.command, 8)) state = { ...state, game: { ...state.game, lastSwap: createSwapDescriptor(payload.command, true) } }
+        } else if (isFailedSwapAttempt(state.game, inFlight, payload.command, columns, rows)) state = { ...state, game: { ...state.game, lastSwap: createSwapDescriptor(payload.command, true, columns) } }
         break
       }
       case 'arrival': {
@@ -366,7 +368,16 @@ export function advanceResolution(initial: Resolution, tick: number, rules: Reso
           pending = schedule(pending, event.tick + 1, 'arrival', { kind: 'arrival', occupantId: transfer.occupantId, destination: transfer.destination })
         }
         if (transfers.length) state = emitPresentation(state, ...transfers.map(transfer => ({ kind: 'move' as const, occupantId: transfer.occupantId, from: transfer.source, to: transfer.destination, reason: 'transport' as const })))
-        state = rules.spawn({ ...state, cellCauses, moving, settling: new Set(), queue: pending, game: { ...state.game, board: applyTransport(state.game.board, transfers) } })
+        const portalTransfers = transfers.filter(transfer => transfer.portal !== undefined)
+        let features = state.game.features
+        if (portalTransfers.length) {
+          const portals = features.portals.map((portal, index) => {
+            const uses = portalTransfers.filter(transfer => transfer.portal === index).length
+            return uses ? { ...portal, uses: portal.uses + uses } : portal
+          })
+          features = { ...features, portals, metrics: bumpMetric(features.metrics, 'portalsUsed', portalTransfers.length) }
+        }
+        state = rules.spawn({ ...state, cellCauses, moving, settling: new Set(), queue: pending, game: { ...state.game, board: applyTransport(state.game.board, transfers), features } })
         state = synchronizeLifecycle(state, landing)
         if (hadArrivals) state = scheduleMatchWakeup(state, event.tick)
         break

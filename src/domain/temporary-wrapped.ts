@@ -127,7 +127,7 @@ export function resolveStabilityTick(initial: Resolution): Resolution {
 
   for (let index = 0; index < board.length; index++) {
     const occupant = board[index]
-    if (!occupant || !isTemporaryWrapped(occupant) || !('temporary' in occupant) || !occupant.temporary) continue
+    if (!occupant || !isTemporaryWrapped(occupant)) continue
     const temporary = occupant.temporary
     if (temporary.createdTick < tick && previousReasonableStable && temporary.countdown > 0) {
       const countdown = temporary.countdown - 1
@@ -152,7 +152,8 @@ export function resolveStabilityTick(initial: Resolution): Resolution {
       if (!current || current.id !== trigger.occupantId || !isTemporaryWrapped(current)) continue
       const before = [...state.game.board]
       before[trigger.index] = { id: current.id, color: current.color }
-      const targetCells = areaCells(8, trigger.index, trigger.radius).filter(index => state.game.level.topology.playable[index])
+      const geometry = state.game.level.topology
+      const targetCells = areaCells(geometry.rows, geometry.columns, trigger.index, trigger.radius).filter(index => state.game.level.topology.playable[index])
       const source = { special: 'wrapped' as const, anchor: trigger.index, occupantId: trigger.sourceId }
       const executed = executeEffects({ ...state.game, board: before }, [{ cells: targetCells, source }], wave)
       wave = executed.wave

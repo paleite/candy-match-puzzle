@@ -3,12 +3,10 @@ import { useCallback, useReducer, useState } from 'react'
 import type { Color } from '../domain/core'
 import { GameScreen } from '../GameScreen'
 import { levels } from '../levels/campaign'
-import { ColorSchema, type Level } from '../levels/schema'
+import { ColorSchema, type Level,LevelModes } from '../levels/schema'
 import { analyzeLevelStructure } from '../simulation/difficulty'
 import { type CalibrationReport, runCalibration, seedForRun, type SimulationReport } from '../simulation/simulator'
 import {
-  BOARD_CELLS,
-  BOARD_SIZE,
   defaultEditorLevel,
   type Edge,
   editorReducer,
@@ -30,7 +28,18 @@ const TOOL_LABELS: Readonly<Record<LayerTool, string>> = {
 }
 
 const EDGE_KINDS: readonly Edge['kind'][] = ['vertical', 'diagonal', 'portal']
-const CELL_INDICES = Array.from({ length: BOARD_CELLS }, (_, index) => index)
+const MODE_LABELS: Readonly<Record<Level['mode'], string>> = {
+  order: 'Order',
+  'light-up': 'Light up',
+  'jelly-order': 'Jelly Order',
+  'drop-down': 'Drop down',
+  'order-drop-down': 'Order Drop Down',
+  'jelly-drop-down': 'Jelly Drop Down',
+  'rainbow-rapids': 'Rainbow Rapids',
+  'rainbow-rapids-order': 'Rainbow Rapids Order',
+  'rainbow-rapids-jelly': 'Rainbow Rapids Jelly',
+  'rainbow-rapids-drop-down': 'Rainbow Rapids Drop Down',
+}
 const WEIGHT_FIELDS: readonly (readonly [Color, 0 | 1 | 2 | 3 | 4 | 5])[] = [
   ['red', 0],
   ['blue', 1],
@@ -42,8 +51,9 @@ const WEIGHT_FIELDS: readonly (readonly [Color, 0 | 1 | 2 | 3 | 4 | 5])[] = [
 
 type StoredReport = Readonly<{ level: Level; report: CalibrationReport }>
 
-function cellOptionLabel(index: number): string {
-  return `${index} (row ${Math.floor(index / BOARD_SIZE) + 1}, column ${index % BOARD_SIZE + 1})`
+function cellOptionLabel(level: Level, index: number): string {
+  const columns = level.topology.columns
+  return `${index} (row ${Math.floor(index / columns) + 1}, column ${index % columns + 1})`
 }
 
 type TextFieldProps = Readonly<{ label: string; value: string; onCommit: (value: string) => void; revision: number }>
@@ -159,8 +169,14 @@ export function LevelEditor() {
   const [evaluationRuns, setEvaluationRuns] = useState(20)
   const [simulationError, setSimulationError] = useState('')
   const [edgeSource, setEdgeSource] = useState(0)
-  const [edgeDestination, setEdgeDestination] = useState(BOARD_SIZE)
+  const [edgeDestination, setEdgeDestination] = useState(() => state.level.topology.columns)
   const [edgeKind, setEdgeKind] = useState<Edge['kind']>('vertical')
+  const columns = state.level.topology.columns
+  const rows = state.level.topology.rows
+  const cellIndices = Array.from({ length: rows * columns }, (_, index) => index)
+  const edgeSourceValue = cellIndices.includes(edgeSource) ? edgeSource : 0
+  const edgeDestinationValue = cellIndices.includes(edgeDestination) ? edgeDestination : cellIndices[cellIndices.length - 1] ?? 0
+  const starThresholds: readonly number[] = state.level.starThresholds
 
   const handleWin = useCallback(() => undefined, [])
   const handleExit = useCallback(() => { setPreview(null) }, [])
@@ -207,12 +223,10 @@ export function LevelEditor() {
         <label className="editor-field">
           <span>Level mode</span>
           <select value={state.level.mode} onChange={event => {
-            const mode = event.target.value
-            if (mode === 'order' || mode === 'light-up' || mode === 'jelly-order') dispatch({ type: 'SET_MODE', value: mode })
+            const mode = LevelModes.find(candidate => candidate === event.target.value)
+            if (mode) dispatch({ type: 'SET_MODE', value: mode })
           }}>
-            <option value="order">Order</option>
-            <option value="light-up">Light up</option>
-            <option value="jelly-order">Jelly Order</option>
+            {LevelModes.map(mode => <option key={mode} value={mode}>{MODE_LABELS[mode]}</option>)}
           </select>
         </label>
         <label className="editor-field">
@@ -229,8 +243,19 @@ export function LevelEditor() {
         </label>
         <NumberField label="Target count" value={state.level.targetCount} revision={state.inputRevision} min={0} max={500} onCommit={value => dispatch({ type: 'SET_NUMBER', field: 'targetCount', value })} />
         <NumberField label="Refill seed" value={state.level.seed} revision={state.inputRevision} min={0} max={4294967295} onCommit={value => dispatch({ type: 'SET_NUMBER', field: 'seed', value })} />
-        <NumberField label="2-star score" value={state.level.starThresholds[0]} revision={state.inputRevision} min={1} onCommit={value => dispatch({ type: 'SET_STAR_THRESHOLD', index: 0, value })} />
-        <NumberField label="3-star score" value={state.level.starThresholds[1]} revision={state.inputRevision} min={1} onCommit={value => dispatch({ type: 'SET_STAR_THRESHOLD', index: 1, value })} />
+        {starThresholds.map((threshold, index) => {
+          const label = starThresholds.length === 3
+            ? ['1-star score', '2-star score', '3-star score'][index] ?? `Star score ${index + 1}`
+            : index === 0 ? '2-star score' : '3-star score'
+          return <NumberField
+            key={label}
+            label={label}
+            value={threshold}
+            revision={state.inputRevision}
+            min={starThresholds.length === 3 ? 0 : 1}
+            onCommit={nextValue => dispatch({ type: 'SET_STAR_THRESHOLD', index: index as 0 | 1 | 2, value: nextValue })}
+          />
+        })}
         {WEIGHT_FIELDS.map(([color, index]) => <NumberField
           key={color}
           label={`Weight ${color}`}
@@ -248,14 +273,14 @@ export function LevelEditor() {
       <div className="editor-fields">
         <label className="editor-field">
           <span>Edge source</span>
-          <select value={edgeSource} onChange={event => setEdgeSource(Number(event.target.value))}>
-            {CELL_INDICES.map(index => <option key={index} value={index}>{cellOptionLabel(index)}</option>)}
+          <select value={edgeSourceValue} onChange={event => setEdgeSource(Number(event.target.value))}>
+            {cellIndices.map(index => <option key={index} value={index}>{cellOptionLabel(state.level, index)}</option>)}
           </select>
         </label>
         <label className="editor-field">
           <span>Edge destination</span>
-          <select value={edgeDestination} onChange={event => setEdgeDestination(Number(event.target.value))}>
-            {CELL_INDICES.map(index => <option key={index} value={index}>{cellOptionLabel(index)}</option>)}
+          <select value={edgeDestinationValue} onChange={event => setEdgeDestination(Number(event.target.value))}>
+            {cellIndices.map(index => <option key={index} value={index}>{cellOptionLabel(state.level, index)}</option>)}
           </select>
         </label>
         <label className="editor-field">
@@ -272,11 +297,11 @@ export function LevelEditor() {
         </label>
       </div>
       <div className="editor-tools">
-        <button type="button" onClick={() => dispatch({ type: 'ADD_EDGE', edge: { source: edgeSource, destination: edgeDestination, kind: edgeKind } })}>Add edge</button>
+        <button type="button" onClick={() => dispatch({ type: 'ADD_EDGE', edge: { source: edgeSourceValue, destination: edgeDestinationValue, kind: edgeKind } })}>Add edge</button>
       </div>
       <ul>
         {state.level.topology.edges.map((edge, index) => <li key={`${edge.source}-${edge.destination}-${edge.kind}`}>
-          {cellOptionLabel(edge.source)} to {cellOptionLabel(edge.destination)} ({edge.kind}){' '}
+          {cellOptionLabel(state.level, edge.source)} to {cellOptionLabel(state.level, edge.destination)} ({edge.kind}){' '}
           <button
             type="button"
             aria-label={`Remove edge from ${edge.source} to ${edge.destination} (${edge.kind})`}

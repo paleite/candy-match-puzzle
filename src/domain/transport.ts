@@ -1,8 +1,14 @@
 import type { Board, Game } from './core'
+import { isFeatureHardBlocked, isFeatureHeld, isFeatureMarmaladeBlocked } from './feature-state'
+import { geometryOfTopology } from './geometry'
 
-export type Transport = { occupantId: number; source: number; destination: number }
+export type Transport = { occupantId: number; source: number; destination: number; portal?: number }
 
-const openCell = (game: Game, index: number): boolean => game.level.topology.playable[index] === true && !game.frosting[index] && !game.chocolate[index]
+const openCell = (game: Game, index: number): boolean =>
+  game.level.topology.playable[index] === true
+  && !game.frosting[index]
+  && !game.chocolate[index]
+  && !isFeatureHardBlocked(game.features, index)
 
 /** An empty playable destination can receive a falling candy; overlay is allowed because it locks the arriving occupant. */
 export function canReceiveCandy(game: Game, index: number): boolean {
@@ -12,11 +18,12 @@ export function canReceiveCandy(game: Game, index: number): boolean {
 /** A vertically connected open cell still has a straight-down source from a candy or active dispenser above. */
 function hasVerticalSupply(game: Game, index: number, dispensers: ReadonlySet<number>): boolean {
   if (dispensers.has(index)) return true
-  let row = Math.floor(index / 8) - 1
-  const column = index % 8
+  const columns = geometryOfTopology(game.level.topology).columns
+  let row = Math.floor(index / columns) - 1
+  const column = index % columns
   while (row >= 0) {
-    const above = row * 8 + column
-    if (!openCell(game, above) || game.overlay[above]) return false
+    const above = row * columns + column
+    if (!openCell(game, above) || game.overlay[above] || isFeatureHeld(game.features, above) || isFeatureMarmaladeBlocked(game.features, above)) return false
     if (game.board[above] || dispensers.has(above)) return true
     row--
   }
@@ -30,9 +37,20 @@ export function planTransport(game: Game, movingIds: ReadonlySet<number>): Trans
   const reserved = new Set<number>()
   const transfers: Transport[] = []
   const dispensers = new Set(game.level.topology.dispensers)
+  const geometry = geometryOfTopology(game.level.topology)
   const canMove = (source: number): boolean => {
     const occupant = game.board[source]
     return !!occupant && !movingIds.has(occupant.id) && !game.overlay[source] && !reserved.has(source)
+      && !isFeatureHeld(game.features, source) && !isFeatureMarmaladeBlocked(game.features, source)
+  }
+  // Feature portal pairs teleport an occupant at the enter cell to the exit cell before
+  // ordinary vertical transport, matching the reference enter→exit teleporter priority.
+  for (const [portalIndex, portal] of game.features.portals.entries()) {
+    if (!canMove(portal.a) || !canReceiveCandy(game, portal.b) || reserved.has(portal.b)) continue
+    if (isFeatureHeld(game.features, portal.b) || isFeatureMarmaladeBlocked(game.features, portal.b)) continue
+    reserved.add(portal.a)
+    reserved.add(portal.b)
+    transfers.push({ occupantId: game.board[portal.a]!.id, source: portal.a, destination: portal.b, portal: portalIndex })
   }
   for (const { source, destination, kind } of edges) {
     if (!canMove(source) || !canReceiveCandy(game, destination) || reserved.has(destination)) continue
@@ -44,16 +62,20 @@ export function planTransport(game: Game, movingIds: ReadonlySet<number>): Trans
   // Candy Crush fallback: vertical supply wins; only a pocket with no straight-down source
   // (typically below a blocker) can take a diagonal stream from an adjacent candy that is
   // blocked directly below. Scan in row-major order so competing pockets resolve deterministically.
-  for (let destination = 0; destination < 64; destination++) {
+  const cellTotal = geometry.rows * geometry.columns
+  for (let destination = 0; destination < cellTotal; destination++) {
     if (!canReceiveCandy(game, destination) || reserved.has(destination)) continue
     if (hasVerticalSupply(game, destination, dispensers)) continue
-    const row = Math.floor(destination / 8)
-    const column = destination % 8
+    const row = Math.floor(destination / geometry.columns)
+    const column = destination % geometry.columns
     if (row === 0) continue
-    const sources = [column > 0 ? destination - 9 : -1, column < 7 ? destination - 7 : -1]
+    const sources = [
+      column > 0 ? destination - geometry.columns - 1 : -1,
+      column + 1 < geometry.columns ? destination - geometry.columns + 1 : -1,
+    ]
     for (const source of sources) {
       if (source < 0 || !openCell(game, source)) continue
-      const below = source + 8
+      const below = source + geometry.columns
       if (openCell(game, below) && !game.board[below]) continue
       if (!canMove(source)) continue
       reserved.add(source)

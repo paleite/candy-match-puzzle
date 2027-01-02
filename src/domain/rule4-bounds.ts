@@ -13,8 +13,9 @@ export type Rule4Bounds = Readonly<{
  */
 export function expandRule4Bounds(
   initial: Rule4Bounds,
-  size: number,
+  columns: number,
   validUnclaimed: (x: number, y: number) => boolean,
+  rows = columns,
 ): Rule4Bounds {
   let { west, north, east, south } = initial
   if (east <= west || south <= north) return initial
@@ -27,9 +28,9 @@ export function expandRule4Bounds(
         for (;;) {
           const current = x
           if (current <= west && current > 0 && validUnclaimed(current - 1, y)) west = current - 1
-          if (current >= east && current + 1 < size && validUnclaimed(current + 1, y)) east = current + 1
+          if (current >= east && current + 1 < columns && validUnclaimed(current + 1, y)) east = current + 1
           if (y <= north && y > 0 && validUnclaimed(current, y - 1)) north = y - 1
-          if (y >= south && y + 1 < size && validUnclaimed(current, y + 1)) south = y + 1
+          if (y >= south && y + 1 < rows && validUnclaimed(current, y + 1)) south = y + 1
           if (current >= east) break
           x = current + 1
         }

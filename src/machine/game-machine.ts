@@ -8,8 +8,9 @@ import {
   emptyBoosterInventory,
   spendBooster,
 } from '../domain/boosters'
-import { createGame, type Game, size } from '../domain/core'
+import { createGame, type Game } from '../domain/core'
 import { isSelectableOccupant } from '../domain/eligibility'
+import { isOrthogonallyAdjacent } from '../domain/geometry'
 import { type OccupantReference, type SwapCommand } from '../domain/interaction'
 import { resolveBoosterTurn, resolveSwapTurn,type TurnRecording } from '../domain/recording'
 import type { ReplayMove } from '../domain/replay'
@@ -113,8 +114,7 @@ export const gameMachine = setup({ types: { context: {} as Context, events: {} a
         const active = selected && selectable(game, selected) ? selected : null
         if (!active) return { selected: reference }
         if (active.id === reference.id) return { selected: null }
-        const adjacent = Math.abs(active.index % size - reference.index % size)
-          + Math.abs(Math.floor(active.index / size) - Math.floor(reference.index / size)) === 1
+        const adjacent = isOrthogonallyAdjacent(active.index, reference.index, game.level.topology.columns)
         // A distant tap moves the selection instead of attempting a doomed swap.
         if (!adjacent) return { selected: reference }
         const command: SwapCommand = { first: { index: active.index, id: active.id }, second: { index: reference.index, id: reference.id } }

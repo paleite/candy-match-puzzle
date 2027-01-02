@@ -71,37 +71,27 @@ function ruleSpecial(rule: NativeRule, bounds: Rule4Bounds): Special | undefined
 
 /**
  * Match detection follows the native ARM64 COrthoPatternMatcher rebuild
- * (sub_31ba430) over its per-build claimed bitmap:
- * - rules scan in descriptor order and row-major anchor order;
- * - a claimed anchor is skipped, and claimed same-color cells are hard
- *   boundaries for both straight/cross arm expansion and rule-4 expansion;
- * - arms expand in all four directions; inactive dimensions (arm total <= 1)
- *   clamp to the anchor unless rule 4 reports a valid 2x2 seed;
- * - accepted records update the claimed bitmap: anchor row+column cross for
- *   non-square rules, or the full record bounds for rule 4 (setting matching
- *   color cells and clearing invalid/different-color bits).
- * Record member vectors (+0x28) are color-filtered; project arrays canonicalize
- * membership in row-major index order while preserving the vertical-then-
- * horizontal Flash creation-anchor enumeration for non-square records.
+ * (sub_31ba430) over its per-build claimed bitmap. Geometry is derived from
+ * the level topology rather than a fixed square board.
  */
-export function groups(board: Board, size: number): MatchGroup[] {
+export function groups(board: Board, columns: number, rows = columns): MatchGroup[] {
   const colorAt = (index: number): string | undefined => canParticipateInColorMatch(board[index]) ? board[index]!.color : undefined
   const colorAtCoord = (x: number, y: number): string | undefined => (
-    x < 0 || y < 0 || x >= size || y >= size ? undefined : colorAt(y * size + x)
+    x < 0 || y < 0 || x >= columns || y >= rows ? undefined : colorAt(y * columns + x)
   )
   const claimed = new Set<number>()
   const matches: MatchGroup[] = []
 
   for (const rule of NATIVE_RULES) {
-    for (let row = 0; row < size; row++) {
-      for (let col = 0; col < size; col++) {
-        const anchorIndex = row * size + col
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < columns; col++) {
+        const anchorIndex = row * columns + col
         if (claimed.has(anchorIndex)) continue
         const color = colorAt(anchorIndex)
         if (!color) continue
 
         const armOpen = (x: number, y: number): boolean => (
-          colorAtCoord(x, y) === color && !claimed.has(y * size + x)
+          colorAtCoord(x, y) === color && !claimed.has(y * columns + x)
         )
         let left = 0
         while (armOpen(col - left - 1, row)) left++
@@ -122,11 +112,11 @@ export function groups(board: Board, size: number): MatchGroup[] {
         let seed = false
         if (rule.id === 4 && west < east && north < south) {
           const validUnclaimed = (x: number, y: number): boolean => {
-            if (x < 0 || y < 0 || x >= size || y >= size) return false
-            const cell = y * size + x
+            if (x < 0 || y < 0 || x >= columns || y >= rows) return false
+            const cell = y * columns + x
             return !claimed.has(cell) && colorAt(cell) === color
           }
-          const expanded = expandRule4Bounds({ west, north, east, south }, size, validUnclaimed)
+          const expanded = expandRule4Bounds({ west, north, east, south }, columns, validUnclaimed, rows)
           west = expanded.west
           north = expanded.north
           east = expanded.east
@@ -153,17 +143,17 @@ export function groups(board: Board, size: number): MatchGroup[] {
         if (rule.id === 4) {
           for (let y = north; y <= south; y++) {
             for (let x = west; x <= east; x++) {
-              const cell = y * size + x
+              const cell = y * columns + x
               if (colorAt(cell) === color) members.add(cell)
             }
           }
         } else {
           for (let x = west; x <= east; x++) {
-            const cell = row * size + x
+            const cell = row * columns + x
             if (colorAt(cell) === color) members.add(cell)
           }
           for (let y = north; y <= south; y++) {
-            const cell = y * size + col
+            const cell = y * columns + col
             if (colorAt(cell) === color) members.add(cell)
           }
         }
@@ -175,12 +165,12 @@ export function groups(board: Board, size: number): MatchGroup[] {
         } else {
           const vertical: number[] = []
           for (let y = north; y <= south; y++) {
-            const cell = y * size + col
+            const cell = y * columns + col
             if (members.has(cell)) vertical.push(cell)
           }
           const horizontal: number[] = []
           for (let x = west; x <= east; x++) {
-            const cell = row * size + x
+            const cell = row * columns + x
             if (members.has(cell)) horizontal.push(cell)
           }
           orderedCells = [...vertical, ...horizontal.filter(cell => cell !== anchorIndex)]
@@ -205,19 +195,19 @@ export function groups(board: Board, size: number): MatchGroup[] {
         if (rule.id === 4) {
           for (let y = north; y <= south; y++) {
             for (let x = west; x <= east; x++) {
-              const cell = y * size + x
+              const cell = y * columns + x
               if (colorAt(cell) === color) claimed.add(cell)
               else claimed.delete(cell)
             }
           }
         } else {
           for (let x = west; x <= east; x++) {
-            const cell = row * size + x
+            const cell = row * columns + x
             if (colorAt(cell) === color) claimed.add(cell)
             else claimed.delete(cell)
           }
           for (let y = north; y <= south; y++) {
-            const cell = y * size + col
+            const cell = y * columns + col
             if (colorAt(cell) === color) claimed.add(cell)
             else claimed.delete(cell)
           }
@@ -230,8 +220,10 @@ export function groups(board: Board, size: number): MatchGroup[] {
 }
 
 /** Match groups excluding in-flight occupants; only color-bearing occupants participate. */
-export function eligibleGroups(board: Board, excludedIds: ReadonlySet<number>, size: number): MatchGroup[] {
-  return groups(board.map(occupant => occupant && !excludedIds.has(occupant.id) ? occupant : null), size)
+export function eligibleGroups(board: Board, excludedIds: ReadonlySet<number>, columns: number, rows = columns): MatchGroup[] {
+  const masked = board.map(occupant => occupant && !excludedIds.has(occupant.id) ? occupant : null)
+  // Preserve blocked cells by masking only in-flight occupants; callers pass held-cell masks separately.
+  return groups(masked, columns, rows)
 }
 
 /** Special produced by a match under the verified Flash pattern and swap rules. */

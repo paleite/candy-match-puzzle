@@ -1,6 +1,5 @@
 import type { EffectId } from '../assets/manifest'
 import { effectSound, SWAP_SOUND, swapFailureSound } from '../audio/sound-events'
-import { size } from '../domain/core'
 import type { PresentationCause } from '../domain/execute-effects'
 import type { PresentationEvent } from '../domain/presentation'
 import type { RecordingState, TurnRecording } from '../domain/recording'
@@ -102,10 +101,11 @@ function dedupeDependencies(deps: readonly DepCandidate[]): readonly DepCandidat
   return result.sort((first, second) => first.op.eventSequence - second.op.eventSequence || first.milestone.localeCompare(second.milestone) || first.offset - second.offset)
 }
 
-function comboMaxTravel(timing: PresentationTiming): number {
+function comboMaxTravel(timing: PresentationTiming, columns: number, rows: number): number {
+  // Keep the legacy target-index convention so 8x8 plans stay timing-identical.
   return Math.max(
-    stripePropagationSeconds(0, size - 1, 'horizontal', size, timing),
-    stripePropagationSeconds(0, size - 1, 'vertical', size, timing),
+    stripePropagationSeconds(0, columns - 1, 'horizontal', columns, timing, rows),
+    stripePropagationSeconds(0, rows - 1, 'vertical', columns, timing, rows),
   )
 }
 
@@ -118,18 +118,18 @@ function wrappedDuration(event: WrappedSpecialEvent, timing: PresentationTiming)
     : timing.wrappedSecondBlastSeconds
 }
 
-function stripeDuration(event: StripeSpecialEvent, timing: PresentationTiming): number {
+function stripeDuration(event: StripeSpecialEvent, timing: PresentationTiming, columns: number, rows: number): number {
   const cells = event.targetCells?.length
     ? event.targetCells
-    : Array.from({ length: size }, (_, offset) => event.special === 'horizontal'
-      ? Math.floor(event.anchor / size) * size + offset
-      : offset * size + event.anchor % size)
+    : event.special === 'horizontal'
+      ? Array.from({ length: columns }, (_, offset) => Math.floor(event.anchor / columns) * columns + offset)
+      : Array.from({ length: rows }, (_, offset) => offset * columns + event.anchor % columns)
   let maxDistance = 0
-  for (const cell of cells) maxDistance = Math.max(maxDistance, stripeImpactSeconds(event.anchor, cell, event.special, size, timing))
+  for (const cell of cells) maxDistance = Math.max(maxDistance, stripeImpactSeconds(event.anchor, cell, event.special, columns, timing, rows))
   return maxDistance + timing.stripeTailSeconds
 }
 
-function visualDuration(event: VisualEffectEvent, timing: PresentationTiming, cellDelays?: Readonly<Record<number, number>>): number {
+function visualDuration(event: VisualEffectEvent, timing: PresentationTiming, columns: number, rows: number, cellDelays?: Readonly<Record<number, number>>): number {
   switch (event.kind) {
     case 'damage': {
       let maxDelay = 0
@@ -137,7 +137,7 @@ function visualDuration(event: VisualEffectEvent, timing: PresentationTiming, ce
       return maxDelay + timing.damageSeconds
     }
     case 'combo':
-      return timing.wrappedStripeMergeSeconds + timing.wrappedStripePhaseStaggerSeconds + comboMaxTravel(timing)
+      return timing.wrappedStripeMergeSeconds + timing.wrappedStripePhaseStaggerSeconds + comboMaxTravel(timing, columns, rows)
     case 'booster':
       switch (event.booster) {
         case 'hammer': return timing.hammerRecoverySeconds
@@ -153,7 +153,7 @@ function visualDuration(event: VisualEffectEvent, timing: PresentationTiming, ce
       switch (event.special) {
         case 'wrapped': return wrappedDuration(event, timing)
         case 'horizontal':
-        case 'vertical': return stripeDuration(event as StripeSpecialEvent, timing)
+        case 'vertical': return stripeDuration(event as StripeSpecialEvent, timing, columns, rows)
         case 'bomb': return timing.bombAnticipationSeconds + timing.bombBeamSeconds + timing.bombTailSeconds
         case 'fish': return timing.fishTravelSeconds + (event.target === undefined ? timing.fishMissSeconds : timing.fishHitSeconds)
       }
@@ -191,8 +191,12 @@ class PlanBuilder {
   shuffleDeps: DepCandidate[] | null = null
   latestOperation: PlanOperation | null = null
   sugarCrushGate: PlanOperation | null = null
+  readonly columns: number
+  readonly rows: number
 
   constructor(readonly recording: TurnRecording, readonly timing: PresentationTiming) {
+    this.columns = recording.initial.columns ?? recording.final.columns ?? 8
+    this.rows = recording.initial.rows ?? recording.final.rows ?? 8
     for (const occupant of recording.initial.occupants) {
       this.occupantCell.set(occupant.id, occupant.cell)
       this.cellOccupant.set(occupant.cell, occupant.id)
@@ -290,16 +294,16 @@ class PlanBuilder {
     const timing = this.timing
     for (const event of this.recording.events) {
       if (event.kind !== 'combo') continue
-      const duration = visualDuration(event, timing)
+      const duration = visualDuration(event, timing, this.columns, this.rows)
       const op = this.operation(event, { kind: 'effect', event }, this.baseDeps, this.baseTime, duration)
       this.prebuilt.set(event.id, op)
       const mergeEndOffset = timing.wrappedStripeMergeSeconds
       const rowOffset = mergeEndOffset + (event.stripe === 'horizontal' ? 0 : timing.wrappedStripePhaseStaggerSeconds)
       const columnOffset = mergeEndOffset + (event.stripe === 'vertical' ? 0 : timing.wrappedStripePhaseStaggerSeconds)
-      const anchorRow = Math.floor(event.anchor / size)
-      const anchorColumn = event.anchor % size
-      for (const row of event.rows) this.comboLines.set(comboLineKey('horizontal', event.occupantId, row * size + anchorColumn), { opId: op.id, offset: rowOffset })
-      for (const column of event.columns) this.comboLines.set(comboLineKey('vertical', event.occupantId, anchorRow * size + column), { opId: op.id, offset: columnOffset })
+      const anchorRow = Math.floor(event.anchor / this.columns)
+      const anchorColumn = event.anchor % this.columns
+      for (const row of event.rows) this.comboLines.set(comboLineKey('horizontal', event.occupantId, row * this.columns + anchorColumn), { opId: op.id, offset: rowOffset })
+      for (const column of event.columns) this.comboLines.set(comboLineKey('vertical', event.occupantId, anchorRow * this.columns + column), { opId: op.id, offset: columnOffset })
     }
   }
 
@@ -319,7 +323,7 @@ class PlanBuilder {
     if (cause.special === 'horizontal' || cause.special === 'vertical') {
       const line = this.lineSource(cause)
       if (!line) return null
-      const offset = line.offset + stripeImpactSeconds(cause.anchor, target, cause.special, size, this.timing)
+      const offset = line.offset + stripeImpactSeconds(cause.anchor, target, cause.special, this.columns, this.timing, this.rows)
       return { deps: [{ op: line.op, milestone: 'start', offset }], minStart: line.op.start + offset }
     }
     if (cause.special === 'wrapped') {
@@ -446,7 +450,7 @@ class PlanBuilder {
       if (empty) {
         // Equal-speed vertical neighbors keep their spacing when they leave together.
         const followsFall = empty.kind === 'move' && empty.reason === 'transport'
-          && empty.to - empty.from === size && event.to - event.from === size
+          && empty.to - empty.from === this.columns && event.to - event.from === this.columns
         deps.push({ op: empty, milestone: followsFall ? 'start' : 'end', offset: 0 })
       }
       const last = this.occupantLastOp.get(event.occupantId)
@@ -479,9 +483,9 @@ class PlanBuilder {
   spawn(event: SpawnEvent): void {
     const deps: DepCandidate[] = [...this.baseDeps]
     const empty = this.cellEmptyOp.get(event.cell)
-    const entersFromTop = event.source === 'dispenser' && event.cell < size
+    const entersFromTop = event.source === 'dispenser' && event.cell < this.columns
     const followsFall = entersFromTop && empty?.kind === 'move' && empty.reason === 'transport'
-      && empty.to - empty.from === size
+      && empty.to - empty.from === this.columns
     if (empty) deps.push({ op: empty, milestone: followsFall ? 'start' : 'end', offset: 0 })
     // Let gravity run during the warning. Only the second blast waits for it.
     const warning = event.temporary === 'wrapped' ? this.timing.wrappedInterBlastAnticipationSeconds : 0
@@ -629,7 +633,7 @@ class PlanBuilder {
         deps.push({ op: line.op, milestone: 'start', offset: line.offset })
         minStart = line.op.start + line.offset
         cellDelays = {}
-        for (const cell of event.cells) cellDelays[cell] = stripeImpactSeconds(cause.anchor, cell, cause.special, size, this.timing)
+        for (const cell of event.cells) cellDelays[cell] = stripeImpactSeconds(cause.anchor, cell, cause.special, this.columns, this.timing, this.rows)
       }
     } else if (cause) {
       if (cause.special === 'bomb' && this.bombSchedules.has(causeKey(cause))) {
@@ -660,7 +664,7 @@ class PlanBuilder {
       this.cellAndOccupantReadyDeps(event.cells, event.removedIds, deps)
     }
     if (cause) this.cellAndOccupantReadyDeps(event.cells, event.removedIds, deps)
-    const duration = visualDuration(event, this.timing, cellDelays)
+    const duration = visualDuration(event, this.timing, this.columns, this.rows, cellDelays)
     const op = this.operation(event, { kind: 'effect', event, ...(cellDelays ? { cellDelays } : {}) }, deps, minStart, duration)
     this.emit(op)
     for (const cell of new Set(event.cells)) {
@@ -703,7 +707,7 @@ class PlanBuilder {
     this.cellAndOccupantReadyDeps(targetCells, involvedIds, deps)
     this.creationDeps(event.occupantId, deps)
     const fishDelays: Record<number, number> = {}
-    let duration = visualDuration(event, this.timing)
+    let duration = visualDuration(event, this.timing, this.columns, this.rows)
     let milestones: Record<string, number> = {}
     if (event.special === 'bomb') {
       milestones = { impact: this.timing.bombAnticipationSeconds + this.timing.bombBeamSeconds }
@@ -737,11 +741,11 @@ class PlanBuilder {
         milestones = { impact: this.timing.wrappedFirstBlastImpactSeconds }
       }
     } else if (event.special === 'horizontal' || event.special === 'vertical') {
-      duration = stripeDuration(event as StripeSpecialEvent, this.timing)
+      duration = stripeDuration(event as StripeSpecialEvent, this.timing, this.columns, this.rows)
     } else {
       if (event.impact === 'horizontal' || event.impact === 'vertical') {
         for (const cell of event.targetCells ?? []) {
-          const travel = stripePropagationSeconds(event.target ?? event.anchor, cell, event.impact, size, this.timing)
+          const travel = stripePropagationSeconds(event.target ?? event.anchor, cell, event.impact, this.columns, this.timing, this.rows)
           fishDelays[cell] = travel
           duration = Math.max(duration, this.timing.fishTravelSeconds + travel + this.timing.stripeTailSeconds)
         }
@@ -843,7 +847,7 @@ class PlanBuilder {
       this.addCue(event.id, effectSound(event), op.start)
       return
     }
-    const op = this.operation(event, { kind: 'effect', event }, deps, this.baseTime, visualDuration(event, this.timing))
+    const op = this.operation(event, { kind: 'effect', event }, deps, this.baseTime, visualDuration(event, this.timing, this.columns, this.rows))
     this.emit(op)
     this.addCue(event.id, effectSound(event), op.start)
   }

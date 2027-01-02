@@ -1,5 +1,7 @@
-import type { Board, Game } from './core'
-import { isTemporaryWrapped } from './eligibility'
+import { type Board, type Game, isCandy } from './core'
+import { isTemporaryWrapped, matchableBoard } from './eligibility'
+import { isFeatureHardBlocked, isFeatureHeld, isFeatureMarmaladeBlocked } from './feature-state'
+import { geometryOfTopology } from './geometry'
 import { hasLegalCommand } from './legal-commands'
 import { nextRandom } from './random'
 import { groups } from './specials'
@@ -12,8 +14,10 @@ function hasVisibleChange(original: Board, candidate: Board): boolean {
     const before = original[index], after = candidate[index]
     if (before === after) continue
     if (!before || !after) return true
+    if (!isCandy(before) || !isCandy(after)) return true
     if (before.color !== after.color) return true
     if (before.special !== after.special || before.licorice !== after.licorice) return true
+    if (before.modifier !== after.modifier || before.bombCountdown !== after.bombCountdown) return true
     if (isTemporaryWrapped(before) !== isTemporaryWrapped(after)) return true
   }
   return false
@@ -30,7 +34,8 @@ function hasVisibleChange(original: Board, candidate: Board): boolean {
  * while automatic dead-board recovery finalizes the attempt as failed.
  */
 export function shuffleEligible(game: Game, attempts = 100): ShuffleResult {
-  const eligible = game.board.flatMap((occupant, index) => occupant && !isTemporaryWrapped(occupant) && !occupant.special && !occupant.licorice && !game.overlay[index] ? [index] : [])
+  const geometry = geometryOfTopology(game.level.topology)
+  const eligible = game.board.flatMap((occupant, index) => isCandy(occupant) && !isTemporaryWrapped(occupant) && !occupant.special && !occupant.licorice && !occupant.modifier && occupant.bombCountdown === undefined && !game.overlay[index] && !isFeatureHardBlocked(game.features, index) && !isFeatureHeld(game.features, index) && !isFeatureMarmaladeBlocked(game.features, index) ? [index] : [])
   if (eligible.length < 2) return { game: null, seed: game.seed }
   let seed = game.seed
   for (let attempt = 0; attempt < attempts; attempt++) {
@@ -44,7 +49,7 @@ export function shuffleEligible(game: Game, attempts = 100): ShuffleResult {
       board[second] = occupant
     }
     const candidate = { ...game, board, seed }
-    if (hasVisibleChange(game.board, board) && !groups(board, 8).length && hasLegalCommand(candidate)) return { game: candidate, seed }
+    if (hasVisibleChange(game.board, board) && !groups(matchableBoard(candidate), geometry.columns, geometry.rows).length && hasLegalCommand(candidate)) return { game: candidate, seed }
   }
   return { game: null, seed }
 }

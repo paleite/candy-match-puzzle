@@ -1,6 +1,7 @@
 import type { BoosterInventory } from '../domain/boosters'
-import { type Candy, colors, type Game,size } from '../domain/core'
+import { type BoardOccupant, colors, type Game, isCandy, isIngredient } from '../domain/core'
 import { isTemporaryWrapped } from '../domain/eligibility'
+import { cellCount as cellCountOf, geometryOfTopology } from '../domain/geometry'
 import type { Resolution } from '../domain/resolution'
 import { objectivesComplete, objectiveState, starsForWin } from '../domain/scoring'
 import { groups, type Special } from '../domain/specials'
@@ -53,7 +54,7 @@ export type GameStructureOptions = Readonly<{ seenIds?: ReadonlySet<number> }>
 export function checkGameStructure(game: Game, level: Level, options: GameStructureOptions = {}): InvariantViolation[] {
   const violations: InvariantViolation[] = []
   const add = (invariant: InvariantId, message: string): void => { violations.push({ invariant, message }) }
-  const cellCount = size * size
+  const cellCount = cellCountOf(geometryOfTopology(level.topology))
   if (game.level.id !== level.id) add('board-dimensions-topology', `game level id ${game.level.id} does not match ${level.id}`)
   if (game.board.length !== cellCount) add('board-dimensions-topology', `board length ${game.board.length} is not ${cellCount}`)
   if (game.jelly.length !== cellCount) add('board-dimensions-topology', `jelly length ${game.jelly.length} is not ${cellCount}`)
@@ -75,32 +76,34 @@ export function checkGameStructure(game: Game, level: Level, options: GameStruct
       if (previous !== undefined) add('unique-occupant-identities', `occupant id ${occupant.id} appears at cells ${previous} and ${cell}`)
       else seen.set(occupant.id, cell)
     }
-    if (COLOR_NAMES[occupant.color] !== true) add('occupant-cell-compatibility', `cell ${cell} occupant ${occupant.id} has invalid color ${String(occupant.color)}`)
-    const kinds = [occupant.special !== undefined, occupant.licorice !== undefined, occupant.temporary !== undefined].filter(Boolean).length
-    if (kinds > 1) add('occupant-cell-compatibility', `cell ${cell} occupant ${occupant.id} has conflicting special state kinds`)
-    if (occupant.special !== undefined && SPECIALS[occupant.special] !== true) add('occupant-cell-compatibility', `cell ${cell} occupant ${occupant.id} has invalid special ${String(occupant.special)}`)
-    const licoriceMarker: unknown = occupant.licorice
-    if (licoriceMarker !== undefined && licoriceMarker !== true) add('occupant-cell-compatibility', `cell ${cell} occupant ${occupant.id} has invalid licorice marker`)
-    if (occupant.temporary !== undefined) {
-      const temporary = occupant.temporary
-      const temporaryKind: string = temporary.kind
-      if (temporaryKind !== 'wrapped') add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} temporary kind is ${temporaryKind}`)
-      if (!integerInRange(temporary.countdown, 0, TEMPORARY_WRAPPED_TICKS)) add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} has invalid temporary countdown ${String(temporary.countdown)}`)
-      if (!integerInRange(temporary.radius, 1, 5)) add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} has invalid temporary radius ${String(temporary.radius)}`)
-      if (!integerInRange(temporary.sourceId, 1, Number.MAX_SAFE_INTEGER)) add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} has invalid temporary sourceId ${String(temporary.sourceId)}`)
-      if (!integerInRange(temporary.createdTick, 0, Number.MAX_SAFE_INTEGER)) add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} has invalid temporary createdTick ${String(temporary.createdTick)}`)
-      if (temporary.sourceId === occupant.id) add('temporary-wrapped-orphans', `cell ${cell} temporary occupant ${occupant.id} references itself as source`)
-      if (options.seenIds && integerInRange(temporary.sourceId, 1, Number.MAX_SAFE_INTEGER) && !options.seenIds.has(temporary.sourceId)) {
-        add('temporary-wrapped-orphans', `cell ${cell} temporary occupant ${occupant.id} references unseen source ${String(temporary.sourceId)}`)
-      }
-      let previousCause = -1
-      for (const cause of temporary.causes) {
-        if (!integerInRange(cause, 0, Number.MAX_SAFE_INTEGER)) {
-          add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} temporary cause ${String(cause)} is invalid`)
-          continue
+    if (isCandy(occupant)) {
+      if (COLOR_NAMES[occupant.color] !== true) add('occupant-cell-compatibility', `cell ${cell} occupant ${occupant.id} has invalid color ${String(occupant.color)}`)
+      const kinds = [occupant.special !== undefined, occupant.licorice !== undefined, occupant.temporary !== undefined].filter(Boolean).length
+      if (kinds > 1) add('occupant-cell-compatibility', `cell ${cell} occupant ${occupant.id} has conflicting special state kinds`)
+      if (occupant.special !== undefined && SPECIALS[occupant.special] !== true) add('occupant-cell-compatibility', `cell ${cell} occupant ${occupant.id} has invalid special ${String(occupant.special)}`)
+      const licoriceMarker: unknown = occupant.licorice
+      if (licoriceMarker !== undefined && licoriceMarker !== true) add('occupant-cell-compatibility', `cell ${cell} occupant ${occupant.id} has invalid licorice marker`)
+      if (occupant.temporary !== undefined) {
+        const temporary = occupant.temporary
+        const temporaryKind: string = temporary.kind
+        if (temporaryKind !== 'wrapped') add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} temporary kind is ${temporaryKind}`)
+        if (!integerInRange(temporary.countdown, 0, TEMPORARY_WRAPPED_TICKS)) add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} has invalid temporary countdown ${String(temporary.countdown)}`)
+        if (!integerInRange(temporary.radius, 1, 5)) add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} has invalid temporary radius ${String(temporary.radius)}`)
+        if (!integerInRange(temporary.sourceId, 1, Number.MAX_SAFE_INTEGER)) add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} has invalid temporary sourceId ${String(temporary.sourceId)}`)
+        if (!integerInRange(temporary.createdTick, 0, Number.MAX_SAFE_INTEGER)) add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} has invalid temporary createdTick ${String(temporary.createdTick)}`)
+        if (temporary.sourceId === occupant.id) add('temporary-wrapped-orphans', `cell ${cell} temporary occupant ${occupant.id} references itself as source`)
+        if (options.seenIds && integerInRange(temporary.sourceId, 1, Number.MAX_SAFE_INTEGER) && !options.seenIds.has(temporary.sourceId)) {
+          add('temporary-wrapped-orphans', `cell ${cell} temporary occupant ${occupant.id} references unseen source ${String(temporary.sourceId)}`)
         }
-        if (cause <= previousCause) add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} temporary causes are not strictly increasing`)
-        previousCause = cause
+        let previousCause = -1
+        for (const cause of temporary.causes) {
+          if (!integerInRange(cause, 0, Number.MAX_SAFE_INTEGER)) {
+            add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} temporary cause ${String(cause)} is invalid`)
+            continue
+          }
+          if (cause <= previousCause) add('temporary-wrapped-orphans', `cell ${cell} occupant ${occupant.id} temporary causes are not strictly increasing`)
+          previousCause = cause
+        }
       }
     }
     if (topology.playable[cell] !== true) add('occupant-cell-compatibility', `cell ${cell} occupant ${occupant.id} occupies non-playable terrain`)
@@ -178,7 +181,8 @@ export function checkSettledGame(game: Game, level: Level): InvariantViolation[]
   }
   const hasTemporary = game.board.some(occupant => isTemporaryWrapped(occupant))
   if (hasTemporary) add('temporary-wrapped-orphans', 'settled board still contains a temporary wrapped occupant')
-  const matchGroups = groups(game.board, 8)
+  const geometry = geometryOfTopology(level.topology)
+  const matchGroups = groups(game.board, geometry.columns, geometry.rows)
   if (matchGroups.length > 0) add('unresolved-matches-on-settled-board', `settled board has ${matchGroups.length} unresolved match group(s)`)
   if (game.status === 'playing') {
     if (objectivesComplete(objectiveState(game))) add('terminal-state-consistency', 'settled playing board has complete objectives without sugar crush')
@@ -247,6 +251,7 @@ export function summarizeResolution(state: Resolution): ResolutionSummary {
 export { summarizePendingEvent }
 
 function checkQueue(state: Resolution, options: ResolutionCheckOptions, add: (invariant: InvariantId, message: string) => void): void {
+  const cells = cellCountOf(geometryOfTopology(options.level.topology))
   const queue = state.queue
   if (!Number.isSafeInteger(queue.tick) || queue.tick < 0) add('bounded-event-processing', `queue tick ${String(queue.tick)} is invalid`)
   if (!Number.isSafeInteger(queue.nextSequence) || queue.nextSequence < 0) add('bounded-event-processing', `queue nextSequence ${String(queue.nextSequence)} is invalid`)
@@ -276,14 +281,14 @@ function checkQueue(state: Resolution, options: ResolutionCheckOptions, add: (in
       }
       if (request?.swapCells) {
         const [first, second] = request.swapCells
-        if (!Number.isSafeInteger(first) || !Number.isSafeInteger(second) || first < 0 || first >= 64 || second < 0 || second >= 64) {
+        if (!Number.isSafeInteger(first) || !Number.isSafeInteger(second) || first < 0 || first >= cells || second < 0 || second >= cells) {
           add('deferred-match-ownership', `match wakeup swapCells ${String(first)},${String(second)} is invalid`)
         }
       }
     }
     if (event.payload.kind === 'arrival') {
       if (!Number.isSafeInteger(event.payload.occupantId) || event.payload.occupantId < 1) add('movement-reservations', `arrival event sequence ${event.sequence} has invalid occupant id`)
-      if (!Number.isSafeInteger(event.payload.destination) || event.payload.destination < 0 || event.payload.destination >= 64) add('movement-reservations', `arrival event sequence ${event.sequence} has invalid destination`)
+      if (!Number.isSafeInteger(event.payload.destination) || event.payload.destination < 0 || event.payload.destination >= cells) add('movement-reservations', `arrival event sequence ${event.sequence} has invalid destination`)
     }
   }
 }
@@ -367,6 +372,7 @@ function checkOwners(owners: readonly { id: number; causes: readonly number[] }[
 }
 
 function checkMatchContext(state: Resolution, add: (invariant: InvariantId, message: string) => void): void {
+  const cells = cellCountOf(geometryOfTopology(state.game.level.topology))
   const context = state.matchContext
   if (!Number.isSafeInteger(context.nextOwnerId) || context.nextOwnerId < 1) add('deferred-match-ownership', `nextOwnerId ${String(context.nextOwnerId)} is invalid`)
   if (!Number.isSafeInteger(context.nextDeferredId) || context.nextDeferredId < 1) add('deferred-match-ownership', `nextDeferredId ${String(context.nextDeferredId)} is invalid`)
@@ -405,7 +411,7 @@ function checkMatchContext(state: Resolution, add: (invariant: InvariantId, mess
     add('deferred-match-ownership', `${context.deferred.size} deferred match record(s) have no scheduled wakeup`)
   }
   for (const [cell, causes] of state.cellCauses) {
-    if (!Number.isSafeInteger(cell) || cell < 0 || cell >= 64) add('deferred-match-ownership', `cellCauses contains invalid cell ${String(cell)}`)
+    if (!Number.isSafeInteger(cell) || cell < 0 || cell >= cells) add('deferred-match-ownership', `cellCauses contains invalid cell ${String(cell)}`)
     for (const cause of causes) {
       if (!Number.isSafeInteger(cause) || cause < 0) add('deferred-match-ownership', `cellCauses at ${cell} contains invalid cause ${String(cause)}`)
     }
@@ -415,7 +421,7 @@ function checkMatchContext(state: Resolution, add: (invariant: InvariantId, mess
 function checkTemporaryWrapped(state: Resolution, add: (invariant: InvariantId, message: string) => void): void {
   const stabilityTicks = state.queue.pending.filter(event => event.payload.kind === 'stability').map(event => event.tick)
   for (const [cell, occupant] of state.game.board.entries()) {
-    if (!occupant || !isTemporaryWrapped(occupant) || !('temporary' in occupant) || !occupant.temporary) continue
+    if (!occupant || !isTemporaryWrapped(occupant)) continue
     const temporary = occupant.temporary
     if (temporary.createdTick > state.queue.tick) add('temporary-wrapped-orphans', `cell ${cell} temporary occupant ${occupant.id} createdTick ${temporary.createdTick} is after queue tick ${state.queue.tick}`)
     const scheduled = stabilityTicks.some(tick => tick >= state.queue.tick && tick <= state.queue.tick + 1)
@@ -478,7 +484,8 @@ export type TickTransitionOptions = Readonly<{
 
 type PresentationEvent = Resolution['presentation']['events'][number]
 
-function appearanceSignature(occupant: Candy): string {
+function appearanceSignature(occupant: BoardOccupant): string {
+  if (isIngredient(occupant)) return `ingredient:${occupant.ingredient}`
   if (occupant.special) return `special:${occupant.special}:${occupant.color}`
   if (occupant.licorice) return `licorice:${occupant.color}`
   if (occupant.temporary) return `temporary:${occupant.color}`
@@ -493,7 +500,8 @@ export function checkTickTransition(previous: Resolution, next: Resolution, opti
   const after = next.game
   if (after.score < before.score) add('score-objective-progression', `score decreased from ${before.score} to ${after.score}`)
   if (after.remaining > before.remaining) add('score-objective-progression', `target remaining increased from ${before.remaining} to ${after.remaining}`)
-  for (let cell = 0; cell < size * size; cell++) {
+  const cells = cellCountOf(geometryOfTopology(options.level.topology))
+  for (let cell = 0; cell < cells; cell++) {
     if ((after.jelly[cell] ?? 0) > (before.jelly[cell] ?? 0)) add('score-objective-progression', `jelly increased at cell ${cell}`)
     if ((after.frosting[cell] ?? 0) > (before.frosting[cell] ?? 0)) add('score-objective-progression', `frosting increased at cell ${cell}`)
     if ((after.overlay[cell] ?? 0) > (before.overlay[cell] ?? 0)) add('score-objective-progression', `overlay increased at cell ${cell}`)
@@ -508,14 +516,14 @@ export function checkTickTransition(previous: Resolution, next: Resolution, opti
   if (after.nextId < before.nextId) add('identity-allocation', `nextId decreased from ${before.nextId} to ${after.nextId}`)
   if (before.status !== 'playing' && after.status !== before.status) add('terminal-state-consistency', `status changed from terminal ${before.status} to ${after.status}`)
 
-  const prevPositions = new Map<number, Candy>()
+  const prevPositions = new Map<number, BoardOccupant>()
   const prevCells = new Map<number, number>()
   for (const [cell, occupant] of before.board.entries()) {
     if (!occupant) continue
     prevPositions.set(occupant.id, occupant)
     prevCells.set(occupant.id, cell)
   }
-  const nextPositions = new Map<number, Candy>()
+  const nextPositions = new Map<number, BoardOccupant>()
   for (const [cell, occupant] of after.board.entries()) {
     if (!occupant) continue
     if (nextPositions.has(occupant.id)) add('unique-occupant-identities', `duplicate occupant id ${occupant.id} after tick at cell ${cell}`)
@@ -577,8 +585,11 @@ export function checkTickTransition(previous: Resolution, next: Resolution, opti
   for (const id of convertedIds) {
     const expected = creationEvents.get(id)
     const occupant = nextPositions.get(id)
-    if (expected && occupant && occupant.special !== expected.special) {
-      add('identity-preservation', `converted occupant ${id} has special ${String(occupant.special)} but presentation recorded ${expected.special}`)
+    if (expected && occupant) {
+      const actualSpecial = isCandy(occupant) ? occupant.special : undefined
+      if (actualSpecial !== expected.special) {
+        add('identity-preservation', `converted occupant ${id} has special ${String(actualSpecial)} but presentation recorded ${expected.special}`)
+      }
     }
   }
   for (const stale of options.staleArrivals) {

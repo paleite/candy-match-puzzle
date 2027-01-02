@@ -30,6 +30,7 @@ export async function runBrowserHarness(url, options = {}) {
   if (!chrome) return { available: false, status: 'SKIPPED', text: '' }
   const profile = mkdtempSync(join(tmpdir(), 'cmp-browser-harness-'))
   const timeoutMs = options.timeoutMs ?? 45000
+  const windowSize = options.windowSize
   let child = null
   let socket = null
   let stderr = ''
@@ -47,6 +48,7 @@ export async function runBrowserHarness(url, options = {}) {
       '--disable-component-update',
       '--disable-sync',
       '--mute-audio',
+      ...(windowSize ? [`--window-size=${windowSize.width},${windowSize.height}`] : []),
       '--remote-debugging-port=0',
       `--user-data-dir=${profile}`,
       'about:blank',

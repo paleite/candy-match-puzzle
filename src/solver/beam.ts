@@ -1,4 +1,4 @@
-import { createGame, type Game, move } from '../domain/core'
+import { createGame, type Game, isCandy, move } from '../domain/core'
 import { legalCommands } from '../domain/legal-commands'
 import { objectiveShortfall, objectiveState } from '../domain/scoring'
 import type { Level } from '../levels/schema'
@@ -16,7 +16,7 @@ function branch(game: Game, path: Swap[]): Branch {
   return {
     game, path,
     shortfall: objectiveShortfall(objectiveState(game)),
-    specials: game.board.filter(candy => candy?.special).length,
+    specials: game.board.filter(occupant => isCandy(occupant) && occupant.special).length,
   }
 }
 

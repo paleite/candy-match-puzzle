@@ -35,9 +35,11 @@ function starActivationTimes(score: number, stars: StarCount, thresholds: StarTh
     const progress = 1 - Math.cbrt(1 - ratio)
     return SCORE_COUNT_START_MS + progress * SCORE_COUNT_DURATION_MS
   }
+  const secondStar = thresholds.length === 3 ? thresholds[1] : thresholds[0]
+  const thirdStar = thresholds.length === 3 ? thresholds[2] : thresholds[1]
   const times = [SCORE_COUNT_START_MS]
-  if (stars >= 2) times.push(Math.max(crossing(thresholds[0]), times[0]! + STAR_MIN_STAGGER_MS))
-  if (stars >= 3) times.push(Math.max(crossing(thresholds[1]), times[1]! + STAR_MIN_STAGGER_MS))
+  if (stars >= 2) times.push(Math.max(crossing(secondStar), times[0]! + STAR_MIN_STAGGER_MS))
+  if (stars >= 3) times.push(Math.max(crossing(thirdStar), times[1]! + STAR_MIN_STAGGER_MS))
   return times
 }
 

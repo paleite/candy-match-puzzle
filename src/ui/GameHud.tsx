@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { type ImageId } from '../assets/manifest'
 import { SpriteIcon } from '../assets/SpriteIcon'
 import type { Color, Game } from '../domain/core'
-import { type AttemptResult, objectivesComplete, type ObjectiveState } from '../domain/scoring'
+import { orderItemLabel } from '../domain/order-items'
+import { type AttemptResult, hasExplicitObjectives, objectivesComplete, type ObjectiveState } from '../domain/scoring'
 import type { Level } from '../levels/schema'
 import { StarRating } from './StarRating'
 
@@ -28,6 +29,29 @@ const targetIcons: Record<Color, ImageId> = {
   yellow: 'candy-yellow-normal',
   purple: 'candy-purple-normal',
   orange: 'candy-orange-normal',
+}
+const orderIcons: Readonly<Record<number, ImageId>> = {
+  1: 'candy-red-normal',
+  2: 'candy-blue-normal',
+  3: 'candy-yellow-normal',
+  4: 'candy-orange-normal',
+  5: 'candy-purple-normal',
+  6: 'candy-green-normal',
+  7: 'candy-red-wrapped',
+  8: 'candy-red-horizontal',
+  9: 'candy-color-bomb',
+  10: 'candy-red-horizontal',
+  11: 'candy-red-wrapped',
+  12: 'candy-color-bomb',
+  13: 'candy-color-bomb',
+  14: 'candy-red-wrapped',
+  15: 'candy-red-wrapped',
+  16: 'blocker-chocolate',
+  17: 'blocker-frosting-1',
+  18: 'blocker-frosting-2',
+  19: 'blocker-licorice',
+  20: 'candy-color-bomb',
+  21: 'candy-red-fish',
 }
 
 export function GameHud({ level, game, objectives, result }: GameHudProps) {
@@ -64,24 +88,48 @@ export function GameHud({ level, game, objectives, result }: GameHudProps) {
   const scoreDelta = scoreFeedback?.score === game.score ? scoreFeedback.delta : 0
   const movesGain = movesFeedback?.moves === game.moves ? movesFeedback.gain : 0
   const items: HudObjective[] = []
-  if (level.targetCount > 0) items.push({ key: 'target', label: `${objectives.targetColor} candies`, icon: targetIcons[objectives.targetColor], remaining: objectives.targetRemaining })
-  if (level.jelly.some(layers => layers > 0)) items.push({ key: 'jelly', label: 'Jelly layers', icon: 'underlay-jelly-1', remaining: objectives.jellyRemaining })
-  if (level.frosting.some(layers => layers > 0)) {
-    const hasTurtles = level.turtles.some(Boolean)
-    items.push({
-      key: 'frosting',
-      label: hasTurtles ? 'Frosting and turtle shells' : 'Frosting layers',
-      icon: hasTurtles ? 'blocker-turtle-2' : 'blocker-frosting-1',
-      remaining: objectives.frostingRemaining,
-    })
+  if (hasExplicitObjectives(level)) {
+    for (const order of game.features.orders) {
+      items.push({
+        key: `order-${order.item}`,
+        label: `${orderItemLabel(order.item)} order`,
+        icon: orderIcons[order.item] ?? 'candy-color-bomb',
+        remaining: order.remaining,
+      })
+    }
+    if (level.objectives?.some(objective => objective.type === 'JELLY')) {
+      items.push({ key: 'jelly', label: 'Jelly layers', icon: 'underlay-jelly-1', remaining: objectives.jellyRemaining })
+    }
+    if (level.objectives?.some(objective => objective.type === 'INGREDIENTS')) {
+      items.push({ key: 'ingredients', label: 'Ingredients', icon: 'candy-red-fish', remaining: objectives.ingredientsRemaining ?? 0 })
+    }
+    if (level.objectives?.some(objective => objective.type === 'RAINBOW_RAPIDS')) {
+      items.push({ key: 'rainbow-rapids', label: 'Rainbow Rapids', icon: 'candy-blue-fish', remaining: objectives.rainbowRemaining ?? 0 })
+    }
+  } else {
+    if (level.targetCount > 0) items.push({ key: 'target', label: `${objectives.targetColor} candies`, icon: targetIcons[objectives.targetColor], remaining: objectives.targetRemaining })
+    if (level.jelly.some(layers => layers > 0)) items.push({ key: 'jelly', label: 'Jelly layers', icon: 'underlay-jelly-1', remaining: objectives.jellyRemaining })
+    if (level.frosting.some(layers => layers > 0)) {
+      const hasTurtles = level.turtles.some(Boolean)
+      items.push({
+        key: 'frosting',
+        label: hasTurtles ? 'Frosting and turtle shells' : 'Frosting layers',
+        icon: hasTurtles ? 'blocker-turtle-2' : 'blocker-frosting-1',
+        remaining: objectives.frostingRemaining,
+      })
+    }
   }
 
   return <div className={`hud${objectivesDone ? ' is-complete' : ''}`} aria-label="Level status">
-    <div key={`moves-${game.moves}`} className={`hud-moves${lowMoves ? ' is-low' : ''}${movesGain > 0 ? ' is-gained' : ''}`} role="group" aria-label={`Moves remaining: ${game.moves}`}>
-      <strong className="hud-number hud-value">{game.moves}</strong>
-      <span className="hud-label">Moves</span>
-      {movesGain > 0 && <span key={`moves-gain-${game.moves}`} className="moves-gain" aria-hidden="true">+{movesGain}</span>}
-    </div>
+     <div key={`moves-${game.moves}`} className={`hud-moves${lowMoves ? ' is-low' : ''}${movesGain > 0 ? ' is-gained' : ''}`} role="group" aria-label={`Moves remaining: ${game.moves}`}>
+       <strong className="hud-number hud-value">{game.moves}</strong>
+       <span className="hud-label">Moves</span>
+       {movesGain > 0 && <span key={`moves-gain-${game.moves}`} className="moves-gain" aria-hidden="true">+{movesGain}</span>}
+     </div>
+     {game.timeRemaining !== undefined && <div className="hud-moves hud-time" role="group" aria-label={`Time remaining: ${game.timeRemaining}`}>
+       <strong className="hud-number hud-value">{game.timeRemaining}</strong>
+       <span className="hud-label">Time</span>
+     </div>}
     <div className="hud-objectives" aria-label="Objectives">
       {items.map(item => <div key={item.key} className={`hud-objective${item.remaining === 0 ? ' is-done' : ''}`} role="group" aria-label={`${item.label}: ${item.remaining} remaining`}>
         <span className="hud-objective-art">

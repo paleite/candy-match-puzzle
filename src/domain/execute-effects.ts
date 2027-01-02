@@ -2,6 +2,7 @@ import type { Color, Game, TemporaryWrappedRequest } from './core'
 import { applyDamage, type CellLayerSnapshot } from './damage'
 import { areaCells, type DamageEffect } from './effects'
 import { canActivateDestructionEffect } from './eligibility'
+import { geometryOfTopology } from './geometry'
 import type { MatchWave } from './match-wave'
 import { hudPresentation, type LayerPresentationEvent, type PresentationPayload, type RemovePresentationEvent } from './presentation'
 import { nextRandom } from './random'
@@ -69,8 +70,9 @@ export function executeEffects(
         : queued.special === 'horizontal' || queued.special === 'vertical'
           ? queued.special
           : undefined
+      const geometry = geometryOfTopology(game.level.topology)
       const targetCells = impact === 'wrapped'
-        ? areaCells(8, target, 2).filter(index => game.level.topology.playable[index])
+        ? areaCells(geometry.rows, geometry.columns, target, 2).filter(index => game.level.topology.playable[index])
         : impact ? specialCells(game, target, impact) : undefined
       presentation.push({
         kind: 'special',
@@ -104,7 +106,12 @@ export function executeEffects(
       game = awardScore(game, scorePoints.specialActivation[special])
       activations.push({ index, occupantId: occupant.id, color: occupant.color, special })
     }
-    const damageEffect: DamageEffect = effect.adjacent?.length ? { cells: effect.cells, adjacent: effect.adjacent } : { cells: effect.cells }
+    const damageEffect: DamageEffect = {
+      cells: effect.cells,
+      ...(effect.adjacent?.length ? { adjacent: effect.adjacent } : {}),
+      ...(effect.matchColor ? { matchColor: effect.matchColor } : {}),
+      ...(effect.hitSource ? { hitSource: effect.hitSource } : {}),
+    }
     const beforeDamage = game
     const result = applyDamage(beforeDamage, [damageEffect])
     const scored = scoreDamage(beforeDamage, result.game, result.removedIds)

@@ -1,5 +1,5 @@
 import type { Level } from '../levels/schema'
-import { BOARD_CELLS, BOARD_SIZE, type LayerTool } from './editor-state'
+import { type LayerTool } from './editor-state'
 
 type Props = Readonly<{ level: Level; tool: LayerTool; onPaint: (index: number) => void }>
 
@@ -14,8 +14,9 @@ const TOOL_NAMES: Readonly<Record<LayerTool, string>> = {
 }
 
 function cellLabel(level: Level, index: number): string {
-  const row = Math.floor(index / BOARD_SIZE) + 1
-  const column = index % BOARD_SIZE + 1
+  const columns = level.topology.columns
+  const row = Math.floor(index / columns) + 1
+  const column = index % columns + 1
   if (level.topology.playable[index] !== true) return `Row ${row}, column ${column}, void`
   const parts = [`Row ${row}, column ${column}`, 'playable']
   if (level.topology.dispensers.includes(index)) parts.push('dispenser')
@@ -44,11 +45,16 @@ function CellMarks({ level, index }: Readonly<{ level: Level; index: number }>) 
   return <>{marks.map(mark => <span key={mark} className="editor-mark">{mark}</span>)}</>
 }
 
-const CELL_INDICES = Array.from({ length: BOARD_CELLS }, (_, index) => index)
-
 export function LevelGrid({ level, tool, onPaint }: Props) {
-  return <div className="editor-grid" role="group" aria-label={`Level board, painting ${TOOL_NAMES[tool]}`}>
-    {CELL_INDICES.map(index => {
+  const columns = level.topology.columns
+  const cellIndices = Array.from({ length: level.topology.rows * columns }, (_, index) => index)
+  return <div
+    className="editor-grid"
+    style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+    role="group"
+    aria-label={`Level board, painting ${TOOL_NAMES[tool]}`}
+  >
+    {cellIndices.map(index => {
       const playable = level.topology.playable[index] === true
       return <button
         key={index}
